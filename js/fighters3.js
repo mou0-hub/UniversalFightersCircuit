@@ -396,7 +396,7 @@
   FD.press = {
     id: 'press', name: '프레스', role: 'hunter', color: '#fde047', title: '빛의 포를 쓰는 천계전사',
     concept: '"신성한 빛! 어둠 척결!"',
-    stats: { hp: 710, mp: 300, aspd: 0.95, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 22, crit: 0.10, critDmg: 1.5 },
+    stats: { hp: 710, mp: 300, aspd: 1.15, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 23, crit: 0.10, critDmg: 1.5 },
     basic: { type: 'phys', atk: 0.8, ap: 0.4, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 0.9, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'near'] },
   look: { res: 2, pal: { w: '#f8fafc', W: '#cbd5e1', v: '#94a3b8', l: '#fef9c3', y: '#fde047', Y: '#f59e0b', G: '#b45309', g: '#fbbf24', h: '#fde68a', H: '#eab308', s: '#f2c9a0', S: '#c98f5f', a: '#fde1c4', c: '#67e8f9', C: '#0891b2', k: '#475569', b: '#92400e', K: '#1e293b' },
@@ -468,7 +468,7 @@
   FD.jade = {
     id: 'jade', name: '제이드', role: 'hunter', color: '#22d3ee', title: '사이버네틱 진압대',
     concept: '"제이드 진압기동 출격대기."',
-    stats: { hp: 690, mp: 200, aspd: 1.15, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 22, crit: 0.15, critDmg: 1.5 },
+    stats: { hp: 690, mp: 200, aspd: 1.35, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 25, crit: 0.15, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 0.95, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry'] },
     look: { res: 2,
@@ -540,7 +540,7 @@
   FD.dark = {
     id: 'dark', name: '다크', role: 'hunter', color: '#ef4444', title: '어둠의 리볼버 싸이코 범죄자',
     concept: '"결국 모든 진실을 밝혀질거야."',
-    stats: { hp: 700, mp: 180, aspd: 0.8, spd: 8.0, atk: 62, ap: 0, def: 17, res: 16, ten: 0, pen: 0.10, ls: 0, range: 24, crit: 0.30, critDmg: 1.5 },
+    stats: { hp: 700, mp: 180, aspd: 0.96, spd: 8.0, atk: 62, ap: 0, def: 17, res: 16, ten: 0, pen: 0.10, ls: 0, range: 23, crit: 0.30, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 13, threat: 1.0, style: { ult: 'save' } },
     tac: { act: ['basic', 'retreat'], fight: ['solo'], pos: ['cover', 'none'], aim: ['weak', 'carry'] },
         look: { res: 2,
@@ -618,7 +618,7 @@
   FD.biomachine = {
     id: 'biomachine', name: '바이오머신', role: 'hunter', color: '#f97316', title: '비밀기업 전투개체',
     concept: '"살상모드 가동."',
-    stats: { hp: 820, mp: 200, aspd: 1.0, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 13, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 820, mp: 200, aspd: 1.16, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 18, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { kite: 5, threat: 1.1, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['coop'], pos: ['front', 'none'] },
     look: { pal: { o: '#ea580c', O: '#9a3412', g: '#64748b', G: '#334155', r: '#ef4444', k: '#0f172a', y: '#facc15', w: '#e2e8f0' },
@@ -687,7 +687,7 @@
   FD.frost = {
     id: 'frost', name: '프로스트', role: 'hunter', color: '#67e8f9', title: '얼음 결정의 사수',
     concept: '"더이상 우리를 괴롭히지 마!!"',
-    stats: { hp: 740, mp: 260, aspd: 1.0, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 18, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 260, aspd: 1.2, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 22, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['near', 'weak'] },
     look: {
@@ -773,7 +773,7 @@
   FD.shining = {
     id: 'shining', name: '샤이닝', role: 'hunter', color: '#fde047', title: '빛을 다루는 천계의 고위천사',
     concept: '"감히 누가 이 위대한 힘에 대적하는가?"',
-    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 13, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 700, mp: 300, aspd: 1.4, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 28, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { pal: { g: '#fcd34d', G: '#f59e0b', w: '#f8fafc', W: '#cbd5e1', s: '#fde4d0', y: '#fef08a', e: '#38bdf8' },
@@ -832,7 +832,7 @@
   FD.steamman = {
     id: 'steamman', name: '스팀맨', role: 'hunter', color: '#fb923c', title: '기계팔의 방랑전사',
     concept: '"도시의 정의는 나야."',
-    stats: { hp: 820, mp: 220, aspd: 0.95, spd: 8.0, atk: 51, ap: 0, def: 28, res: 22, ten: 0.05, pen: 0.10, ls: 0.08, range: 18, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 820, mp: 220, aspd: 1.15, spd: 8.0, atk: 51, ap: 0, def: 28, res: 22, ten: 0.05, pen: 0.10, ls: 0.08, range: 21, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 10, threat: 1.05, style: {} }, form0: 'gun',
     tac: { act: ['basic', 'rush'], fight: ['coop', 'solo'], pos: ['none'], aim: ['carry', 'near'] },
     look: { res: 2,
@@ -972,7 +972,7 @@
   FD.itrain = {
     id: 'itrain', name: '이트레인', role: 'hunter', color: '#22d3ee', title: '외계 전투구체',
     concept: '"공허가 부른다..."',
-    stats: { hp: 740, mp: 280, aspd: 1.0, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 15, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 280, aspd: 1.38, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 25, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.5, ap: 0.5, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['support', 'coop'], pos: ['cover'], aim: ['near', 'carry'] },
     look: { pal: { m: '#475569', M: '#1e293b', p: '#7c3aed', P: '#a78bfa', e: '#22d3ee', E: '#ecfeff', g: '#4ade80' },
@@ -1032,7 +1032,7 @@
   FD.grainger = {
     id: 'grainger', name: '그레인져', role: 'hunter', color: '#a855f7', title: '어둠에 잠식된 궁수',
     concept: '"모든것을 끝내고 돌아갈게..."',
-    stats: { hp: 730, mp: 230, aspd: 1.05, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 24, crit: 0.12, critDmg: 1.6 },
+    stats: { hp: 730, mp: 230, aspd: 1.15, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 24, crit: 0.12, critDmg: 1.6 },
     basic: rangedBasic, ai: { backline: true, kite: 14, threat: 1.05, style: { ult: 'finish' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'solo'], pos: ['cover'], aim: ['carry', 'weak'] },
     look: { pal: { h: '#1f1b2e', H: '#3b2a5a', s: '#cbd5e1', e: '#a855f7', b: '#4c1d95', B: '#7c3aed', t: '#e9d5ff', k: '#0a0612', c: '#2e1065', C: '#4c1d95' },
@@ -1568,7 +1568,7 @@
   FD.peg = {
     id: 'peg', name: '펙', role: 'hunter', color: '#f472b6', title: '펩맨의 자칭 사이드킥',
     concept: '\"펩맨 님! 제가 도와드릴게요!\"',
-    stats: { hp: 760, mp: 280, aspd: 1.0, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 20, crit: 0.08, critDmg: 1.5 },
+    stats: { hp: 760, mp: 280, aspd: 1.22, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 23, crit: 0.08, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 11, threat: 0.9, style: { peel: true, stick: 'carry', ult: 'save' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'support'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { res: 2, pal: { h: '#2a1a14', H: '#5b3a2e', s: '#f6d9bd', S: '#e0b896', M: '#dc2626', N: '#7f1d1d', e: '#f8fafc', m: '#e11d48', b: '#0f766e', B: '#14b8a6', w: '#f8fafc', W: '#99f6e4', p: '#f472b6', g: '#64748b', X: '#cbd5e1', y: '#fde047', k: '#111827' },
@@ -2100,7 +2100,7 @@
   FD.arcaina = {
     id: 'arcaina', name: '아르카이나', role: 'hunter', color: '#2dd4bf', title: '지옥의 인간사냥꾼',
     concept: '"도망쳐도 좋아. 사냥은 그래야 재미있으니까."',
-    stats: { hp: 780, mp: 280, aspd: 1.0, spd: 8.4, atk: 56, ap: 60, def: 20, res: 22, ten: 0.04, pen: 0.12, ls: 0, range: 17, crit: 0.1, critDmg: 1.5 },
+    stats: { hp: 780, mp: 280, aspd: 1.0, spd: 8.4, atk: 56, ap: 60, def: 20, res: 22, ten: 0.04, pen: 0.12, ls: 0, range: 20, crit: 0.1, critDmg: 1.5 },
     basic: { type: 'phys', atk: 0.5, ap: 0, proj: 'bolt' }, ai: { threat: 1.0, kite: 10, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['solo'], aim: ['back', 'weak'] },
     look: { res: 2, pal: { h: '#0d1b1e', H: '#23484d', n: '#0f2d2e', N: '#2f6f6b', T: '#cfe8e2', s: '#b9d3cf', S: '#7fa5a3', c: '#dff1ee', g: '#2dd4bf', G: '#e8fffa', m: '#5b2a47', k: '#070f12', a: '#12302f', A: '#1f5552', v: '#4aa097', y: '#c9b27a', p: '#0e2224', P: '#1b4545', x: '#2b3a3d', X: '#6b858a', B: '#8ff7e6' },
@@ -2211,7 +2211,126 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina'];
+  /* ================= 55. 루미 ================= */
+  const RU = { max: 100, basic: 6.5, skill: 18, idle: 2.2, decay: 7, drain: 14, spd: 1.1, ex: [6, 0.30], exFirst: [12, 0.55], stun: 0.7 };      // 과부하: 기본공격/스킬 충전량 · 정령화 소모/초 · 추가 마법 피해 [기본, 주문력계수]
+  const ruSp = u => u.form === 'spirit';
+  const ruEnter = (b, u) => { u.mem.ov = RU.max; u.mem.stunReady = true; if (!ruSp(u)) { b.setForm(u, 'spirit'); ring(b, u.x, u.y, 6, '#5eead4'); } };
+  const ruAdd = (b, u, v) => { if (ruSp(u) || !u.alive) return; const m = u.mem; m.ov = Math.min(RU.max, (m.ov || 0) + v); m.ovT = b.t; if (m.ov >= RU.max) ruEnter(b, u); };
+  const ruShot = (b, u, x, y, r, raw, blind, seen) => {
+    slash(b, u.x, u.y - 3, x, y, 2, '#5eead4'); ring(b, x, y, r, '#99f6e4');
+    b.inCircle(b.foes(u), x, y, r).forEach(e => { if (b.hidden(e)) return; hit(b, u, e, 'magic', raw, '정령 난사포', { splash: true }); if (!seen.has(e)) { seen.add(e); b.cc(u, e, 'blind', blind); } });
+  };
+  FD.rumi = {
+    id: 'rumi', name: '루미', role: 'hunter', color: '#5eead4', title: '씬시티의 정령 악동',
+    concept: '"마르카느? 내가 먼저 주웠으니까 내 거야!"',
+    stats: { hp: 700, mp: 300, aspd: 1.31, spd: 8.2, atk: 32, ap: 62, def: 13, res: 18, ten: 0, pen: 0.08, ls: 0, range: 21, crit: 0.05, critDmg: 1.5 },
+    basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
+    tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'weak'] },
+    look: { res: 2,
+      pal: { D: '#1a1026', E: '#2dd4bf', G: '#5eead4', H: '#b81f6a', J: '#454b7a', L: '#d9fff8', M: '#4c5373', N: '#2c3150', P: '#14b8a6', S: '#e9a98c', c: '#ff9aa8', e: '#1b1b3a', g: '#3b3f5c', h: '#ff4f9a', i: '#ffa8d2', j: '#2b2f4f', k: '#1f2340', l: '#c9d0ea', m: '#8a93b3', p: '#5eead4', q: '#d9fff8', r: '#ec4899', s: '#ffd9c2', v: '#a78bfa', w: '#ffffff', y: '#fbbf24' },
+      rows: [
+        '................................',
+        '.........DDDDDD..DDDDDD.........',
+        '........DggggggDDggggggD........',
+        '.......DhggLLGggggGLLgghD.......',
+        '.......DhhgGGGggggGGGghhD.......',
+        '.......DhhhgggMMMMggghhhD.......',
+        '......DDhhiiihhhhhhiiihhDD......',
+        '.....DyyhHhhhhhsshhhhhHhyyD.....',
+        '....DhyhhhhhhsssssshhhhhhyhD....',
+        '...DihhhhhseeesssseeeshhhhhiD...',
+        '..DhhhHDhhseeesssseeeshhDHhhhD..',
+        '.DhihhHDhhswEqssssqEwshhDHhhihD.',
+        'DhhhhHDDMsssEEssssEEsssMDDHhhhhD',
+        'DhhihHD.psccsssSSsssccsp.DHhihhD',
+        'DhihHD.DhhsssseeeesssshhD.DHhihD',
+        '.DhhHlD.DhssswsccswssshD.DlHhhD.',
+        '..vhHMD..DhSSSSSSSSSShD..DMHhv..',
+        '..vvpMD...DDDDSSSSDDDD...DMpvv..',
+        '.DMvpMD.DDJJJyyyyyyJJJDD.DMpvMD.',
+        '.DMpqMDDlJNjjjjjjjjjjNJlDDMqpMD.',
+        '.DMlmMDNJjNjjjMllMjjjNjJNDMmlMD.',
+        '.DMMMMDNJjNjjMpwwpMjjNjJNDMMMMD.',
+        '.DMpqMDNJjNjjMpwwpMjjNjJNDMqpMD.',
+        '.DMpqMDNJjNjjMPppPMjjNjJNDMqpMD.',
+        '.DMlmMDNJjNjjjMMMMjjjNjJNDMmlMD.',
+        '.DMMMMllllNjjjjMMjjjjNllllMMMMD.',
+        '.DMmmMMmmMyyyyyllyyyyyMmmMMmmMD.',
+        '.DMmmMMyyMNNNNNNNNNNNNMyyMMmmMD.',
+        '.DNNNNMMMMDNNNNNNNNNNDMMMMNNNND.',
+        '..DPPDMmmMDkkkkNNkkkkDMmmMDPPD..',
+        '...ppDNNNNDSsssDDsssSDNNNNDpp...',
+        '...qPDMPPMDMmmlDDlmmMDMPPMDPq...',
+        '...P..PppPDMpqlDDlqpMDPppP..P...',
+        '......PqqPDMmmlDDlmmMDPqqP......',
+        '.......PPDNrrrrDDrrrrNDPP.......',
+        '.......P.DNPqPNDDNPqPND.P.......'],
+      weapon: '' },
+    passive: { name: '훔친 정령', desc: '기본 공격과 스킬을 쓸 때마다 과부하가 쌓이고, 잠시 쓰지 않으면 서서히 줄어듭니다. 과부하가 가득 차면 정령화(이동속도 +10%)에 돌입해 과부하 게이지를 소모하며 유지되고, 끝나면 과부하가 0이 됩니다(정령화 중에는 쌓이지 않음). 정령화 첫 기본 공격은 추가 마법 피해와 기절을, 이후 기본 공격은 추가 마법 피해를 줍니다.',
+      init(b, u) { u.form = 'normal'; u.mem.ov = 0; u.mem.ovT = 0; },
+      stat(b, u, k, v) { return k === 'spd' && u.form === 'spirit' ? v * RU.spd : v; },
+      onForm(b, u, form) { u.glow = form === 'spirit' ? '#5eead4' : null; },
+      onSkill(b, u, sk, slot) { if (slot !== 'ult') ruAdd(b, u, RU.skill); },
+      onBasic(b, u, t, r) {
+        if (!ruSp(u)) { ruAdd(b, u, RU.basic); return; }
+        if (!t.alive) return;
+        if (u.mem.stunReady) { u.mem.stunReady = false; hit(b, u, t, 'magic', b.raw(u, RU.exFirst[0], 0, RU.exFirst[1]), '정령 사격', { noPassive: true }); if (t.alive) b.cc(u, t, 'stun', RU.stun); ring(b, t.x, t.y, 4, '#d9fff8'); }
+        else hit(b, u, t, 'magic', b.raw(u, RU.ex[0], 0, RU.ex[1]), '정령 사격', { noPassive: true });
+      },
+      tick(b, u) {
+        const m = u.mem; if (!u.alive) return;
+        if (ruSp(u)) { m.ov -= RU.drain / 20; if (m.ov <= 0) { m.ov = 0; m.stunReady = false; b.setForm(u, 'normal'); ring(b, u.x, u.y, 5, '#a78bfa'); } }
+        else if ((m.ov || 0) > 0 && b.t - (m.ovT || 0) > b.sec(RU.idle)) m.ov = Math.max(0, m.ov - RU.decay / 20);
+        u.gauge = { label: ruSp(u) ? '정령화' : '과부하', val: Math.round(m.ov || 0), max: RU.max, color: ruSp(u) ? '#5eead4' : '#a78bfa' };
+      } },
+    skills: [
+      { id: 'ru_s1', name: '정령 난사포', cost: 40, cd: 6.5, range: 20, sfx: 'nuke', desc: '일반: 손과 제트팩의 정령 포구에서 전방 여러 지점으로 에너지를 쏟아부어 마법 피해를 주고 맞은 적을 잠시 실명시킵니다. 정령화: 제트팩으로 떠올라 이동속도가 오르고, 자신 주변 더 넓은 범위에 사방으로 포격을 퍼부어 마법 피해와 실명을 줍니다.',
+        plan: (b, u, en) => foeIn(ruSp(u) ? 13 : 20)(b, u, en),
+        cast(b, u, pl) {
+          const seen = new Set();
+          if (ruSp(u)) {
+            b.buff(u, 'ru_float', 2.5, { name: '부양', mul: { spd: 1.2 }, quiet: true }); ring(b, u.x, u.y, 12, '#5eead4');
+            const base = pl && pl.t ? Math.atan2(pl.t.y - u.y, pl.t.x - u.x) : 0, DS = [8, 11, 6, 10, 8, 11, 6, 10];
+            for (let k = 0; k < 8; k++) b.later(0.08 * k, bb => { if (!u.alive || bb.gone(u)) return; const a = base + k * Math.PI / 4, d = DS[k]; ruShot(bb, u, u.x + Math.cos(a) * d, u.y + Math.sin(a) * d, 3.4, bb.raw(u, 11, 0, 0.22), 1.0, seen); });
+            return;
+          }
+          const t = pl.t, dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+          [0.55, 0.8, 1.0, 1.15, 1.4].forEach((k, i) => b.later(0.1 * i, bb => {
+            if (!u.alive || bb.gone(u)) return; const L = Math.min(22, d * k), s = (i % 2 ? 1 : -1) * (1 + i * 0.5);
+            ruShot(bb, u, u.x + ux * L - uy * s, u.y + uy * L + ux * s, 3.6, bb.raw(u, 10, 0, 0.2), 1.2, seen);
+          }));
+        } },
+      { id: 'ru_s2', name: '제트 빙의', cost: 35, cd: 9, range: 16, move: true, sfx: 'dash', desc: '일반: 정령처럼 가벼워져 지정 방향으로 짧게 제트 대시하고, 도착 지점 주변 적에게 마법 피해와 경직을 줍니다. 정령화: 시전 즉시 체력을 회복하고 적에게 돌진해, 도착 지점 주변 적에게 마법 피해와 기절을 줍니다.',
+        plan: (b, u, en) => {
+          const f = en.filter(e => !e.struct && !b.hidden(e)); if (!f.length) return null;
+          if (ruSp(u)) { const t = b.lowest(f.filter(e => b.dist(u, e) <= 16)); return t ? { t } : null; }
+          const n = b.nearest(u, f); return n && b.dist(u, n) <= 8 ? { t: n } : null;
+        },
+        cast(b, u, pl) {
+          const t = pl.t, sp = ruSp(u), ox = u.x, oy = u.y; let x, y;
+          if (sp) { const e = dashTo(b, u, t, 16, 5); x = e.x; y = e.y; b.heal(u, u, b.raw(u, 40, 0, 0.6), '정령 흡수'); }
+          else { const dx = u.x - t.x, dy = u.y - t.y, d = Math.hypot(dx, dy) || 1; x = u.x + dx / d * 10; y = u.y + dy / d * 10; }
+          b.slide(u, x, y); slash(b, ox, oy, u.x, u.y, 3, '#5eead4'); ring(b, u.x, u.y, 5.5, '#99f6e4');
+          b.inCircle(b.foes(u), u.x, u.y, 5.5).forEach(e => {
+            if (b.hidden(e)) return; hit(b, u, e, 'magic', sp ? b.raw(u, 36, 0, 0.7) : b.raw(u, 26, 0, 0.5), '제트 빙의', { splash: true });
+            if (sp) b.cc(u, e, 'stun', 1.0); else b.cc(u, e, 'stagger', 0.5);
+          });
+        } }
+    ],
+    ult: { id: 'ru_ult', name: '마르카느 대난동', cd: 50, range: 14, sfx: 'nuke', desc: '즉시 과부하를 가득 채워 정령화에 돌입하고(이미 정령화 중이면 게이지를 가득 채워 유지 시간을 늘리고 피해량 +25%, 체력 회복), 주변 넓은 범위에 강한 마법 피해를 줍니다. 가까운 적은 제트팩 분사로 밀어내고 먼 적은 둔화시킵니다. 첫 기본 공격의 기절도 다시 준비됩니다.',
+      plan: (b, u, en) => (ruSp(u) && (u.mem.ov || 0) > 55 ? null : anyIn(14)(b, u, en)),
+      cast(b, u) {
+        const sp = ruSp(u), k = sp ? 1.25 : 1; lock(b, u, 0.35);
+        ruEnter(b, u); ring(b, u.x, u.y, 12, '#5eead4'); ring(b, u.x, u.y, 7, '#d9fff8');
+        b.inCircle(b.foes(u), u.x, u.y, 12).forEach(e => {
+          if (b.hidden(e)) return; hit(b, u, e, 'magic', b.raw(u, 80, 0, 1.15) * k, '마르카느 대난동', { splash: true });
+          if (b.dist(u, e) <= 5) b.knock(u, e, 5); else b.cc(u, e, 'slow', 2.5, { amt: 0.35 });
+        });
+        if (sp) b.heal(u, u, b.raw(u, 40, 0, 0.5), '정령폭주');
+      } }
+  };
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();
