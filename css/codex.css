@@ -18,9 +18,11 @@
   transition: transform .2s, box-shadow .2s;
 }
 
-.cxcard:hover {
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--ec) 40%, transparent);
-  transform: translateY(-4px);
+@media (hover: hover) {
+  .cxcard:hover {
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--ec) 40%, transparent);
+    transform: translateY(-4px);
+  }
 }
 
 .cxcard > img {
@@ -173,6 +175,7 @@
 }
 
 .cxd-dot {
+  min-height: var(--hit-s);
   padding: 5px 16px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -215,8 +218,10 @@
   cursor: pointer;
 }
 
-.cx-arrow:hover {
-  background: rgba(60, 80, 160, .9);
+@media (hover: hover) {
+  .cx-arrow:hover {
+    background: rgba(60, 80, 160, .9);
+  }
 }
 
 .cx-arrow.prev {
@@ -227,7 +232,7 @@
   right: max(8px, calc(50% - min(560px, 46vw) - 66px));
 }
 
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .cxd {
     grid-template-columns: 1fr;
     overflow-y: auto;

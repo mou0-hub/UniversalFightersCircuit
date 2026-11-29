@@ -776,7 +776,7 @@ const News = (() => {
     const inField = !!(t.seeds && t.seeds.includes('player')), me = G.teamName, jb = josa(me, '은', '는');
     const v = { ...base(G), cup: t.name, opp: bubble(G, t), mvp: '', score: '' };
     const field = (t.seeds || []).map(id => League.name(G, id)).filter(Boolean), rank = rk(G, 'player'), rep = ensureRep(G);
-    const cut = kind === 'playoff' ? CONFIG.league.playoffTeams : CONFIG.league.intlTeams;
+    const cut = kind === 'playoff' ? CONFIG.league.playoffTeams : CONFIG.league.intl[kind].teams;
     if (inField) {
       const [ch, ct] = quoteFor('qualCoach', v, null), [sh, st] = v.star ? quoteFor('qualStar', v, null) : [null, null];
       mk(G, date, 'interview', 'intl', `[진출 소감] ${sh ? `${v.star}, "${sh}"` : `감독, "${ch}"`}`, [
@@ -810,13 +810,14 @@ const News = (() => {
     let rn = ''; try { rn = League.roundName(t, ri); } catch (e) {}
     const pm = (t.rounds[ri] || []).find(m => m.a === 'player' || m.b === 'player'), me = G.teamName;
     const v = { ...base(G), cup: t.name, stage: rn, opp: '', mvp: '', score: '' };
-    const extra = !pm || !pm.winner ? '' : pm.winner === 'player' ? `${josa(me, '은', '는')} ${josa(rn || '이번 라운드', '을', '를')} 통과해 다음 라운드에 올랐다.` : `${josa(me, '은', '는')} ${rn || '이번 라운드'}에서 여정을 마쳤다.`;
-    const kind = !pm || !pm.winner ? 'cupRound' : pm.winner === 'player' ? 'cupRoundWin' : 'cupRoundLose';
+    const grp = !!(t.groups && ri < t.gCount);
+    const extra = !pm || !pm.winner ? '' : grp ? `${josa(me, '은', '는')} ${rn}에서 ${pm.winner === 'player' ? '승리' : '패배'}했다.` : pm.winner === 'player' ? `${josa(me, '은', '는')} ${josa(rn || '이번 라운드', '을', '를')} 통과해 다음 라운드에 올랐다.` : `${josa(me, '은', '는')} ${rn || '이번 라운드'}에서 여정을 마쳤다.`;
+    const kind = grp || !pm || !pm.winner ? 'cupRound' : pm.winner === 'player' ? 'cupRoundWin' : 'cupRoundLose';
     return mk(G, date, 'tour', 'intl', `${t.name} ${rn || (ri + 1) + '라운드'} 결과`, [`${t.name} 경기가 종료되었다.`, extra, ...lines.slice(0, 6)], eventComments(kind, v, 6));
   }
   function placing(t) {
     if (t.champion === 'player') return { k: 'champ', stage: '' };
-    for (let i = t.rounds.length - 1; i >= 0; i--) if (t.rounds[i].some(m => m.a === 'player' || m.b === 'player')) { let st = ''; try { st = League.roundName(t, i); } catch (e) {} return { k: i === t.rounds.length - 1 ? 'runner' : 'out', stage: st }; }
+    for (let i = t.rounds.length - 1; i >= 0; i--) if (t.rounds[i].some(m => m.a === 'player' || m.b === 'player')) { let st = ''; try { st = t.groups && i < t.gCount ? '조별리그' : League.roundName(t, i); } catch (e) {} return { k: i === t.rounds.length - 1 ? 'runner' : 'out', stage: st }; }
     return { k: 'none', stage: '' };
   }
   function tourEnd(G, kind, date) {

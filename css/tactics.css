@@ -59,6 +59,7 @@
 }
 
 .tac-seg button {
+  min-height: var(--hit-s);
   padding: 8px 16px;
   border: 0;
   border-radius: 10px;
@@ -72,8 +73,10 @@
   transition: all .18s;
 }
 
-.tac-seg button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .tac-seg button:hover {
+    color: var(--text);
+  }
 }
 
 .tac-seg button.on {
@@ -126,6 +129,7 @@
 }
 
 .tac-subtabs button {
+  min-height: var(--hit-s);
   padding: 6px 12px;
   border: 0;
   border-radius: 8px;
@@ -139,9 +143,11 @@
   transition: all .15s;
 }
 
-.tac-subtabs button:hover {
-  background: rgba(255,255,255,.05);
-  color: var(--text);
+@media (hover: hover) {
+  .tac-subtabs button:hover {
+    background: rgba(255,255,255,.05);
+    color: var(--text);
+  }
 }
 
 .tac-subtabs button.on {
@@ -159,6 +165,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--hit-s);
   padding: 6px 12px;
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 10px;
@@ -182,9 +189,11 @@
   font-size: 11px;
 }
 
-.tac-slot-btn:hover {
-  border-color: rgba(94,231,255,.4);
-  color: var(--text);
+@media (hover: hover) {
+  .tac-slot-btn:hover {
+    border-color: rgba(94,231,255,.4);
+    color: var(--text);
+  }
 }
 
 .tac-slot-btn.on {
@@ -226,7 +235,7 @@
   gap: 12px;
 }
 
-@media (max-width:760px) {
+@media (max-width: 720px) {
   .tac-grid {
     grid-template-columns: 1fr;
   }
@@ -256,13 +265,17 @@
   background: rgba(255,255,255,.12);
 }
 
-.tac-card:hover {
-  border-color: rgba(94,231,255,.22);
-  box-shadow: 0 10px 28px -16px rgba(94,231,255,.25);
+@media (hover: hover) {
+  .tac-card:hover {
+    border-color: rgba(94,231,255,.22);
+    box-shadow: 0 10px 28px -16px rgba(94,231,255,.25);
+  }
 }
 
-.tac-card:hover::before {
-  background: var(--acc);
+@media (hover: hover) {
+  .tac-card:hover::before {
+    background: var(--acc);
+  }
 }
 
 .tac-card-top {
@@ -308,6 +321,7 @@
 }
 
 .tac-opt {
+  min-height: var(--hit-s);
   padding: 5px 10px;
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 8px;
@@ -322,9 +336,11 @@
   transition: all .14s;
 }
 
-.tac-opt:hover {
-  border-color: rgba(94,231,255,.45);
-  background: rgba(94,231,255,.08);
+@media (hover: hover) {
+  .tac-opt:hover {
+    border-color: rgba(94,231,255,.45);
+    background: rgba(94,231,255,.08);
+  }
 }
 
 .tac-opt.on {
@@ -422,4 +438,15 @@
   padding: 28px;
   text-align: center;
   color: var(--muted);
+}
+
+@media (pointer: coarse) {
+  .tac-more summary {
+    padding-block: 10px;
+  }
+
+  .tac-meter input[type=range]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
 }

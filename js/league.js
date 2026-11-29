@@ -153,8 +153,8 @@ const League = (() => {
   }
 
   /* ---------- 국제대회 참가 팀: 내 리그는 현재 순위 상위, 다른 리그는 해당 리그 팀 중 무작위(강팀 순) ---------- */
-  function intlField(G) {
-    const n = L().intlTeams, rows = [];
+  function intlField(G, n) {
+    n = n || L().intlTeams; const rows = [];
     Object.values(G.ext || {}).forEach(t => (t.pros || []).forEach(pid => Pros.remove(G, pid)));
     G.ext = {};
     CONFIG.leagues.forEach((lg, li) => {
@@ -173,16 +173,56 @@ const League = (() => {
   /* ---------- 토너먼트 (참가 팀이 2의 거듭제곱이 아니면 상위 시드가 부전승) ---------- */
   function seedOrder(n) { let o = [1, 2]; while (o.length < n) { const m = o.length * 2; o = o.flatMap(s => [s, m + 1 - s]); } return o; }
 
-  function createTour(kind, name, seedIds, rule) {
-    const cnt = seedIds.length, n = Math.max(2, 1 << Math.ceil(Math.log2(cnt))), ids = seedIds.slice(), order = seedOrder(n), first = [];
+  function koFirst(kind, seedIds) {
+    const n = Math.max(2, 1 << Math.ceil(Math.log2(seedIds.length))), ids = seedIds.slice(), order = seedOrder(n), first = [];
     while (ids.length < n) ids.push(null);
     for (let i = 0; i < n; i += 2) {
       const a = ids[order[i] - 1], b = ids[order[i + 1] - 1];
       first.push({ a: a || b, b: a ? b : null, winner: a && b ? null : (a || b), res: null, bo: boOf(kind, n), wins: [0, 0], games: [], used: [] });
     }
-    return { kind, name, rule, seeds: seedIds.slice(), rounds: [first], roundIdx: 0, champion: null };
+    return first;
   }
-  const roundName = (t, i) => { const size = t.rounds[i].length * 2; return L().roundNames[size] || (size + '강'); };
+  function createTour(kind, name, seedIds, rule) {
+    return { kind, name, rule, seeds: seedIds.slice(), rounds: [koFirst(kind, seedIds)], roundIdx: 0, champion: null };
+  }
+  /* 조별리그(조 내 단일 리그전, 조 상위 2팀이 토너먼트 진출). seedIds 는 순위순 — 포트별로 한 팀씩, 같은 리그 팀은 되도록 다른 조에 배정 */
+  function createGroupTour(G, kind, name, seedIds, gCnt) {
+    const lgId = id => team(G, id).lg || G.leagueId, per = Math.ceil(seedIds.length / gCnt);
+    let groups;
+    for (let tr = 0; tr < 300; tr++) {
+      groups = Array.from({ length: gCnt }, () => []);
+      for (let p = 0; p < per; p++) shuffle(seedIds.slice(p * gCnt, (p + 1) * gCnt)).forEach((id, i) => groups[i].push(id));
+      if (groups.every(g => new Set(g.map(lgId)).size === g.length)) break;
+    }
+    const rr = ids => {
+      const a = ids.slice(), out = []; if (a.length % 2) a.push(null);
+      for (let r = 0; r < a.length - 1; r++) {
+        const ms = [];
+        for (let i = 0; i < a.length / 2; i++) { let x = a[i], y = a[a.length - 1 - i]; if (r % 2) [x, y] = [y, x]; if (x != null && y != null) ms.push([x, y]); }
+        out.push(ms); a.splice(1, 0, a.pop());
+      }
+      return out;
+    };
+    const rrs = groups.map(rr), gCount = Math.max(...rrs.map(x => x.length));
+    const rounds = Array.from({ length: gCount }, (_, r) => groups.flatMap((g, gi) => (rrs[gi][r] || []).map(([a, b]) => ({ a, b, g: gi, winner: null, res: null, bo: 1, wins: [0, 0], games: [], used: [] }))));
+    return { kind, name, rule: null, seeds: seedIds.slice(), rounds, roundIdx: 0, champion: null, groups, gCount, qual: null, total: gCount + Math.ceil(Math.log2(gCnt * 2)) };
+  }
+  function groupTable(t) {
+    const S = {};
+    t.groups.forEach((g, gi) => g.forEach(id => { S[id] = { id, g: gi, w: 0, l: 0, diff: 0 }; }));
+    t.rounds.slice(0, t.gCount).forEach(rd => rd.forEach(m => {
+      if (m.winner == null) return;
+      const wi = m.winner === m.a ? 0 : 1, lo = wi ? m.a : m.b, d = m.res ? Math.round((m.res.hp[wi] - m.res.hp[1 - wi]) * 100) : 0;
+      S[m.winner].w++; S[m.winner].diff += d; S[lo].l++; S[lo].diff -= d;
+    }));
+    return t.groups.map(g => g.map(id => S[id]).sort((a, b) => b.w - a.w || b.diff - a.diff || t.seeds.indexOf(a.id) - t.seeds.indexOf(b.id)));
+  }
+  const roundName = (t, i) => { if (t.names) return t.names[i]; if (t.groups && i < t.gCount) return `조별리그 ${i + 1}차전`; const size = t.rounds[i].length * 2; return L().roundNames[size] || (size + '강'); };
+  /* 사다리 토너먼트: seedIds 하위 두 팀이 먼저 붙고, 승자가 위 시드를 차례로 만나 1위와 결승 */
+  function createLadder(kind, name, seedIds, names) {
+    const n = seedIds.length, mk = (a, b, bo) => ({ a, b, winner: null, res: null, bo, wins: [0, 0], games: [], used: [] });
+    return { kind, name, rule: null, seeds: seedIds.slice(), rounds: [[mk(seedIds[n - 2], seedIds[n - 1], boOf(kind, 4))]], roundIdx: 0, champion: null, ladder: seedIds.slice(0, n - 2).reverse(), names, total: n - 1 };
+  }
   const tourPlayerMatch = t => t.rounds[t.roundIdx].find(m => m.winner == null && (m.a === 'player' || m.b === 'player'));
   const slim = r => ({ winner: r.winner, hp: r.hp, ticks: r.ticks });
 
@@ -203,7 +243,24 @@ const League = (() => {
   function tourAdvance(t) {
     const rd = t.rounds[t.roundIdx];
     if (rd.some(m => m.winner == null)) return;
+    if (t.groups && t.roundIdx < t.gCount) {
+      if (t.roundIdx + 1 < t.gCount) { t.roundIdx++; return; }
+      const tb = groupTable(t), cmp = (a, b) => b.w - a.w || b.diff - a.diff, gOf = {};
+      tb.forEach(g => g.forEach(r => { gOf[r.id] = r.g; }));
+      const win = tb.map(g => g[0]).sort(cmp).map(r => r.id); let ru = tb.map(g => g[1]).sort(cmp).map(r => r.id), first;
+      for (let tr = 0; tr < 200; tr++) {                                   // 1라운드에서 같은 조 팀끼리 다시 붙지 않게 2위 배치를 조정
+        first = koFirst(t.kind, win.concat(ru));
+        if (first.every(m => !m.b || gOf[m.a] !== gOf[m.b])) break;
+        ru = shuffle(ru.slice());
+      }
+      t.qual = win.concat(ru); t.rounds.push(first); t.roundIdx++; return;
+    }
     const w = rd.map(m => m.winner);
+    if (t.ladder) {
+      if (!t.ladder.length) { t.champion = w[0]; return; }
+      const a = t.ladder.shift();
+      t.rounds.push([{ a, b: w[0], winner: null, res: null, bo: boOf(t.kind, t.ladder.length ? 4 : 2), wins: [0, 0], games: [], used: [] }]); t.roundIdx++; return;
+    }
     if (w.length === 1) { t.champion = w[0]; return; }
     const next = [];
     for (let i = 0; i < w.length; i += 2) next.push({ a: w[i], b: w[i + 1], winner: null, res: null, bo: boOf(t.kind, w.length), wins: [0, 0], games: [], used: [] });
@@ -211,7 +268,7 @@ const League = (() => {
   }
   function tourSimAll(G, t) { while (!t.champion) { tourSimCurrent(G, t); tourAdvance(t); } }
   /* 내 팀이 1라운드 부전승이면 나머지 경기를 진행해 내 경기가 있는 라운드까지 넘깁니다 */
-  function tourStart(G, t) { if (t.seeds.includes('player') && !tourPlayerMatch(t)) { tourSimCurrent(G, t); tourAdvance(t); } }
+  function tourStart(G, t) { if (t.seeds.includes('player')) while (!t.champion && !tourPlayerMatch(t)) { tourSimCurrent(G, t); tourAdvance(t); } }
 
   /* ---------- 달력: 전반기 2~5월 · MSI 6월 · 후반기 7~10월(플레이오프 10월 말) · 월즈 11월 · 12~1월 휴식 ---------- */
   const CAL = { startYear: 2027 }, WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -222,7 +279,7 @@ const League = (() => {
     if (ph === 'season') { const r = G.league.round, mid = L().midRound; return r < mid ? new Date(y, 1, 5 + 10 * r) : new Date(y, 6, 8 + 9 * (r - mid)); }
     if (ph === 'msi') return new Date(y, 5, 6 + 2 * (G.msi ? G.msi.roundIdx : 0));
     if (ph === 'playoff') return new Date(y, 9, 20 + 2 * (G.playoff ? G.playoff.roundIdx : 0));
-    if (ph === 'worlds') return new Date(y, 10, 3 + 5 * (G.worlds ? G.worlds.roundIdx : 0));
+    if (ph === 'worlds') return new Date(y, 10, 3 + 4 * (G.worlds ? G.worlds.roundIdx : 0));
     return new Date(y, 11, 15);
   }
   const fmtDate = (d, short) => (short ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일(${WD[d.getDay()]})`);
@@ -234,5 +291,5 @@ const League = (() => {
     return G.league.round < L().midRound ? '전반기' : '후반기';
   }
 
-  return { team, name, tag, brainsOf, moodsOf, lgOf, when, fmtDate, isoDate, stage, yearOf, CAL, newSeason, sorted, rankOf, playerMatch, completeRound, intlField, createTour, roundName, tourPlayerMatch, tourResolve, tourSimCurrent, tourAdvance, tourSimAll, tourStart, shuffle, fearlessOf, seriesLabel, setFast, isFast, quick, quickResult };
+  return { team, name, tag, brainsOf, moodsOf, lgOf, when, fmtDate, isoDate, stage, yearOf, CAL, newSeason, sorted, rankOf, playerMatch, completeRound, intlField, createTour, createLadder, createGroupTour, groupTable, roundName, tourPlayerMatch, tourResolve, tourSimCurrent, tourAdvance, tourSimAll, tourStart, shuffle, fearlessOf, seriesLabel, setFast, isFast, quick, quickResult };
 })();

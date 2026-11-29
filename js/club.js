@@ -466,11 +466,11 @@ const Club = (() => {
         break;
       case 'msi':
         current = rank || 99;
-        ok = rank > 0 && rank <= (CONFIG.league.intlTeams || 4);
+        ok = rank > 0 && rank <= CONFIG.league.intl.msi.teams;
         // 전반기 종료 전엔 중간 순위로 추정
         hint = round < mid
-          ? `전반 ${rank}위 · MSI 시드 ${CONFIG.league.intlTeams || 4}위 이내 필요`
-          : `현재 ${rank}위 · MSI 시드 ${CONFIG.league.intlTeams || 4}위 이내`;
+          ? `전반 ${rank}위 · MSI 시드 ${CONFIG.league.intl.msi.teams}위 이내 필요`
+          : `현재 ${rank}위 · MSI 시드 ${CONFIG.league.intl.msi.teams}위 이내`;
         break;
       case 'playoff_win':
         ok = !!(G.playoff && G.playoff.champion === 'player');
@@ -480,8 +480,8 @@ const Club = (() => {
         break;
       case 'worlds':
         current = rank || 99;
-        ok = !!(G.worlds && G.worlds.seeds && G.worlds.seeds.includes('player')) || (rank > 0 && rank <= (CONFIG.league.intlTeams || 4));
-        hint = `현재 ${rank}위 · 월드 진출권 ${CONFIG.league.intlTeams || 4}위 이내`;
+        ok = !!(G.worlds && G.worlds.seeds && G.worlds.seeds.includes('player')) || (rank > 0 && rank <= CONFIG.league.intl.worlds.teams);
+        hint = `현재 ${rank}위 · 월드 진출권 ${CONFIG.league.intl.worlds.teams}위 이내`;
         break;
       case 'fundsUp':
         current = Math.round(G.club.funds - (g.base || 0));
@@ -514,7 +514,7 @@ const Club = (() => {
     }
     let pct = ok ? 100 : 0;
     if (!ok) {
-      const lim = g.type === 'playoff' ? (CONFIG.league.playoffTeams || 8) : (g.type === 'msi' || g.type === 'worlds') ? (CONFIG.league.intlTeams || 4) : g.target, n = (G.league && G.league.teams.length) || 12;
+      const lim = g.type === 'playoff' ? (CONFIG.league.playoffTeams || 8) : (g.type === 'msi' || g.type === 'worlds') ? CONFIG.league.intl[g.type].teams : g.target, n = (G.league && G.league.teams.length) || 12;
       if (['rank', 'playoff', 'msi', 'worlds'].includes(g.type)) pct = (n - rank) / Math.max(1, n - lim) * 100;
       else if (['wins', 'grade', 'import'].includes(g.type)) pct = g.target ? current / g.target * 100 : 0;
       else if (g.type === 'fundsUp') pct = Math.max(0, current) / g.target * 100;
@@ -568,7 +568,7 @@ const Club = (() => {
     } else if (g.type === 'playoff') success = prog && prog.rank > 0 && prog.rank <= (CONFIG.league.playoffTeams || 8);
     else if (g.type === 'msi') {
       // MSI 시드 = 전반기 종료 시점 상위 intlTeams. 기록 없으면 최종 순위로 대체
-      const intlN = CONFIG.league.intlTeams || 4;
+      const intlN = CONFIG.league.intl.msi.teams;
       if (G.msi && G.msi.seeds && G.msi.seeds.includes('player')) success = true;
       else success = prog && prog.rank > 0 && prog.rank <= intlN;
     } else if (g.type === 'playoff_win') success = !!(G.playoff && G.playoff.champion === 'player');

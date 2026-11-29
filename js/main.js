@@ -95,13 +95,13 @@ const Game = {
       return { sub: `${this.lg().name} 리그 · ${League.stage(g)} · 현재 ${League.rankOf(g, 'player')}위${r < mid ? ` · ${mid}라운드 후 MSI` : ''}`, title: `${r + 1}라운드 / ${total}`, pct: r / total * 100, label: '밴픽 시작' };
     }
     if (g.phase === 'seasonEnd') return { sub: '시즌 종료', title: `시즌 ${g.season} 마무리`, pct: 100, label: '시즌 종료' };
-    const t = g[g.phase], total = Math.log2(t.rounds[0].length * 2);
+    const t = g[g.phase], total = t.total || Math.log2(t.rounds[0].length * 2);
     return { sub: t.name, title: League.roundName(t, t.roundIdx), pct: t.roundIdx / total * 100, label: '밴픽 시작' };
   },
   opponent() {
     const g = this.G; let m, label;
     if (g.phase === 'season') { m = League.playerMatch(g); label = `정규시즌 ${g.league.round + 1}라운드 상대`; }
-    else if (this.isTour(g.phase)) { m = League.tourPlayerMatch(g[g.phase]); label = `${g[g.phase].name} 상대`; }
+    else if (this.isTour(g.phase)) { const t = g[g.phase]; if (t && !t.champion && t.seeds.includes('player') && !League.tourPlayerMatch(t)) League.tourStart(g, t); m = League.tourPlayerMatch(t); label = `${t.name} 상대`; }
     if (!m) return null;
     const id = m.a === 'player' ? m.b : m.a;
     return { id, label, name: League.name(g, id), fav: League.team(g, id).fav || [], rank: League.team(g, id).lg === g.leagueId || !League.team(g, id).lg ? League.rankOf(g, id) : 0 };
@@ -193,9 +193,14 @@ const Game = {
       else if (g.league.round === CONFIG.league.midRound) { News.halfEnd(g, when); this.startMsi(notes); }
     } else {
       const t = M.t;
-      const ri = t.roundIdx, done = M.m.winner != null; League.tourSimCurrent(g, t); League.tourAdvance(t); if (done) News.tourRound(g, t, ri, M, when);
-      if (done && !t.champion && M.m.winner !== 'player') League.tourSimAll(g, t);
-      if (done && M.m.winner !== 'player') notes.push(`${t.name} 탈락 — 남은 경기는 자동으로 진행되었습니다.`);
+      const ri = t.roundIdx, done = M.m.winner != null, grp = ri < (t.gCount || 0); League.tourSimCurrent(g, t); League.tourAdvance(t); if (done) News.tourRound(g, t, ri, M, when);
+      if (grp) {
+        if (t.qual && !t.qual.includes('player')) { League.tourSimAll(g, t); notes.push(`${t.name} 조별리그 탈락 — 남은 경기는 자동으로 진행되었습니다.`); }
+        else { League.tourStart(g, t); if (t.qual) notes.push(`${t.name} 조별리그 통과! 토너먼트 진출`); }
+      } else {
+        if (done && !t.champion && M.m.winner !== 'player') League.tourSimAll(g, t);
+        if (done && M.m.winner !== 'player') notes.push(`${t.name} 탈락 — 남은 경기는 자동으로 진행되었습니다.`);
+      }
       if (t.champion) this.finishTour(M.kind, notes);
     }
     this.save();
@@ -203,30 +208,29 @@ const Game = {
   },
 
   /* ---------- MSI / 플레이오프 / 월드 챔피언십 / 시즌 종료 ---------- */
-  pickRule() { const r = CONFIG.league.cupRules; return r.length ? r[Math.floor(Math.random() * r.length)] : null; },
   startIntl(kind, notes) {
-    const g = this.G, rule = this.pickRule(), t = League.createTour(kind, CONFIG.league.intl[kind].name, League.intlField(g), rule);
+    const g = this.G, I = CONFIG.league.intl[kind], t = League.createGroupTour(g, kind, I.name, League.intlField(g, I.teams), I.groups);
     g[kind] = t; g.phase = kind; News.tourStart(g, kind, t, League.when(g));
     if (!t.seeds.includes('player')) {
-      League.tourSimAll(g, t); g.seasonLines.push(`${t.name} 진출 실패`); notes.push(`${t.name} 진출에 실패했습니다. (리그 상위 ${CONFIG.league.intlTeams}팀 진출)`);
+      League.tourSimAll(g, t); g.seasonLines.push(`${t.name} 진출 실패`); notes.push(`${t.name} 진출에 실패했습니다. (리그 상위 ${CONFIG.league.intl[kind].teams}팀 진출)`);
       this.finishTour(kind, notes);
-    } else { League.tourStart(g, t); notes.push(`${t.name} 진출! 개막${rule ? ` — 특수 규칙: ${rule.name}` : ''}`); }
+    } else { League.tourStart(g, t); notes.push(`${t.name} 진출! 개막`); }
   },
   startMsi(notes) { this.startIntl('msi', notes); },
   startWorlds(notes) { this.startIntl('worlds', notes); },
   startPlayoff(notes) {
     const g = this.G, ids = League.sorted(g).slice(0, CONFIG.league.playoffTeams).map(t => t.id);
-    g.playoff = League.createTour('playoff', CONFIG.league.playoffName, ids, null);
+    g.playoff = League.createLadder('playoff', CONFIG.league.playoffName, ids, CONFIG.league.playoffRounds);
     g.phase = 'playoff'; News.tourStart(g, 'playoff', g.playoff, League.when(g));
     if (!g.playoff.seeds.includes('player')) {
       League.tourSimAll(g, g.playoff);
       g.seasonLines.push(`${CONFIG.league.playoffName} 진출 실패`); notes.push(`${CONFIG.league.playoffName} 진출에 실패했습니다.`);
       this.finishTour('playoff', notes);
-    } else notes.push(`${CONFIG.league.playoffName} 진출! 상위 시드 순으로 대진이 짜였습니다.`);
+    } else { League.tourStart(g, g.playoff); notes.push(`${CONFIG.league.playoffName} 진출! 4·5위 와일드카드전부터 올라가고, 1위는 결승에서 기다립니다.`); }
   },
   tourText(t) {
     if (t.champion === 'player') return '우승';
-    for (let i = t.rounds.length - 1; i >= 0; i--) if (t.rounds[i].some(m => m.a === 'player' || m.b === 'player')) return `${League.roundName(t, i)} 탈락`;
+    for (let i = t.rounds.length - 1; i >= 0; i--) if (t.rounds[i].some(m => m.a === 'player' || m.b === 'player')) return i < (t.gCount || 0) ? '조별리그 탈락' : `${League.roundName(t, i)} 탈락`;
     return '진출 실패';
   },
   award(kind) {
@@ -276,7 +280,7 @@ const Game = {
     const g = this.G, R = g.league.schedule.length, T = 3; let done = g.league.round;
     ['msi', 'playoff', 'worlds'].forEach(k => {
       const t = g[k]; if (!t) return;
-      done += t.champion ? T : (g.phase === k ? T * t.roundIdx / Math.log2(t.rounds[0].length * 2) : 0);
+      done += t.champion ? T : (g.phase === k ? T * t.roundIdx / (t.total || Math.log2(t.rounds[0].length * 2)) : 0);
     });
     return Math.min(100, done / (R + 3 * T) * 100);
   },

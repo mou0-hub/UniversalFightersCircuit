@@ -234,11 +234,13 @@
   transition: all .22s var(--ease);
 }
 
-.lgm-team:hover:not(:disabled) {
-  border-color: var(--c);
-  background: color-mix(in srgb, var(--c) 14%, transparent);
-  box-shadow: 0 10px 24px -12px var(--c);
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .lgm-team:hover:not(:disabled) {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 14%, transparent);
+    box-shadow: 0 10px 24px -12px var(--c);
+    transform: translateY(-3px);
+  }
 }
 
 .lgm-team:disabled {

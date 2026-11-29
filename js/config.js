@@ -564,21 +564,16 @@ const CONFIG = {
      6개 리그: 난이도(AI 팀 전술 수준)가 다릅니다. 전투 캐릭터 능력치 보정(bonus·시즌 성장)은 없습니다. 플레이어는 감독이 되어 리그의 팀 하나를 고릅니다.
      정규시즌 rounds 라운드 → 중간(midRound)에 MSI → 시즌 종료 후 플레이오프 → 월드 챔피언십. 국제대회는 리그별 상위 intlTeams 팀이 참가합니다. */
   league: {
-    teamCount: 12, rounds: 24, midRound: 12,           // 12팀 더블 라운드로빈(22) + 2라운드 = 팀당 24경기
+    teamCount: 12, rounds: 18, midRound: 9,            // 팀당 18경기
     ptsWin: 3, ptsDraw: 1, ptsLoss: 0,
-    playoffTeams: 8, intlTeams: 4,
+    playoffTeams: 5, intlTeams: 4,
+    playoffRounds: ['와일드카드전', '3위전', '2위전', '결승'],      // 4·5위 → 3위 → 2위 → 1위(결승 대기)
     aiFavorites: 5,                                   // AI 팀이 선호하는 파이터 수
     roundNames: { 2: '결승', 4: '준결승', 8: '8강', 16: '16강', 32: '32강' },
-    bestOf: { playoff: { 2: 3 }, msi: { 2: 3, 4: 3 }, worlds: { 2: 3, 4: 3 } },      // 대회별 라운드 크기(2=결승, 4=준결승)의 판 수. 2판 이상이면 피어리스(앞 세트에서 나온 파이터 사용 불가)
+    bestOf: { playoff: { 2: 3 }, msi: { 2: 3, 4: 3 }, worlds: { 2: 5, 4: 3 } },      // 대회별 라운드 크기(2=결승, 4=준결승)의 판 수. 2판 이상이면 피어리스(앞 세트에서 나온 파이터 사용 불가)
     playoffName: '플레이오프',
-    intl: { msi: { name: 'MSI', full: '미드시즌 인비테이셔널' }, worlds: { name: '월드 챔피언십', full: '월드 챔피언십' } },
-    cupRules: [   // 국제대회 때 무작위 1개 적용. hpMul atkMul apMul defMul spdMul aspdMul mpMul
-      { name: '저중력 경기장', desc: '이동속도 +30%', spdMul: 1.3 },
-      { name: '과부하 코어',   desc: '공격력·주문력 +15% / 체력 -10%', atkMul: 1.15, apMul: 1.15, hpMul: 0.9 },
-      { name: '마나 폭풍',     desc: '마나 회복 2배', mpMul: 2 },
-      { name: '가속 필드',     desc: '공격속도 +25%', aspdMul: 1.25 },
-      { name: '강화 장갑',     desc: '방어력·저항력 +30%', defMul: 1.3 }
-    ]
+    intl: { msi: { name: 'MSI', full: '미드시즌 인비테이셔널', teams: 2, groups: 4 }, worlds: { name: '월드 챔피언십', full: '월드 챔피언십', teams: 4, groups: 6 } },   // teams 리그별 진출 팀 수 · groups 조 수(조 상위 2팀이 토너먼트 진출)
+    cupRules: []
   },
   leagues: [
     { id: 'sea', name: '동남아', short: 'SEA', color: '#34d399', diff: 'easy', desc: '입문 리그. AI 팀의 전술이 단순합니다.',
@@ -839,7 +834,7 @@ const CONFIG = {
       tenure: { perSeason: 0.08, max: 0.4 }      /* 장기 보유 감면: 한 구단에서 보낸 시즌마다 캡 반영 연봉이 perSeason 만큼 줄어듦(최대 max). 실제 지급 연봉은 그대로 */
     },
     startSize: 5,
-    godStart: 5,                                   // 새 커리어 시작 시 내 팀에 배정되는 SSS급 시험용 선수 수 (0이면 끔, 5면 역할군별 1명씩)
+    godStart: 3,                                   // 새 커리어 시작 시 내 팀에 배정되는 SSS급 시험용 선수 수 (0이면 끔, 5면 역할군별 1명씩)
     startMix: { easy: { C: 0.7, B: 0.3, A: 0, S: 0 }, normal: { C: 0.55, B: 0.4, A: 0.05, S: 0 }, hard: { C: 0.4, B: 0.5, A: 0.1, S: 0 }, master: { C: 0.3, B: 0.55, A: 0.15, S: 0 } },
     startLeagues: ['sea', 'jp', 'na'],            // 새 커리어를 처음 시작할 수 있는 리그
     /* 이동 시 승계: 최대 max 명, 선수당 연봉 × feeMul 비용(새 구단 자금에서). 기존 자금의 fundsKeep 비율을 이월(새 시작 자금의 keepCap 배까지) */
@@ -860,17 +855,17 @@ const CONFIG = {
       pools: {
         easy: [
           { id: 'e_rank6', type: 'rank', target: 6, label: '정규시즌 6위 이내', desc: '구단주: "중위권은 지켜 주세요."', bonusMul: 0.25 },
-          { id: 'e_wins11', type: 'wins', target: 11, label: '정규시즌 11승 이상', desc: '구단주: "5할 승률은 기대합니다."', bonusMul: 0.25 },
-          { id: 'e_playoff', type: 'playoff', target: 8, label: '플레이오프 진출', desc: '구단주: "포스트시즌 무대를 보고 싶습니다."', bonusMul: 0.3 },
-          { id: 'e_msi', type: 'msi', target: 4, label: 'MSI 진출', desc: '구단주: "국제 무대에 우리 이름을 올립시다."', bonusMul: 0.45 },
+          { id: 'e_wins11', type: 'wins', target: 8, label: '정규시즌 8승 이상', desc: '구단주: "5할 승률은 기대합니다."', bonusMul: 0.25 },
+          { id: 'e_playoff', type: 'playoff', target: 5, label: '플레이오프 진출', desc: '구단주: "포스트시즌 무대를 보고 싶습니다."', bonusMul: 0.3 },
+          { id: 'e_msi', type: 'msi', target: 2, label: 'MSI 진출', desc: '구단주: "국제 무대에 우리 이름을 올립시다."', bonusMul: 0.45 },
           { id: 'e_funds', type: 'fundsUp', target: 1200, label: '구단 자금 +1,200 크레딧', desc: '구단주: "적자 없이 살림을 불려 주세요."', bonusMul: 0.3 },
           { id: 'e_grade', type: 'grade', grade: 'A', target: 1, label: 'A급 이상 선수 1명 보유', desc: '구단주: "간판 선수가 필요합니다."', bonusMul: 0.3 },
           { id: 'e_import', type: 'import', target: 1, label: '외국인 용병 1명 라인업 기용', desc: '구단주: "해외 선수의 경험을 들여오세요."', bonusMul: 0.3 }
         ],
         normal: [
           { id: 'n_rank5', type: 'rank', target: 5, label: '정규시즌 5위 이내', desc: '구단주: "상위권 경쟁에 끼어야 합니다."', bonusMul: 0.3 },
-          { id: 'n_wins13', type: 'wins', target: 13, label: '정규시즌 13승 이상', desc: '구단주: "승률 5할 5푼을 요구합니다."', bonusMul: 0.3 },
-          { id: 'n_msi', type: 'msi', target: 4, label: 'MSI 진출', desc: '구단주: "전반기를 4위 안에서 마치세요."', bonusMul: 0.5 },
+          { id: 'n_wins13', type: 'wins', target: 10, label: '정규시즌 10승 이상', desc: '구단주: "승률 5할 5푼을 요구합니다."', bonusMul: 0.3 },
+          { id: 'n_msi', type: 'msi', target: 2, label: 'MSI 진출', desc: '구단주: "전반기를 2위 안에서 마치세요."', bonusMul: 0.5 },
           { id: 'n_po', type: 'playoff_win', target: 1, label: '플레이오프 우승', desc: '구단주: "우승컵이 필요합니다."', bonusMul: 0.8 },
           { id: 'n_funds', type: 'fundsUp', target: 2000, label: '구단 자금 +2,000 크레딧', desc: '구단주: "흑자 경영을 부탁합니다."', bonusMul: 0.3 },
           { id: 'n_grade', type: 'grade', grade: 'A', target: 2, label: 'A급 이상 선수 2명 보유', desc: '구단주: "투자 가치가 있는 선수단을 만드세요."', bonusMul: 0.4 },
@@ -879,8 +874,8 @@ const CONFIG = {
         ],
         hard: [
           { id: 'h_rank4', type: 'rank', target: 4, label: '정규시즌 4위 이내', desc: '구단주: "플레이오프 상위 시드가 목표입니다."', bonusMul: 0.4 },
-          { id: 'h_wins15', type: 'wins', target: 15, label: '정규시즌 15승 이상', desc: '구단주: "압도적인 승률을 보여 주세요."', bonusMul: 0.4 },
-          { id: 'h_msi', type: 'msi', target: 4, label: 'MSI 진출', desc: '구단주: "국제 무대는 필수입니다."', bonusMul: 0.55 },
+          { id: 'h_wins15', type: 'wins', target: 11, label: '정규시즌 11승 이상', desc: '구단주: "압도적인 승률을 보여 주세요."', bonusMul: 0.4 },
+          { id: 'h_msi', type: 'msi', target: 2, label: 'MSI 진출', desc: '구단주: "국제 무대는 필수입니다."', bonusMul: 0.55 },
           { id: 'h_po', type: 'playoff_win', target: 1, label: '플레이오프 우승', desc: '구단주: "리그 정상에 서세요."', bonusMul: 0.8 },
           { id: 'h_worlds', type: 'worlds', target: 4, label: '월드 챔피언십 진출', desc: '구단주: "월드 무대에 우리 팀이 있어야 합니다."', bonusMul: 0.6 },
           { id: 'h_funds', type: 'fundsUp', target: 3000, label: '구단 자금 +3,000 크레딧', desc: '구단주: "수익 구조를 개선하세요."', bonusMul: 0.35 },
@@ -890,8 +885,8 @@ const CONFIG = {
         ],
         master: [
           { id: 'm_rank3', type: 'rank', target: 3, label: '정규시즌 3위 이내', desc: '구단주: "최상위권만 인정합니다."', bonusMul: 0.5 },
-          { id: 'm_wins16', type: 'wins', target: 16, label: '정규시즌 16승 이상', desc: '구단주: "한국 리그의 자존심을 지키세요."', bonusMul: 0.45 },
-          { id: 'm_msi', type: 'msi', target: 4, label: 'MSI 진출', desc: '구단주: "전반기 4위 안은 기본입니다."', bonusMul: 0.6 },
+          { id: 'm_wins16', type: 'wins', target: 12, label: '정규시즌 12승 이상', desc: '구단주: "한국 리그의 자존심을 지키세요."', bonusMul: 0.45 },
+          { id: 'm_msi', type: 'msi', target: 2, label: 'MSI 진출', desc: '구단주: "전반기 2위 안은 기본입니다."', bonusMul: 0.6 },
           { id: 'm_po', type: 'playoff_win', target: 1, label: '플레이오프 우승', desc: '구단주: "우승 외에는 의미가 없습니다."', bonusMul: 0.9 },
           { id: 'm_worlds', type: 'worlds', target: 4, label: '월드 챔피언십 진출', desc: '구단주: "세계 무대에서 증명하세요."', bonusMul: 0.7 },
           { id: 'm_funds', type: 'fundsUp', target: 4500, label: '구단 자금 +4,500 크레딧', desc: '구단주: "성적과 수익을 모두 잡으세요."', bonusMul: 0.4 },

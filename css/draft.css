@@ -138,8 +138,10 @@
   cursor: pointer;
 }
 
-.dr-slot.can-swap:hover {
-  background: rgba(255,255,255,.06);
+@media (hover: hover) {
+  .dr-slot.can-swap:hover {
+    background: rgba(255,255,255,.06);
+  }
 }
 
 .dr-swap-hint {
@@ -362,7 +364,15 @@
   height: 20px;
 }
 
-.dr-adv-hit:hover,
-.dr-adv-ch:hover {
-  background: rgba(110,231,255,.18);
+@media (hover: hover) {
+  .dr-adv-hit:hover,
+  .dr-adv-ch:hover {
+    background: rgba(110,231,255,.18);
+  }
+}
+
+@media (pointer: coarse) {
+  .dr-adv-ch {
+    min-height: 32px;
+  }
 }

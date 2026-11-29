@@ -2076,7 +2076,142 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon'];
+  /* ================= 54. 아르카이나 ================= */
+  const arSp = (b, u, t) => (t.mem && t.mem.arSp ? t.mem.arSp.filter(s => s.src === u && s.until > b.t).length : 0);
+  const arAdd = (b, u, t, n) => {
+    if (!t.alive || t.struct) return;
+    t.mem = t.mem || {}; const L = (t.mem.arSp || []).filter(s => s.until > b.t);
+    for (let i = 0; i < n; i++) L.push({ src: u, until: b.t + b.sec(6) });
+    t.mem.arSp = L; const k = arSp(b, u, t);
+    b.buff(t, 'ar_spear', 6, { name: '꽂힌 창 ' + k, good: false, src: u, quiet: true, f: { stacks: k } });
+  };
+  const arPop = (b, u, t) => { const k = arSp(b, u, t); if (k) { t.mem.arSp = t.mem.arSp.filter(s => s.src !== u); t.st = t.st.filter(s => s.key !== 'ar_spear'); } return k; };
+  const arBonus = (b, u, k) => ({ p: k * b.raw(u, 2, 0.09), m: k * b.raw(u, 2, 0, 0.08) });
+  const arHit = (b, u, t, p, m, via, extra) => { hit(b, u, t, 'phys', p, via, extra); if (t.alive) hit(b, u, t, 'magic', m, via, { ...(extra || {}), noPassive: true }); };
+  const arBest = (b, u, en, r) => {
+    let best = null, bs = -1e9;
+    for (const e of en) {
+      if (e.struct || b.hidden(e) || b.dist(u, e) > r) continue;
+      const s = arSp(b, u, e) * 2 + (1 - e.hp / e.maxHp) * 3 - b.dist(u, e) * 0.03;
+      if (s > bs) { bs = s; best = e; }
+    }
+    return best;
+  };
+  FD.arcaina = {
+    id: 'arcaina', name: '아르카이나', role: 'hunter', color: '#2dd4bf', title: '지옥의 인간사냥꾼',
+    concept: '"도망쳐도 좋아. 사냥은 그래야 재미있으니까."',
+    stats: { hp: 780, mp: 280, aspd: 1.0, spd: 8.4, atk: 56, ap: 60, def: 20, res: 22, ten: 0.04, pen: 0.12, ls: 0, range: 17, crit: 0.1, critDmg: 1.5 },
+    basic: { type: 'phys', atk: 0.5, ap: 0, proj: 'bolt' }, ai: { threat: 1.0, kite: 10, style: { ult: 'open' } },
+    tac: { act: ['basic', 'rush'], fight: ['solo'], aim: ['back', 'weak'] },
+    look: { res: 2, pal: { h: '#0d1b1e', H: '#23484d', n: '#0f2d2e', N: '#2f6f6b', T: '#cfe8e2', s: '#b9d3cf', S: '#7fa5a3', c: '#dff1ee', g: '#2dd4bf', G: '#e8fffa', m: '#5b2a47', k: '#070f12', a: '#12302f', A: '#1f5552', v: '#4aa097', y: '#c9b27a', p: '#0e2224', P: '#1b4545', x: '#2b3a3d', X: '#6b858a', B: '#8ff7e6' },
+      rows: [
+        '........T..............T...G....',
+        '........NN............NN...GB...',
+        '.........Nn..........nN...BGGB..',
+        '..........NhhhHhhHhhhN....BGGB..',
+        '..........nNHhhhhhhHNn....BGGB..',
+        '.........hhnHhHhhHhHnhh...gBBg..',
+        '.........hhsccccccccshh....gg...',
+        '.........hhskksccskkshh....yy...',
+        '.........hhsgGsccsGgshh....Xx...',
+        '.........hhsSssssssSshh....Xx...',
+        '.........hhsssmssmssshh...gXx...',
+        '..........hHsSssssSsHh.....Xxg..',
+        '...........hHSssssSHh......Xx...',
+        '.....TN...hHhsSssSshHh...NTXx...',
+        '.....NA.aHAvAkgkkgkAvAHa.AgXx...',
+        '......aAAhvAAaggggaAAvhAAa.Xx...',
+        '.....sSAAHAAAavkkvaAAAHAASsXx...',
+        '.....sSaAhAAAavkkvaAAAhAaSsXxg..',
+        '.....sSaAHvAAavkkvaAAvHAaSsXx...',
+        '......sSshvAAagkkgaAAvhsSs.Xx...',
+        '.....aAyaHAvAkvkkvkAvAHayAaXxg..',
+        '...g.aAa.hAAvAkvvkAvAAh.aAaXx...',
+        '..g.aAAy.kyyykyyyykyyyk.yAAXx...',
+        '..gsSs..pPPppPPkkPPppPPp..sSs...',
+        '..gsSs.pnPpppPPkkPPpppPPp.sSs...',
+        '...gg..pNPppsSs..sSsppPPp..yy...',
+        '.......npPppsSs..sSsppPp...Xx...',
+        '......N...sscSs..sScss.....Xx...',
+        '.....n....sscSs..sScss.....Xx...',
+        '....N....yAAvAa..aAvAAy....Xx...',
+        '...n.....aAvAAa..aAAvAa....Xx...',
+        '...N.....aAAvAa..aAvAAa...gXx...',
+        '....ng...kaAAak..kaAAak....Xx...',
+        '....Gg...kkaaak..kaaakk....Xx...',
+        '....g.....kkkkk..kkkkk.....Xxg..',
+        '.........ggGGgg..ggGGgg....Gg...'],
+      weapon: '' },
+    passive: { name: '사냥감 추적', desc: '적을 향해 다가갈 때 이동속도가 22% 상승합니다. 기본 공격은 창을 소환해(0.2초) 던지며(물리 피해 + 마법 피해), 적중한 창은 6초 동안 적에게 꽂혀 있습니다(개수 제한 없음).',
+      onBasic(b, u, t, r) {
+        if (!r || r.dealt <= 0) return;
+        if (t.alive) b.deal(u, t, { type: 'magic', raw: b.raw(u, 0, 0, 0.45), via: '지옥기운', basic: true, proj: 'none', noPassive: true });
+        arAdd(b, u, t, b.has(u, 'ar_ult') ? 2 : 1);
+      },
+      dmgMul(b, u, t, o) { return o && o.basic && b.has(u, 'ar_ult') ? 2 : 1; },
+      tick(b, u) {
+        if (b.gone(u)) return;
+        const tg = u.target && u.target.alive && !u.target.struct ? u.target : null;
+        if (tg && b.dist(u, tg) > 10) b.buff(u, 'ar_chase', 0.5, { name: '사냥감 추적', mul: { spd: 1.22 }, quiet: true });
+        const n = tg ? arSp(b, u, tg) : 0;
+        u.gauge = { label: '꽂힌 창 ' + n, val: Math.min(n, 10), max: 10, color: '#2dd4bf' };
+        if (u.cd < 1 || b.stunned(u) || u.st.some(s => s.disarm || s.blind || s.channel)) return;
+        if (!tg || b.hidden(tg) || b.dist(u, tg) > u.role.range) return;
+        u.cd -= 1; ring(b, u.x, u.y, 2.5, '#2dd4bf'); slash(b, u.x, u.y - 5, u.x, u.y, 3, '#5eead4');
+        b.later(0.2, bb => {
+          if (!u.alive || bb.gone(u) || bb.stunned(u) || u.st.some(s => s.disarm || s.blind || s.channel)) { u.cd += 1; return; }
+          if (!tg.alive || bb.hidden(tg) || bb.dist(u, tg) > u.role.range + 3) { u.cd += 1; return; }
+          u.fxAtk = bb.t; u.actT = bb.t; bb.attack(u, tg);
+        });
+      } },
+    skills: [
+      { id: 'ar_s1', name: '심장척출', tags: ['control'], cost: 45, cd: 9, range: 30, sfx: 'pierce', desc: '거대한 창을 소환(0.45초)해 던져 경로의 적에게 물리+마법 피해를 주고 경직시킵니다. 적에게 꽂힌 창이 있으면 하나당 추가 피해(물리+마법)를 주고 창이 모두 사라집니다. 적의 체력이 절반 이상이면 출혈(4초)을 입힙니다.',
+        plan: (b, u, en) => { const t = arBest(b, u, en, 30); return t && (arSp(b, u, t) >= 1 || b.dist(u, t) > 14) ? { t } : null; },
+        cast(b, u, pl) {
+          const t = pl.t, tx = t.x, ty = t.y, second = !!u.mem.arH2;
+          lock(b, u, 0.45); ring(b, u.x, u.y, 3, '#2dd4bf'); slash(b, u.x, u.y - 8, u.x, u.y, 6, '#5eead4');
+          b.later(0.45, bb => {
+            if (!u.alive || bb.gone(u)) return;
+            const aim = t.alive ? t : { x: tx, y: ty }, d = bb.dir(u, aim), e = bb.clampPos(u.x + d.x * 34, u.y + d.y * 34);
+            slash(bb, u.x, u.y, e.x, e.y, 6, '#2dd4bf');
+            bb.inLine(bb.foes(u), u.x, u.y, e.x, e.y, 3.4).forEach(x => {
+              const hi = x.hp >= x.maxHp * 0.5, k = arPop(bb, u, x);
+              const bn = arBonus(bb, u, k); arHit(bb, u, x, bb.raw(u, 26, 0.6) + bn.p, bb.raw(u, 26, 0, 0.55) + bn.m, '심장척출', { path: true });
+              if (x.alive) { bb.cc(u, x, 'stagger', 0.6); if (hi) bleed(bb, u, x, 4); }
+            });
+          });
+          if (b.has(u, 'ar_ult') && !second) { u.mem.arH2 = 1; return { cd: 0.9 }; }
+          u.mem.arH2 = 0; return {};
+        } },
+      { id: 'ar_s2', name: '숨통끊기', tags: ['gapclose', 'finisher'], cost: 40, cd: 8, range: 22, move: true, sfx: 'dash', desc: '창을 소환(0.3초)한 뒤 순식간에 적에게 달려들어 창으로 찍어 물리+마법 피해를 줍니다. 적에게 꽂힌 창이 있으면 하나당 추가 피해(물리+마법)를 주고 창이 모두 사라집니다. 적의 체력이 절반 이하면 치명타가 적용됩니다.',
+        plan: (b, u, en) => {
+          const t = arBest(b, u, en, 22); if (!t) return null;
+          const ok = arSp(b, u, t) >= 2 || t.hp < t.maxHp * 0.5 || b.has(u, 'ar_ult'), crowd = en.filter(e => b.dist(e, t) <= 12).length;
+          return ok && !(crowd >= 3 && u.hp < u.maxHp * 0.45) ? { t } : null;
+        },
+        cast(b, u, pl) {
+          const t = pl.t; lock(b, u, 0.3); ring(b, u.x, u.y, 3, '#2dd4bf'); slash(b, u.x, u.y - 6, u.x, u.y, 4, '#5eead4');
+          b.later(0.3, bb => {
+            if (!u.alive || bb.gone(u) || !t.alive || bb.hidden(t)) return;
+            const ult = bb.has(u, 'ar_ult'), ox = u.x, oy = u.y, e = dashTo(bb, u, t, 24, 2.5), low = t.hp <= t.maxHp * 0.5;
+            bb.slide(u, e.x, e.y); slash(bb, ox, oy, u.x, u.y, 4, '#2dd4bf'); ring(bb, t.x, t.y, 5, '#14b8a6');
+            if (ult) slash(bb, ox, oy + 2, u.x, u.y + 2, 3, '#5eead4');
+            const n = ult ? 2 : 1, bn = arBonus(bb, u, arPop(bb, u, t)), cm = low ? bb.eff(u, 'critDmg') : 1;
+            arHit(bb, u, t, (bb.raw(u, 28, 0.6) * n + bn.p) * cm, (bb.raw(u, 28, 0, 0.55) * n + bn.m) * cm, '숨통끊기', low ? { crit: true } : {});
+          });
+          return {};
+        } }
+    ],
+    ult: { id: 'ar_ult', name: '쌍창 사냥', tags: ['amp'], cd: 55, range: 24, sfx: 'buff', desc: '양손에 창을 두 개 소환해 6초 동안 강화됩니다. 기본 공격은 창을 두 개 던져 두 배의 피해를 주고 창을 두 개 꽂습니다. 심장척출은 연속으로 두 번 사용할 수 있고, 숨통끊기는 창 두 개로 동시에 찍어 두 배의 피해를 줍니다.',
+      plan: (b, u, en) => { const t = arBest(b, u, en, 24); return t && (arSp(b, u, t) >= 2 || en.filter(e => !e.struct && b.dist(u, e) <= 20).length >= 2) ? { t } : null; },
+      cast(b, u) {
+        u.mem.arH2 = 0; lock(b, u, 0.4); ring(b, u.x, u.y, 6, '#2dd4bf');
+        slash(b, u.x - 3, u.y - 6, u.x - 3, u.y, 4, '#5eead4'); slash(b, u.x + 3, u.y - 6, u.x + 3, u.y, 4, '#5eead4');
+        b.buff(u, 'ar_ult', 6, { name: '쌍창', mul: { spd: 1.1 } });
+      } }
+  };
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();

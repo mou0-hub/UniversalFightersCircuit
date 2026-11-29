@@ -231,6 +231,7 @@ const UI = (() => {
 
   function init() {
     bindMgr();
+    document.addEventListener('keydown', e => { const m = $('#modal'); if (e.key === 'Escape' && m && !m.hidden && m.dataset.closable) closeModal(); });
     $('#brandTitle').textContent = CONFIG.game.title; $('#brandSub').textContent = CONFIG.game.subtitle;
     $('#nav').innerHTML = Object.keys(CONFIG.nav).map(k => `<button class="nav-btn" data-act="nav" data-view="${k}">${navIco(k)}<span>${CONFIG.nav[k]}</span></button>`).join('');
     layoutShell();
@@ -336,7 +337,7 @@ const UI = (() => {
   }
   function modal(html, cls = '', closable = true) {
     const m = $('#modal'); m.hidden = false; m.dataset.closable = closable ? '1' : '';
-    m.innerHTML = `<div class="modal-bg" ${closable ? 'data-act="closeModal"' : ''}></div><div class="modal-box glass ${cls}">${html}</div>${closable ? '<button class="modal-x" data-act="closeModal" aria-label="닫기">✕</button>' : ''}`;
+    m.innerHTML = `<div class="modal-bg" ${closable ? 'data-act="closeModal"' : ''}></div><div class="modal-box glass ${cls}" role="dialog" aria-modal="true">${html}</div>${closable ? '<button class="modal-x" data-act="closeModal" aria-label="닫기">✕</button>' : ''}`;
   }
   function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
 
@@ -348,9 +349,11 @@ const UI = (() => {
     syncTabs(view);
     if (view !== 'match') Arena.unmount();
     if (view !== 'draft') { selected = null; draftRole = 'all'; }
-    const el = $('#view');
+    const el = $('#view'), same = el.dataset.v === view, sy = window.scrollY;
     el.innerHTML = views[view]();
-    el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+    el.dataset.v = view;
+    if (same) window.scrollTo(0, sy);
+    else { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
     if (after[view]) after[view]();
     status();
   }
@@ -362,19 +365,20 @@ const UI = (() => {
     return `<table class="tbl"><thead><tr><th>순위</th><th>팀</th><th>승</th><th>무</th><th>패</th><th>점수</th><th>체력차</th></tr></thead><tbody>${rows.map((t, i) => `
       <tr class="${t.id === 'player' ? 'me' : 'clk'} ${i === cut - 1 ? 'cut' : ''}" ${t.id === 'player' ? '' : `data-act="teamInfo" data-id="${t.id}"`}><td>${i + 1}</td><td class="tn"><span class="tn-in">${teamLogo(t.name, 28)}<span>${t.name}${t.id === 'player' ? ' <small>(나)</small>' : ''}${i < CONFIG.league.intlTeams ? ' <span class="tag intl">국제</span>' : ''}</span></span></td>
       <td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td><b>${t.pts}</b></td><td class="${t.diff >= 0 ? 'pos' : 'neg'}">${t.diff > 0 ? '+' : ''}${t.diff}</td></tr>`).join('')}</tbody></table>
-      <p class="note">상위 ${cut}팀이 ${CONFIG.league.playoffName}에, 상위 ${CONFIG.league.intlTeams}팀이 국제대회(MSI·월드 챔피언십)에 진출합니다. MSI 는 ${CONFIG.league.midRound}라운드 직후 열립니다. 정렬: 점수 → 체력차 → 승수</p>`;
+      <p class="note">상위 ${cut}팀이 ${CONFIG.league.playoffName}에, MSI 는 상위 ${CONFIG.league.intl.msi.teams}팀, 월드 챔피언십은 상위 ${CONFIG.league.intl.worlds.teams}팀이 진출합니다. MSI 는 ${CONFIG.league.midRound}라운드 직후 열립니다. 정렬: 점수 → 체력차 → 승수</p>`;
   }
   function bracketHTML(t) {
     const g = G();
     if (!t) return `<p class="empty">아직 열리지 않았습니다.</p>`;
     const box = m => {
-      const row = id => (id == null ? `<div class="br-team bye"><span>부전승</span></div>` : `<div class="br-team ${m.winner === id ? 'win' : ''} ${m.winner != null && m.winner !== id ? 'lose' : ''} ${id === 'player' ? 'me' : 'clk'}" ${id === 'player' ? '' : `data-act="teamInfo" data-id="${id}"`}><span>${League.name(g, id)}${m.bo > 1 && m.wins && m.b != null ? ` <small>[${m.wins[id === m.a ? 0 : 1]}]</small>` : ''}${t.kind !== 'playoff' ? ` <small>${League.tag(g, id)}</small>` : ''}</span><b>${t.seeds.indexOf(id) + 1}</b></div>`);
+      const row = id => (id == null ? `<div class="br-team bye"><span>부전승</span></div>` : `<div class="br-team ${m.winner === id ? 'win' : ''} ${m.winner != null && m.winner !== id ? 'lose' : ''} ${id === 'player' ? 'me' : 'clk'}" ${id === 'player' ? '' : `data-act="teamInfo" data-id="${id}"`}><span>${League.name(g, id)}${m.bo > 1 && m.wins && m.b != null ? ` <small>[${m.wins[id === m.a ? 0 : 1]}]</small>` : ''}${t.kind !== 'playoff' ? ` <small>${League.tag(g, id)}</small>` : ''}</span><b>${((t.groups && t.qual) || t.seeds).indexOf(id) + 1}</b></div>`);
       return `<div class="br-match">${row(m.a)}${row(m.b)}</div>`;
     };
-    const cols = t.rounds.map((rd, i) => `<div class="br-col"><h5>${League.roundName(t, i)}${rd[0] && rd[0].bo > 1 ? ' BO' + rd[0].bo : ''}</h5>${rd.map(box).join('')}</div>`).join('');
+    const cols = t.rounds.map((rd, i) => i < (t.gCount || 0) ? '' : `<div class="br-col"><h5>${League.roundName(t, i)}${rd[0] && rd[0].bo > 1 ? ' BO' + rd[0].bo : ''}</h5>${rd.map(box).join('')}</div>`).join('');
     const champ = t.champion ? `<div class="br-col"><h5>우승</h5><div class="br-champ ${t.champion === 'player' ? 'me' : ''}">🏆 ${League.name(g, t.champion)}</div></div>` : '';
     const rule = t.rule ? `<p class="rule">특수 규칙 · <b>${t.rule.name}</b> — ${t.rule.desc}</p>` : '';
-    return `${rule}<div class="bracket">${cols}${champ}</div>`;
+    const grp = t.groups ? `<div class="grp-grid">${League.groupTable(t).map((rows, gi) => `<div class="grp-box"><h5>${String.fromCharCode(65 + gi)}조</h5><table class="tbl"><thead><tr><th>팀</th><th>승</th><th>패</th><th>체력차</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.id === 'player' ? 'me' : 'clk'} ${i === 1 ? 'cut' : ''}" ${r.id === 'player' ? '' : `data-act="teamInfo" data-id="${r.id}"`}><td class="tn">${League.name(g, r.id)} <small>${League.tag(g, r.id)}</small></td><td>${r.w}</td><td>${r.l}</td><td class="${r.diff >= 0 ? 'pos' : 'neg'}">${r.diff > 0 ? '+' : ''}${r.diff}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div><p class="note">조 상위 2팀이 토너먼트에 진출합니다. 정렬: 승수 → 체력차</p>` : '';
+    return `${rule}${grp}<div class="bracket">${cols}${champ}</div>`;
   }
   function opponentHTML() {
     const o = Game.opponent(); if (!o) return `<p class="empty">예정된 경기가 없습니다.</p>`;
@@ -420,18 +424,43 @@ const UI = (() => {
   const TOUR_KINDS = ['msi', 'playoff', 'worlds'];
   const tourKey = (g, k) => `${g.season || 1}:${k}`;
   const tourSeen = (g, k) => !!(g.tourSeen && g.tourSeen[tourKey(g, k)]);
+  /* 대회 진행 경로: 조별리그 → 토너먼트 라운드 (사다리는 라운드 이름 그대로) */
+  function tourPath(k, t) {
+    const bo = size => (CONFIG.league.bestOf[k] || {})[size] || 1, rn = z => CONFIG.league.roundNames[z] || z + '강', tag = n => (n > 1 ? 'BO' + n : '단판');
+    if (t.ladder) return t.names.map((n, i, a) => ({ n, sub: tag(bo(i === a.length - 1 ? 2 : 4)) }));
+    const out = t.groups ? [{ n: '조별리그', sub: `${t.groups.length}개 조 · 리그전` }] : [];
+    for (let z = t.groups ? 1 << Math.ceil(Math.log2(t.groups.length * 2)) : t.rounds[0].length * 2; z >= 2; z /= 2) out.push({ n: rn(z), sub: tag(bo(z)) });
+    return out;
+  }
   function tourIntroHTML(k) {
     const g = G(), t = g[k], I = (CONFIG.tourIntro || {})[k] || {}, name = I.name || (k === 'playoff' ? CONFIG.league.playoffName : t.name), mine = t.seeds.includes('player');
-    return `<div class="ti">
-      <div class="ti-art">${I.img ? `<img src="${I.img}" alt="" onerror="this.remove()">` : ''}<span class="ti-tag">${League.yearOf(g)} 시즌</span></div>
-      <div class="ti-info"><h2>${I.title || name + ' 개최!'}</h2><p>${I.desc || ''}</p>
-        <dl class="ti-meta"><div><dt>참가 팀</dt><dd>${t.seeds.length}<small>팀</small></dd></div><div><dt>방식</dt><dd>${t.rounds[0].length * 2}<small>강 토너먼트</small></dd></div><div><dt>내 팀</dt><dd class="${mine ? 'on' : ''}">${mine ? '출전' : '미출전'}</dd></div></dl>
-        <button class="btn primary big ti-go" data-ui="tourEnter" data-k="${k}">${name} ${mine ? '참가' : '입장'}<span>→</span></button></div></div>`;
+    const path = tourPath(k, t), seed = t.seeds.indexOf('player') + 1;
+    const start = !mine ? -1 : t.ladder ? Math.max(0, t.seeds.length - 1 - seed) : 0;
+    const desc = I.desc || (t.groups ? `${t.seeds.length}개 팀이 ${t.groups.length}개 조로 나뉘어 겨루고, 조 상위 2팀이 토너먼트에 오릅니다.` : t.ladder ? '4·5위가 와일드카드전을 치르고, 승자가 3위·2위를 차례로 넘어 1위가 기다리는 결승에 오릅니다.' : '');
+    const way = t.groups ? `${t.groups.length}<small>개 조 → ${1 << Math.ceil(Math.log2(t.groups.length * 2))}강</small>` : t.ladder ? `${t.seeds.length}<small>팀 사다리</small>` : `${t.rounds[0].length * 2}<small>강 토너먼트</small>`;
+    let me = '';
+    if (mine && t.groups) {
+      const gi = t.groups.findIndex(x => x.includes('player'));
+      me = `<div class="ti2-me"><b>${String.fromCharCode(65 + gi)}조 배정</b> — 같은 조에서 만나는 팀<ul class="ti2-teams">${t.groups[gi].map(id => `<li class="${id === 'player' ? 'me' : ''}">${League.name(g, id)} <small>${League.tag(g, id)}</small></li>`).join('')}</ul></div>`;
+    } else if (mine && t.ladder) me = `<div class="ti2-me"><b>정규시즌 ${seed}위</b> — ${seed === 1 ? '결승에서 대기합니다' : `${path[start].n}부터 출전합니다`}</div>`;
+    else if (mine) me = `<div class="ti2-me"><b>시드 ${seed}번</b>으로 출전합니다</div>`;
+    else me = `<div class="ti2-me">내 팀은 출전하지 않습니다. 대진표만 볼 수 있습니다.</div>`;
+    return `<div class="ti2" data-k="${k}">
+      <div class="ti2-art">${I.img ? `<img src="${I.img}" alt="" onerror="this.remove()">` : ''}</div>
+      <div class="ti2-body">
+        <span class="ti2-tag">${League.yearOf(g)} 시즌</span>
+        <h2>${I.title || name + ' 개최!'}</h2>${desc ? `<p>${desc}</p>` : ''}
+        <ol class="ti2-path">${path.map((p, i) => `<li class="${i === start ? 'on' : ''}"><b>${p.n}</b><small>${p.sub}</small></li>`).join('')}</ol>
+        <dl class="ti-meta"><div><dt>참가 팀</dt><dd>${t.seeds.length}<small>팀</small></dd></div><div><dt>방식</dt><dd>${way}</dd></div><div><dt>내 팀</dt><dd class="${mine ? 'on' : ''}">${mine ? '출전' : '미출전'}</dd></div></dl>
+        ${me}
+        <div class="ti2-act"><button class="btn primary big ti-go" data-ui="tourEnter" data-k="${k}">${name} ${mine ? '참가' : '입장'}<span>→</span></button><button class="btn ghost" data-act="leagueTab" data-tab="season">정규시즌 보기</button></div>
+      </div></div>`;
   }
   const views = {};
   views.league = () => {
     const g = G(), h = Game.hero();
     if (TOUR_KINDS.includes(g.phase) && g[g.phase] && !tourSeen(g, g.phase) && introAuto !== tourKey(g, g.phase)) { leagueTab = g.phase; introAuto = tourKey(g, g.phase); }
+    if (leagueTab !== 'season' && g[leagueTab] && !tourSeen(g, leagueTab)) return `<section class="ti-stage">${tourIntroHTML(leagueTab)}</section>`;
     const heroLogo = teamLogo(g.baseTeam, 68);
     const tabs = [['season', '정규시즌'], ['msi', 'MSI'], ['playoff', CONFIG.league.playoffName], ['worlds', '월드 챔피언십']];
     const body = leagueTab === 'season' ? standingsHTML() : (g[leagueTab] && !tourSeen(g, leagueTab) ? tourIntroHTML(leagueTab) : bracketHTML(g[leagueTab]));
