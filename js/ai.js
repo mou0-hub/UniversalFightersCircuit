@@ -496,7 +496,7 @@
       if (T.mission === 'hunt') a += TP.mHuntAggro * T.missionL;
       if (u.goal && u.goal.type === 'hunt') a += 8;
       if (u.role.front && !u.role.backline) a += X.role.front * (0.6 + 0.4 * half(u.sn.t));
-      const Sit = this.sit[u.team]; if (Sit) a += X.aggroEdge * Sit.edge;
+      const Sit = this.sit[u.team]; if (Sit) a += X.aggroEdge * Sit.edge * (Sit.edge > 0 ? this.edgeGate(u) : 1);
       if (this.md) a += MD[this.perceive(u)].aggro + 7 * this.persBias(u).fight;
       const v = this.coreValue(u); if (v >= 2) a = Math.min(a, Math.max(u.role.range * 1.15, X.carry.aggroCap + 4 * (3 - Math.min(3, v))));
       if (u.cr === 'escort' && u.crT && u.crT.alive) a = Math.min(a, u.role.range * 1.15 + 8 + 8 * clamp(this.persBias(u).fight, 0, 1));

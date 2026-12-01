@@ -157,6 +157,122 @@ const Draft = (() => {
     }
     return wpick(avail, score.map(s => Math.pow(Math.max(s, 1e-4), TUNE.sharp)));
   }
+  /* ---------- 스킬 구성 분석 ---------- */
+  const kitCache = {}, KEYS = ['cc', 'gap', 'esc', 'heal', 'shield', 'peel', 'amp', 'zone', 'fin', 'aoe', 'poke', 'anti'];
+  const KIT0 = () => { const o = { n: 0 }; KEYS.forEach(k => { o[k] = 0; }); return o; };
+  function skTags(k) {
+    if (k.tags) return k.tags;
+    try { if (typeof Battle !== 'undefined' && Battle.prototype && Battle.prototype.skillTags) return Battle.prototype.skillTags.call(Battle.prototype, k) || []; } catch (e) { /* 간이 판정 */ }
+    const src = (typeof k.cast === 'function' ? k.cast.toString() : '') + ' ' + (k.desc || ''), T = [];
+    if (k.move || k.sfx === 'dash') T.push('gapclose');
+    if (k.sfx === 'shield') T.push('peel');
+    if (/\.cc\(|\.knock\(|기절|속박|침묵|공포|빙결|둔화|넉백|끌어당|경직/.test(src)) T.push('control');
+    if (/\.heal\(|회복|치유/.test(src)) T.push('heal');
+    return T;
+  }
+  function kitOf(id) {
+    if (kitCache[id]) return kitCache[id];
+    const F = CONFIG.fighters[id] || {}, all = F.forms ? [].concat(...Object.values(F.forms)) : (F.skills || []), K = KIT0();
+    all.forEach(k => {
+      if (!k) return;
+      const w = /ult/.test(k.id || '') ? 1.5 : 1, T = skTags(k), has = t => T.includes(t);
+      K.n++;
+      if (has('control')) K.cc += w; if (has('gapclose')) K.gap += w; if (has('escape')) K.esc += w; if (has('heal')) K.heal += w;
+      if (has('peel')) K.peel += w; if (has('amp')) K.amp += w; if (has('zone')) K.zone += w; if (has('finisher')) K.fin += w; if (has('antiheal')) K.anti += w;
+      if (k.sfx === 'shield') K.shield += w;
+      if (k.sfx === 'aoe' || has('zone')) K.aoe += w;
+      if (k.sfx === 'nuke' || k.sfx === 'pierce') K.poke += w;
+    });
+    return (kitCache[id] = K);
+  }
+  function kitSum(picks, tm, takenIds) {
+    const S = KIT0(); let n = 0;
+    const add = (id, w) => { const K = kitOf(id); KEYS.forEach(k => { S[k] += K[k] * w; }); n += w; };
+    picks.forEach(id => add(id, 1));
+    if (tm && tm.slots) for (let k = picks.length; k < 3; k++) {
+      const sl = tm.slots[k]; if (!sl) continue;
+      const c = (sl.favs || []).filter(id => !takenIds.includes(id)); c.forEach(id => add(id, 0.45 / c.length));
+    }
+    S.n = n; return S;
+  }
+  function kitFit(f, M, O) {
+    const K = kitOf(f.id); let k = 1;
+    if (M && M.n >= 0.9) {
+      if (M.cc < 1.2 && K.cc >= 1) k *= 1.2;
+      if (M.gap + M.cc < 1.2 && (K.gap >= 1 || K.cc >= 1.5)) k *= 1.2;
+      if (M.gap >= 2.5 && K.gap >= 1 && K.peel + K.shield + K.heal < 1) k *= 0.8;
+      if (M.heal + M.shield + M.peel < 0.8 && K.heal + K.shield + K.peel >= 1) k *= 1.15;
+      if (M.poke >= 3 && K.poke >= 2) k *= 0.85;
+      if (M.cc >= 3.5 && K.cc >= 1.5) k *= 0.85;
+      if (M.esc < 0.5 && K.esc >= 1 && f.back) k *= 1.1;
+    }
+    if (O && O.n >= 0.9) {
+      if (O.cc >= 3) k *= K.esc + K.shield >= 1 ? 1.18 : f.back ? 0.85 : 1;
+      if (O.heal + O.shield >= 2.5 && K.fin + K.anti >= 1) k *= 1.2;
+      if (O.gap >= 2.5 && K.cc + K.peel >= 1.5) k *= 1.15;
+      if (O.esc >= 2.5 && K.cc >= 1) k *= 1.15;
+      if (O.poke >= 4 && K.gap >= 1) k *= 1.12;
+    }
+    return clamp(k, 0.6, 1.8);
+  }
+  /* 자동 밴픽(내 팀): 선호는 동점 가산만, 점수 = 조합 균형 × 상대 카운터 × 스킬 구성 궁합 × 메타 × 내 기록. 밴은 내 상위 후보를 아끼고 내 예상 조합에 위협적인 파이터를 금지 */
+  const DEEP = { sharp: 3.2, smart: 1.2, fav: 1.12, oppFav: 2.2, oppRole: 1.15, own: 0.2 };
+  function smartChoose(d, team, tm, usage, ctx) {
+    ctx = ctx || {};
+    const cur = current(d), tk = taken(d), avail = ids().filter(i => !tk.includes(i) && CONFIG.fighters[i] && !CONFIG.fighters[i].boss);
+    if (!cur || !avail.length) return undefined;
+    const G = ctx.G, H = ctx.hist || {}, me = profile(G, tm), opp = profile(G, ctx.opp);
+    const myPicks = d.picks[team], opPicks = d.picks[1 - team], mineF = myPicks.map(feat), slot = myPicks.length, left = 2 - slot;
+    const A = view(opp, opPicks, tk), O = kitSum(opPicks, opp, tk), M = kitSum(myPicks, null, tk);
+    const fav = f => { const s = me && me.slots && me.slots[slot]; return s && (s.favs || []).includes(f.id) ? DEEP.fav : 1; };
+    const rate = i => { const f = feat(i); return Math.pow(comp(f, mineF, left) * counter(f, A) * kitFit(f, M, O), DEEP.smart) * metaK(G, i) * (H.rate ? H.rate(i) : 1) * (opPicks.length && H.vs ? H.vs(i, opPicks) : 1) * fav(f); };
+    let score;
+    if (cur.type === 'pick') score = avail.map(rate);
+    else {
+      const ideal = avail.map(i => ({ i, s: rate(i) })).sort((a, b) => b.s - a.s).slice(0, 3).map(x => x.i);
+      const pred = [...new Set(myPicks.concat(ideal))].slice(0, 3), mine = view(null, pred, []), mk = kitSum(pred, null, []);
+      const oSlots = (opp && opp.slots) || [], oFav = (opp && opp.fav) || [];
+      score = avail.map(i => {
+        const f = feat(i); let likely = 1;
+        if (oSlots.some(x => x && (x.favs || []).includes(i))) likely *= DEEP.oppFav; else if (oSlots.some(x => x && x.role === f.role)) likely *= DEEP.oppRole;
+        if (oFav.includes(i)) likely *= 1.3;
+        const thr = Math.pow(counter(f, mine) * kitFit(f, null, mk), DEEP.smart) * (H.threat ? H.threat(i, pred) : 1);
+        return likely * thr * metaK(G, i) * (ideal.includes(i) ? DEEP.own : 1);
+      });
+    }
+    return wpick(avail, score.map(x => Math.pow(Math.max(x, 1e-4), DEEP.sharp)));
+  }
+  /* 슬롯 역할 추천 (내 조합 × 상대 조합) */
+  const ROLES = ['vanguard', 'collector', 'hunter', 'guard', 'carry'];
+  function planRoles(mineIds, oppIds, strat) {
+    const A = view(null, oppIds, []) || { back: 0, front: 0, assn: 0, kite: 0 }, O = kitSum(oppIds, null, []), ee = strat && strat.engage ? strat.engage[0] : 'balanced';
+    const fs = mineIds.map(feat), ks = mineIds.map(kitOf), cautious = ee === 'avoid' || ee === 'careful';
+    const sc = (f, K, r) => {
+      const sup = Math.min(2, K.heal + K.shield + K.peel), ent = Math.min(2, K.cc + K.gap);
+      switch (r) {
+        case 'vanguard': return 0.5 + (f.front || f.tank ? 1 : 0) + (f.engage ? 0.4 : 0) + 0.25 * ent - (f.back ? 0.9 : 0) - (f.assn ? 0.4 : 0) + (A.kite >= 1.8 && f.mobile ? 0.3 : 0);
+        case 'guard': return 0.3 + (f.peel ? 1 : 0) + (f.tank ? 0.5 : 0) + 0.3 * sup + (A.assn >= 0.8 ? 0.5 : 0) - (f.assn ? 0.6 : 0);
+        case 'hunter': return 0.2 + (f.assn ? 1 : 0) + (f.mobile ? 0.5 : 0) + 0.3 * Math.min(1, K.gap) + (A.back >= 1.2 ? 0.7 : 0) + (A.kite >= 1.8 ? 0.3 : 0) - (f.tank ? 0.6 : 0) - (O.cc >= 3 && K.esc < 0.5 ? 0.3 : 0) - (cautious ? 0.3 : 0);
+        case 'carry': return 0.2 + (f.carry ? 1.2 : f.back ? 0.6 : 0) + (f.kite >= 10 ? 0.3 : 0) - (A.assn >= 0.8 ? 0.4 : 0) + (A.front >= 1.8 && f.kite >= 10 ? 0.3 : 0) - (f.front || f.tank ? 0.6 : 0);
+        default: return 0.6 + (f.mobile ? 0.3 : 0) + (f.back && !f.carry ? 0.2 : 0) + (cautious ? 0.3 : 0) - (f.tank ? 0.4 : 0);
+      }
+    };
+    const n = fs.length, tab = fs.map((f, i) => ROLES.map(r => sc(f, ks[i], r))), pick = [];
+    let best = null, bs = -1e9;
+    (function rec(i) {
+      if (i === n) {
+        const set = pick.map(x => ROLES[x]), cnt = r => set.filter(x => x === r).length;
+        let t = pick.reduce((a, x, k) => a + tab[k][x], 0);
+        if (set.includes('vanguard') || set.includes('guard')) t += 1;
+        if (set.includes('carry') || set.includes('hunter')) t += 0.5;
+        ROLES.forEach(r => { if (r !== 'collector' && cnt(r) > 1) t -= 0.6 * (cnt(r) - 1) * (r === 'hunter' && A.back >= 2 ? 0.3 : 1); });
+        if (t > bs) { bs = t; best = set.slice(); }
+        return;
+      }
+      for (let x = 0; x < ROLES.length; x++) { pick[i] = x; rec(i + 1); }
+    })(0);
+    return best;
+  }
   function matchup(mine, theirs) {
     const side = (a, b) => { const A = view(null, b, []); return a.filter(id => CONFIG.fighters[id]).map(id => { const w = []; return { id, k: counter(feat(id), A, w), why: w }; }); };
     const m = side(mine, theirs), o = side(theirs, mine), gm = l => Math.exp(l.reduce((s, r) => s + Math.log(r.k), 0) / Math.max(1, l.length));
@@ -246,5 +362,5 @@ const Draft = (() => {
   }
   const favorites = n => { const a = ids().slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 
-  return { create, current, taken, banned, apply, aiChoose, auto, profile, learn, analyze, matchup, neutralTactic, presetTactic, aiTactic, favorites };
+  return { create, current, taken, banned, apply, aiChoose, smartChoose, planRoles, kitOf, feat, auto, profile, learn, analyze, matchup, neutralTactic, presetTactic, aiTactic, favorites };
 })();

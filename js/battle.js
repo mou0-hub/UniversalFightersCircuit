@@ -1211,8 +1211,39 @@ const Battle = (() => {
         if (iso.length) V.group = iso.reduce((q, u) => q + C.soloLoss + this.coreValue(u) * C.riskFoe, 0);
       }
       if (S.lead >= 1 && !S.bossN && !this.sudden) V.hold = C.holdV * clamp(S.lead / C.needLead, 0.25, 1) * tv;      // 앞서 있고 보스 변수가 없을 때: 수집은 계속, 제출은 빠르게
+      const X = this.cmdCx(team); if (X) for (const id in X) if (V[id] > 0) V[id] *= X[id];
       for (const id of Object.keys(V)) if (this.orderBlock(team, id, false)) delete V[id];
       return V;
+    }
+    /* 지시 보정: 상대 조합(암살자·후열·카이팅)과 상대 운영(교전·보스 태도)에 맞춰 팀 지시 가치를 곱함 — 판 시작 때 한 번 계산 */
+    cxFeat(team) {
+      const cc = this.cxFeatCache || (this.cxFeatCache = []); if (cc[team] !== undefined) return cc[team];
+      cc[team] = null;
+      try {
+        const FD = id => CONFIG.fighters[id], mf = (this.teams[team].fighters || []).map(FD).filter(Boolean), of = (this.teams[1 - team].fighters || []).map(FD).filter(Boolean), os = this.strat[1 - team] || {};
+        const n = (l, fn) => l.filter(fn).length;
+        cc[team] = { asn: n(of, f => f.role === 'assassin'), back: n(of, f => f.ai && f.ai.backline), kite: n(of, f => f.ai && f.ai.kite >= 10), myBack: n(mf, f => f.ai && f.ai.backline), myAsn: n(mf, f => f.role === 'assassin'),
+          aggr: { avoid: -1, careful: -0.5, balanced: 0, aggressive: 0.7, allout: 1 }[os.engage] || 0, boss: os.boss };
+      } catch (e) { cc[team] = null; }
+      return cc[team];
+    }
+    cmdCx(team) {
+      const f = this.cxFeat(team); if (!f) return null;
+      const CX = CONFIG.orders.cmd.cx, o = { group: 1, hold: 1, kill: 1, boss: 1, wave: 1 }, ag = Math.max(0, f.aggr);
+      o.group += CX.asn * Math.min(2, f.asn) * (f.myBack ? 1 : 0.5) + CX.aggr * ag;
+      o.hold += CX.asn * Math.min(2, f.asn) * 0.5 + CX.aggr * ag * 0.5;
+      o.kill += CX.back * (f.back >= 2 ? 1 : 0) + CX.myAsn * (f.myAsn ? 1 : 0) - CX.kite * Math.min(2, f.kite) * 0.5 - CX.aggr * ag * 0.5;
+      o.boss += f.boss === 'contest' || f.boss === 'steal' ? CX.boss : f.boss === 'yield' ? -CX.boss * 0.5 : 0;
+      o.wave += CX.wave * Math.max(0, -f.aggr);
+      for (const k in o) o[k] = clamp(o[k], 0.6, 1.6);
+      return o;
+    }
+    /* 전력 우위(Sit.edge)로 교전 거리가 늘어나는 정도를 상대 조합·성향으로 깎음: 후열은 우위여도 파고들지 않고(상대 암살자가 있으면 더), 상대가 교전을 먼저 여는 팀이면 무리하게 나가지 않음 */
+    edgeGate(u) {
+      const f = this.cxFeat(u.team), CX = CONFIG.orders.cmd.cx; if (!f) return 1;
+      let g = 1; if (u.role.backline) g *= 1 - CX.backGate * (f.asn ? 1 : 0.6);
+      g *= 1 - CX.aggrGate * Math.max(0, f.aggr);
+      return clamp(g, 0.3, 1);
     }
     /* 개인 지시 후보: 마감 직전·위험한 운반자 제출, 보스 막판 궁 즉발 */
     cmdUnits(team, S, A) {

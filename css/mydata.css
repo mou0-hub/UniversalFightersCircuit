@@ -25,7 +25,7 @@
   color: var(--muted);
 }
 
-.my-scroll {
+.dc-scroll {
   display: block;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -43,13 +43,13 @@
     white-space: nowrap;
   }
 
-  .my-scroll .dc-tbl {
+  .dc-scroll .dc-tbl {
     min-width: 560px;
     font-size: 12px;
   }
 
-  .my-scroll .dc-tbl th,
-  .my-scroll .dc-tbl td {
+  .dc-scroll .dc-tbl th,
+  .dc-scroll .dc-tbl td {
     padding: 7px 8px;
     white-space: nowrap;
   }

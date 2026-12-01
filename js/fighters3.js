@@ -2665,7 +2665,355 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna'];
+  /* ================= 57. 페리헬리온 ================= */
+  const PH = { full: 1.2, mid: 0.8, rec: 0.6, ult: 1.6, bas: 0.6 };
+  const phDm = c => 1 + 0.7 * c + (c >= 0.95 ? 0.1 : 0), phZm = c => 1 + 0.35 * c, phRm = c => 1 + 0.3 * c;
+  const phWant = (b, u, en, tg, full) => {
+    const foes = en.filter(e => !e.struct), th = sit.threat(b, u, foes), hp = u.hp / u.maxHp;
+    let s = full * (1.0 - th * 0.35 - (1 - hp) * 0.55);
+    if (tg) { const d = b.dir(u, tg), away = (tg.x - tg.px) * d.x + (tg.y - tg.py) * d.y; if (away > 0.25 * b.eff(tg, 'spd') / 20) s *= 0.45; }
+    if (tg && tg.st.some(x => x.stun || x.root || x.knock || x.stagger || x.channel)) s = full;
+    return Math.max(full * 0.2, Math.min(full, s));
+  };
+  const phApply = (b, u, c, sec) => b.buff(u, 'ph_chg', sec, { name: '성각집광', add: { pen: 0.28 * c, ls: 0.16 * c }, quiet: true });
+  const phCast = (b, u, ch, full, fn) => {
+    const c = Math.min(1, ch / full);
+    u.mem.cs = b.t; u.mem.ce = b.t + b.sec(ch);
+    lock(b, u, ch + 0.05); ring(b, u.x, u.y, 3 + c * 6, '#fde68a');
+    if (c >= 0.95) u.mem.rad = b.t + b.sec(ch + 1.2);
+    b.later(ch, bb => { u.mem.ce = 0; if (!u.alive || bb.gone(u) || bb.stunned(u)) return; phApply(bb, u, c, 1.2); fn(bb, c); });
+  };
+  const phWing = (b, u, sec) => { u.mem.rad = Math.max(u.mem.rad || 0, b.t + b.sec(sec)); };
+  const phCone = (b, u, en, range, half) => {
+    let best = null, bn = 0; const L = en.filter(x => !x.struct);
+    for (const e of L) {
+      if (b.hidden(e) || b.dist(u, e) > range) continue;
+      const n = b.inCone(L, u, e.x, e.y, range, half).length;
+      if (n > bn || (n === bn && best && e.hp < best.hp)) { best = e; bn = n; }
+    }
+    return best ? { t: best, n: bn } : null;
+  };
+  const phSeg = (px, py, x1, y1, x2, y2) => {
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1; let k = ((px - x1) * dx + (py - y1) * dy) / l2; k = Math.max(0, Math.min(1, k));
+    return Math.hypot(px - (x1 + dx * k), py - (y1 + dy * k));
+  };
+  FD.perihelion = {
+    id: 'perihelion', name: '페리헬리온', role: 'warrior', color: '#fbbf24', title: '광휘의 전사', form0: 'normal',
+    concept: '"빛이 모일수록, 피할 곳은 사라진다."',
+    stats: { hp: 1000, mp: 260, aspd: 0.75, spd: 8.6, atk: 62, ap: 46, def: 30, res: 34, ten: 0.08, pen: 0.1, ls: 0.04, range: 7, crit: 0.05, critDmg: 1.5 },
+    basic: meleeBasic, ai: { front: true, threat: 1.2, style: { ult: 'open' } },
+    tac: { act: ['basic', 'rush'], fight: ['solo', 'coop'], pos: ['front'] },
+    look: { res: 2, pal: { W: '#ffffff', w: '#fffbe3', Y: '#ffe58a', G: '#ffd166', o: '#f2a233', O: '#b9701a', a: '#f3e9d2', A: '#c9bb98', d: '#a8760c', y: '#f5c242', f: '#fff4b8', F: '#e8cf7a', p: '#fff0a8', k: '#5e3f14' },
+      rows: [
+        '...............WW.............GW',
+        '..............yWWy............Ww',
+        '............oyyWWyyo.........GWw',
+        '...Ff.....pGYYYwwYYYGp.....fF.Ww',
+        '...Ff.....oGYYwwwwYYGo.....fFGWw',
+        '..pFf.....ayGGwwwwGGya.....fFWw.',
+        '....Ff....ayWWGGGGWWya....fFGWw.',
+        '....Ff....aAGGGooGGGAa....fF.Ww.',
+        '....Fff....aGGGGGGGGa....ffFGWw.',
+        '.p...Fff....aGGGGGGa....ffF.Ww..',
+        '.....Fff.....yaGGay...yaayFGWw..',
+        '.....FffyaaAyYGWWGYyAyaaAAy.Ww..',
+        '......yaaaAaYWWWWWWYadaaAAydWw..',
+        '....GoWaAaAYWWwWWwWWYdAaaAyWw...',
+        'p...GoWAaaAYWWwWWwWWYAdAGoWWw...',
+        '....GoWaAaYGWWwWWwWWGYayGoWWw...',
+        '....GoWfAaYGWwWWWWwWGYaAGoWWw.p.',
+        '....GoWfyAaGoWwWWwWoGaAyGoWw....',
+        '....dydf.dyGoWwWWwWoGyd.GoWw....',
+        '...aydAf.dyokWkWWkWkoyd.ayWw....',
+        '..paydAfdyyaAAyddyAAayydayWw....',
+        '...aydA.aAayoWwWWwWoyaAyywWwyy..',
+        '...WwW..aaAyoWkWWkWoyAad.wWw.d..',
+        '...WwW...GoWwWk..kWwWoG..wWw....',
+        '...Wp....oGWwWk..kWwWGo...y...p.',
+        '.........GoWwWG..GWwWoG...y.....',
+        '........yaaAayo..oyaAaayp.d.....',
+        '...p....yaaAAyG..GyAAaay........',
+        '........daaAAyG..GyAAaad........',
+        '........daAaAyo..oyAaAad........',
+        '........dyaAAyo..oyAAayd..p.....',
+        '.....p..dyaaAyo..oyAaayd........',
+        '........yaaAAyo..oyAAaay........',
+        '........GyaaAyG..GyAaayG........',
+        '........oGyyyGo..oGyyyGo....p...',
+        '.......pGGGyWWWWWWWWyGGGp.......'],
+      weapon: '' },
+    looks: { radiant: { res: 2, pal: { W: '#ffffff', w: '#fffbe3', Y: '#ffe58a', G: '#ffd166', o: '#f2a233', O: '#b9701a', a: '#f3e9d2', A: '#c9bb98', d: '#a8760c', y: '#f5c242', f: '#fff4b8', F: '#e8cf7a', p: '#fff0a8', k: '#5e3f14' },
+      rows: [
+        '.....FfFpf.....WW.....fpFfF...GW',
+        '.....FFpfF.p..yWWy..p.FfpFF...Ww',
+        '....FFpfFpp.WWWWWWWW.ppFfpFF.GWw',
+        '..FfFpfFpppGYYYwwYYYGpppFfpFfFWw',
+        '..FFpfFpfpoGYYwwwwYYGopfpFfpFFWw',
+        '.FFpfFpfFpayGGwwwwGGyapFfpFfpWw.',
+        '.FpfFpfFpfayWWGGGGWWyafpFfpFfWwG',
+        'pFfFpfFpfFaAGGGooGGGAaFfpFfpFWw.',
+        'FfFpfFpfFp.aGGGGGGGGa.pFfpFfpWwG',
+        'FFpfFpfFpf..aGGGGGGa..fpFfpFWwFF',
+        'FpfFpfFpfF...yaGGay...yaayfpWwGF',
+        'FfFpfFpfyaaAyYYWWYYyAyaaAAyfWwfF',
+        'FFpfFpyaaaAaYWWWWWWYadaaAAydWwGF',
+        'FpfFGoWaAaAwWWwWWwWWwdAaaAyWwfpF',
+        'FfFpGoWAaaAwWWwWWwWWwAdAGoWWwGfF',
+        '.FpfGoWaAawYWWwWWwWWYwayGoWWwpF.',
+        '.FfFGoWpAaYYWwWWWWwWYYaAGoWWwGF.',
+        '.FFpGoWfyAaYGWwWWwWGYaAyGoWwpFF.',
+        'p.FfdydFpdyYGWwWWwWGYydpGoWwGF..',
+        '..FaydApfdyGkWkWWkWkGydfayWwFF.p',
+        '..paydAfdyyaAAyddyAAayydayWwG...',
+        '...aydAFaAayGWwWWwWGyaAyywWwyy..',
+        '...WwWFpaaAyGWkWWkWGyAadpwWw.d..',
+        '...WwWpfFYGWwWk..kWwWGYFfwWw....',
+        '.p.Wp....GYWwWk..kWwWYG...y...p.',
+        '.........YGWwWY..YWwWGY...y.....',
+        '........yaaAayG..GyaAaayp.d.....',
+        '...p....yaaAAyY..YyAAaay........',
+        '........daaAAyY..YyAAaad......p.',
+        '..p.....daAaAyG..GyAaAad........',
+        '........dyaAAyG..GyAAayd..p.....',
+        '.....p..dyaaAyG..GyAaayd........',
+        '........yaaAAyG..GyAAaay........',
+        '........YyaaAyY..YyAaayY........',
+        '........GYyyyYG..GYyyyYG....p...',
+        '.......pYYYyWWWWWWWWyYYYp.......'],
+      weapon: '' } },
+    passive: { name: '성각집광', desc: '기본 공격과 모든 스킬을 잠시 에너지를 모아 사용할 수 있습니다. 모을수록 피해량·범위·사거리·관통력(방어 무시)·생명력 흡수가 늘어납니다. 적이 가깝거나 체력이 낮으면 짧게, 안전하고 적이 묶여 있으면 길게 모읍니다. 최대로 모으면 몸에서 나오는 빛이 더 강렬해지고 날개가 펼쳐집니다.',
+      init(b, u) { u.form = 'normal'; u.mem.bc = 0; u.mem.rad = 0; u.mem.ce = 0; },
+      dmgMul(b, u, t, o) { if (o && o.basic) { const c = u.mem.bc || 0; return 1 + 0.7 * c + (c >= 0.95 ? 0.1 : 0); } return 1; },
+      onBasic(b, u, t) {
+        const c = u.mem.bc || 0; if (c < 0.25 || !t) return;
+        const d = b.dir(u, t), L = 9 + 9 * c, e = b.clampPos(u.x + d.x * L, u.y + d.y * L);
+        slash(b, u.x, u.y, e.x, e.y, 3 + c * 2, '#fff7c2');
+        b.inLine(b.foes(u).filter(x => x !== t), u.x, u.y, e.x, e.y, 2.4 + 1.4 * c).forEach(x => hit(b, u, x, 'magic', b.raw(u, 6, 0.3, 0.4) * (0.6 + 0.8 * c), '성각집광', { path: true }));
+      },
+      tick(b, u) {
+        if (b.gone(u)) return;
+        const want = b.t < (u.mem.rad || 0) ? 'radiant' : 'normal'; if (u.form !== want) b.setForm(u, want);
+        const ch = (u.mem.ce || 0) > b.t;
+        u.gauge = ch ? { label: '집광', val: Math.min(1, (b.t - u.mem.cs) / Math.max(1, u.mem.ce - u.mem.cs)), max: 1, color: '#fde68a' } : { label: '성각집광', val: 0, max: 1, color: '#a16207' };
+        if (ch || u.cd < 1 || b.stunned(u) || u.st.some(s => s.disarm || s.blind || s.channel)) return;
+        const tg = u.target && u.target.alive && !u.target.struct ? u.target : null;
+        if (!tg || b.hidden(tg) || b.dist(u, tg) > u.role.range) return;
+        const t = phWant(b, u, b.foes(u), tg, PH.bas), c = Math.min(1, t / PH.bas);
+        u.cd -= 1; u.mem.cs = b.t; u.mem.ce = b.t + b.sec(t); lock(b, u, t + 0.05); ring(b, u.x, u.y, 2 + c * 4, '#fde68a');
+        if (c >= 0.95) phWing(b, u, t + 0.8);
+        b.later(t, bb => {
+          u.mem.ce = 0;
+          if (!u.alive || bb.gone(u) || bb.stunned(u) || u.st.some(s => s.disarm || s.blind)) { u.cd += 1; return; }
+          if (!tg.alive || bb.hidden(tg) || bb.dist(u, tg) > u.role.range + 3) { u.cd += 1; return; }
+          phApply(bb, u, c, 0.5); u.mem.bc = c; u.fxAtk = bb.t; u.actT = bb.t; bb.attack(u, tg); u.mem.bc = 0;
+        });
+      } },
+    skills: [
+      { id: 'ph_s1', name: '잔광일섬', cost: 45, cd: 9, range: 12, sfx: 'aoe', desc: '에너지를 모은 뒤 전방을 왼쪽부터 크게 베어 피해를 주고, 잠시 후 베인 범위가 폭발해 한 번 더 피해를 줍니다. 잠시 동안 다시 시전할 수 있으며, 다시 시전하면 신광참(돌진하며 크게 베고 체력이 40% 이하인 적에게 치명 피해)이 됩니다.',
+        plan: (b, u, en) => { const r = phCone(b, u, en, 12, 1.2); return r ? { t: r.t, ch: phWant(b, u, en, r.t, PH.full) } : null; },
+        cast(b, u, pl) {
+          const t = pl.t, tx = t.x, ty = t.y;
+          phCast(b, u, pl.ch, PH.full, (bb, c) => {
+            const aim = t.alive ? t : { x: tx, y: ty }, R = 12 * phRm(c), H = 1.2 + 0.2 * c, a = Math.atan2(aim.y - u.y, aim.x - u.x), dm = phDm(c);
+            cone(bb, u, aim, R, H, '#fde68a');
+            [1, 0.35, -0.35, -1].forEach((k, i) => bb.later(i * 0.05, b2 => { if (!u.alive) return; const an = a + k * H * 0.8; slash(b2, u.x, u.y, u.x + Math.cos(an) * R, u.y + Math.sin(an) * R, 3, '#fff7c2'); }));
+            bb.inCone(bb.foes(u), u, aim.x, aim.y, R, H).forEach(e => hit(bb, u, e, 'phys', bb.raw(u, 26, 0.8) * dm, '잔광일섬', { splash: true }));
+            bb.later(0.35, b2 => {
+              if (!u.alive || b2.gone(u)) return;
+              ring(b2, u.x + Math.cos(a) * R * 0.55, u.y + Math.sin(a) * R * 0.55, R * 0.6, '#fff7c2');
+              b2.inCone(b2.foes(u), u, aim.x, aim.y, R, H).forEach(e => hit(b2, u, e, 'magic', b2.raw(u, 16, 0, 0.8) * dm, '잔광 폭발', { splash: true }));
+            });
+          });
+          return { recast: 5 };
+        },
+        recast: { move: true,
+          plan: (b, u, en) => { const r = weakFoe(20, 0)(b, u, en); return r ? { t: r.t, ch: phWant(b, u, en, r.t, PH.rec) } : null; },
+          cast(b, u, pl) {
+            const t = pl.t, tx = t.x, ty = t.y;
+            phCast(b, u, pl.ch, PH.rec, (bb, c) => {
+              const aim = t.alive ? t : { x: tx, y: ty }, ox = u.x, oy = u.y, e = dashTo(bb, u, aim, 16 * phRm(c), -3), dm = phDm(c);
+              bb.slide(u, e.x, e.y); phWing(bb, u, 1.0); slash(bb, ox, oy, u.x, u.y, 6, '#fde68a'); ring(bb, u.x, u.y, 6 * phZm(c), '#fff7c2');
+              bb.inLine(bb.foes(u), ox, oy, u.x, u.y, 4.2 * phZm(c)).forEach(x => {
+                const low = x.hp <= x.maxHp * 0.4;
+                hit(bb, u, x, 'phys', bb.raw(u, 32, 1.0) * dm * (low ? 1.9 : 1), '신광참', low ? { crit: true, path: true } : { path: true });
+              });
+            });
+          } } },
+      { id: 'ph_s2', name: '광자도약', tags: ['gapclose'], cost: 40, cd: 11, range: 24, move: true, sfx: 'dash', desc: '에너지를 모은 뒤 빛의 날개를 펼쳐 적 방향으로 돌진하며 지나간 곳의 적에게 피해를 주고, 준 피해에 비례해 체력을 회복합니다. 잠시 동안 다시 시전할 수 있으며, 다시 시전하면 광자절단(적과 구조물을 통과하는 짧은 돌진, 방어력과 보호막을 무시하는 피해)이 됩니다.',
+        plan: (b, u, en) => { const r = weakFoe(24, 4)(b, u, en); return r ? { t: r.t, ch: phWant(b, u, en, r.t, PH.mid) } : null; },
+        cast(b, u, pl) {
+          const t = pl.t, tx = t.x, ty = t.y;
+          phCast(b, u, pl.ch, PH.mid, (bb, c) => {
+            const aim = t.alive ? t : { x: tx, y: ty }, ox = u.x, oy = u.y, e = dashTo(bb, u, aim, 18 * phRm(c), -4), dm = phDm(c);
+            bb.slide(u, e.x, e.y); phWing(bb, u, 1.0); slash(bb, ox, oy, u.x, u.y, 7, '#fff7c2');
+            let tot = 0;
+            bb.inLine(bb.foes(u), ox, oy, u.x, u.y, 3.5 * phZm(c)).forEach(x => { const r = hit(bb, u, x, 'magic', bb.raw(u, 26, 0.3, 0.75) * dm, '광자도약', { path: true }); tot += (r && r.dealt) || 0; });
+            if (tot > 0) bb.heal(u, u, tot * (0.45 + 0.25 * c), '광자도약');
+          });
+          return { recast: 4 };
+        },
+        recast: { move: true,
+          plan: (b, u, en) => {
+            const c = en.filter(e => !b.hidden(e) && b.dist(u, e) <= 14); if (!c.length) return null;
+            const sc = e => (e.struct ? 0.2 : 1) + (e.st.some(s => s.shield > 0) ? 1.2 : 0) + (1 - e.hp / e.maxHp);
+            const t = c.reduce((a, e) => (sc(e) > sc(a) ? e : a)); return { t, ch: phWant(b, u, en, t, PH.rec * 0.8) };
+          },
+          cast(b, u, pl) {
+            const t = pl.t, tx = t.x, ty = t.y;
+            phCast(b, u, pl.ch, PH.rec * 0.8, (bb, c) => {
+              const aim = t.alive ? t : { x: tx, y: ty }, d = bb.dir(u, aim), L = Math.min(10 * phRm(c), bb.dist(u, aim) + 5), ox = u.x, oy = u.y, e = bb.clampPos(u.x + d.x * L, u.y + d.y * L), dm = phDm(c);
+              bb.blink(u, e.x, e.y); phWing(bb, u, 0.8); slash(bb, ox, oy, u.x, u.y, 5, '#ffffff');
+              bb.foes(u).filter(x => phSeg(x.x, x.y, ox, oy, u.x, u.y) <= 3.4 + 1.2).forEach(x => hit(bb, u, x, 'true', bb.raw(u, 20, 0.45, 0.35) * dm, '광자절단', { pierce: true, path: true }));
+            });
+          } } }
+    ],
+    ult: { id: 'ph_ult', name: '신광폭성', cd: 60, range: 22, sfx: 'nuke', desc: '갑주를 해제하고 에너지를 모아 빛을 해방해, 전방의 넓은 범위를 쓸어 피해를 주고 기절시킵니다. 모을수록 피해·범위·기절 시간이 늘어납니다.',
+      plan: (b, u, en) => {
+        const r = phCone(b, u, en, 22, 1.3); if (!r || (r.n < 2 && r.t.hp > r.t.maxHp * 0.5)) return null;
+        return { t: r.t, ch: Math.max(0.6, phWant(b, u, en, r.t, PH.ult)) };
+      },
+      cast(b, u, pl) {
+        const t = pl.t, tx = t.x, ty = t.y; phWing(b, u, pl.ch + 2.2);
+        phCast(b, u, pl.ch, PH.ult, (bb, c) => {
+          const aim = t.alive ? t : { x: tx, y: ty }, R = 22 * phRm(c), H = 1.3, a = Math.atan2(aim.y - u.y, aim.x - u.x), dm = phDm(c);
+          ring(bb, u.x, u.y, 8 + 6 * c, '#fff7c2'); cone(bb, u, aim, R, H, '#fde68a');
+          [1, 0.5, 0, -0.5, -1].forEach((k, i) => bb.later(i * 0.05, b2 => { if (!u.alive) return; const an = a + k * H * 0.85; slash(b2, u.x, u.y, u.x + Math.cos(an) * R, u.y + Math.sin(an) * R, 4, '#ffffff'); }));
+          bb.inCone(bb.foes(u), u, aim.x, aim.y, R, H).forEach(e => { hit(bb, u, e, 'magic', bb.raw(u, 60, 0.5, 1.25) * dm, '신광폭성', { splash: true }); if (e.alive) bb.cc(u, e, 'stun', 0.9 + 0.8 * c); });
+        });
+      } }
+  };
+
+  /* ================= 58. 오르도 ================= */
+  /* 수치 조절: OR 안의 값만 고치면 됩니다. (스킬 안 b.raw(u, 기본, 공격력계수, 주문력계수) 도 동일) */
+  const OR = { pen: 0.4, near: 18, nearMul: 0.5, stagR: 9, stagCd: 3.5, stagT: 0.35, markT: 2.2, bombR: 6, bombDur: 5, load: 4, ultT: 6.5, ultVis: 3, ultHp: 0.04, ultCap: 120 };
+  const orMarked = (b, u, t) => ((u.mem.mk || {})[t.id] || 0) > b.t;
+  const orMark = (b, u, t, sec) => { (u.mem.mk = u.mem.mk || {})[t.id] = b.t + b.sec(sec); };
+  const orReveal = u => { u.st = u.st.filter(s => !s.stealth); };
+  const orLoaded = (b, u) => b.has(u, 'or_load');
+  FD.ordo = {
+    id: 'ordo', name: '오르도', role: 'hunter', color: '#60a5fa', title: '거대 석궁의 시골 퇴마사',
+    concept: '\"이 숲의 경계는 내가 지켜. 넘어오면... 쏜다.\"',
+    stats: { hp: 740, mp: 260, aspd: 0.8, spd: 8.4, atk: 61, ap: 26, def: 18, res: 18, ten: 0.04, pen: 0.10, ls: 0, range: 22, crit: 0.08, critDmg: 1.5 },
+    basic: { type: 'phys', atk: 1.0, ap: 0, proj: 'xbow' }, ai: { backline: true, kite: 13, threat: 1.0, style: { ult: 'open' } },
+    tac: { act: ['basic', 'retreat'], fight: ['solo', 'coop'], pos: ['cover'], aim: ['weak', 'near'] },
+    look: { res: 2, pal: { h: '#0f172a', H: '#27406b', s: '#f1d3b8', S: '#d4a98a', e: '#f1f5f9', k: '#020617', M: '#f1f5f9', m: '#b9c4d4', r: '#b91c1c', R: '#7f1d1d', Q: '#ef4444', y: '#e0b341', w: '#7c4a24', W: '#b07a45', n: '#334155', N: '#7b8aa3', g: '#7dd3fc', G: '#e0f7ff', p: '#e9dcc0', b: '#fca5a5' },
+      rows: [
+        '................................',
+        '.......rhhhhhh..................',
+        '......yyhhhhhhh.................',
+        '....M.yHhhhhHhhh................',
+        '....MhHhhhhhhhhhh...............',
+        '...MrHhhhhHhhhhHh...............',
+        '....hrhhhhssshHhhh..............',
+        '....hhhhshhshhHhhh..............',
+        '....hHhhskesekshhh..............',
+        '....Hhhsskkskkshhh..............',
+        '....hhhssbsSsbshh...............',
+        '....hhhhSssSsShhh...............',
+        '.....HhhhhsShhhh................',
+        '....HhhhhrSSrhh.................',
+        '....rMhhMMrrMMmm................',
+        '...hhhh.MmrrmMmm................',
+        '...HhMMMMmrrMMMMMMMm............',
+        '...HhMMMMmMMMMMMMMMm............',
+        '....hMMMMmMMMmmMMMMMm...........',
+        '...hMMMMMmpppppMMMMMMm..........',
+        '...HMMMMmppyyppMMMMMMMm.........',
+        '..HMMMMMQRyyyrrRRMMMMMm.........',
+        '..hMMMMMQRrrRrrRRMMMMMm.........',
+        '..hMMMMMQRrrRrrRRMMMMMm.........',
+        '...MMMMQRrrRrrRrrRrrrrr.........',
+        '..HrrrrQRrrRrrRrrR..............',
+        '..hh..QRrrRrrRrrRR..............',
+        '.hh...QRrrRrrRrrRrR.............',
+        '.Hh..QRrrRrrRrrRrrR.............',
+        '.....QRrrRrrRrrRrrR.............',
+        '....QRrrRrrRrrRrrRrR............',
+        '....MmMmMmMmMmMmMmMm............',
+        '.......MMMM.MMMM................',
+        '.......MrrM.MrrM................',
+        '......wwwwwwwwwww...............',
+        '......ww..wwww.ww...............'],
+      weapon: '7,11,W;8,11,W;9,11,W;10,11,W;11,11,M;12,11,M;7,12,W;8,12,M;9,12,M;10,12,W;11,12,e;12,12,s;7,13,W;8,13,M;9,13,M;10,13,s;11,13,s;12,13,s;7,14,w;8,14,r;9,14,r;10,14,s;11,14,s;12,14,s;7,15,w;8,15,W;9,15,r;10,15,S;11,15,S;12,15,s;7,16,w;8,16,w;9,16,w;10,16,w;11,16,w;12,16,w;8,10,W;9,10,W;10,10,W;6,11,N;6,12,N;6,13,N;6,14,N;6,15,N;6,16,N;6,10,n;6,17,n;7,17,n;13,12,n;14,12,n;15,12,n;16,12,G;17,12,n;18,12,G;19,12,n;20,12,G;21,12,n;22,12,e;23,12,n;24,12,N;13,13,y;14,13,W;15,13,M;16,13,M;17,13,N;18,13,N;19,13,s;20,13,s;21,13,N;22,13,N;23,13,n;24,13,N;13,14,W;14,14,W;15,14,y;16,14,M;17,14,r;18,14,s;19,14,s;20,14,s;21,14,n;22,14,n;23,14,y;24,14,N;13,15,w;14,15,w;15,15,N;16,15,M;17,15,r;18,15,s;19,15,s;20,15,s;21,15,w;22,15,e;23,15,n;24,15,N;13,11,M;14,11,M;15,11,W;16,11,W;17,11,W;18,11,W;19,11,W;20,11,W;21,11,W;22,11,W;23,11,e;24,11,N;25,11,y;26,11,N;27,11,N;28,11,N;11,10,e;12,10,e;13,10,e;14,10,e;26,10,N;29,11,G;28,10,g;29,10,g;28,12,g;29,12,g;29,9,g;13,16,N;13,17,N;14,17,N;15,17,N;15,16,N;14,16,k;4,11,N;4,12,N;4,13,N;4,14,N;5,12,N;5,13,N;4,15,N;4,16,r;4,17,r;4,18,r;4,19,R;5,19,r;23,8,y;24,8,e;25,8,N;23,9,n;24,9,e;25,9,n;23,10,e;24,10,N;25,10,n;25,12,n;25,13,n;25,14,y;25,15,n;23,16,e;24,16,N;25,16,n;23,17,e;24,17,N;25,17,y;23,18,n;24,18,e;25,18,n;23,19,y;24,19,e;25,19,N;26,7,N;25,7,e;27,6,N;26,6,e;27,5,g;26,5,e;28,4,N;27,4,e;28,3,g;27,3,e;28,2,e;27,2,N;29,1,g;28,1,e;29,0,e;28,0,N;26,20,N;25,20,e;27,21,N;26,21,e;27,22,g;26,22,e;28,23,N;27,23,e;28,24,g;27,24,e;28,25,e;27,25,N;29,26,g;28,26,e;29,27,e;28,27,N;29,-1,g;17,16,p;17,17,r;17,18,p;17,19,p;18,16,S;18,17,p;18,18,r;18,19,p;21,16,p;21,17,r;21,18,p;22,16,p;22,17,p;22,18,r;19,16,S;20,16,s' },
+    passive: { name: '하마다이도', desc: '석궁을 한 발씩 장전해 쏩니다. 기본 공격은 석궁을 쏜 뒤 재장전(약 1.25초)이 필요하며 적의 방어를 40% 관통하고, 적이 가까울수록 피해가 최대 50% 늘어납니다. 가까운 거리(9 이내)에서 맞은 적은 잠깐 경직됩니다(같은 적에게는 3.5초에 한 번). 퇴마표식이 남은 적에게는 치명 피해(×1.5)를 줍니다.',
+      dmgMul(b, u, t, o) {
+        if (!o || !o.basic) return 1;
+        const near = Math.max(0, Math.min(1, (OR.near - b.dist(u, t)) / OR.near));
+        const a0 = b.eff(t, 'def') * (1 - Math.min(0.9, b.eff(u, 'pen'))), a1 = b.eff(t, 'def') * (1 - Math.max(OR.pen, b.eff(u, 'pen')));
+        return (1 + OR.nearMul * near) * (orMarked(b, u, t) ? b.eff(u, 'critDmg') : 1) * (100 + a0) / (100 + a1);
+      },
+      onBasic(b, u, t, res) {
+        if (!t || !t.alive || !res || res.dealt <= 0) return;
+        if (b.has(u, 'or_ult')) b.deal(u, t, { type: 'phys', raw: Math.min(t.maxHp * OR.ultHp, OR.ultCap), via: '만마소멸', proj: 'none', noPassive: true });
+        const m = u.mem; m.stg = m.stg || {};
+        if (t.alive && b.dist(u, t) <= OR.stagR && (m.stg[t.id] || 0) <= b.t) { m.stg[t.id] = b.t + b.sec(OR.stagCd); b.cc(u, t, 'stagger', OR.stagT); }
+      },
+      onHurt(b, u, src, res) { if (res && res.dealt > 0) orReveal(u); },
+      tick(b, u) {
+        const hid = u.st.some(s => s.stealth), rl = Math.max(0, Math.min(1, u.cd));
+        u.gauge = hid ? { label: '은신', val: 1, max: 1, color: '#94a3b8' } : { label: rl >= 1 ? '장전 완료' : '재장전', val: rl, max: 1, color: '#60a5fa' };
+      } },
+    skills: [
+      { id: 'or_s1', name: '하마센', tags: ['escape', 'zone'], cost: 40, cd: 10, range: 26, move: true, sfx: 'aoe', desc: '지정 방향으로 순간이동한 뒤, 표적 위치에 퇴마탄을 던져 5초 동안 지속 피해를 줍니다. 범위 안의 적에게는 퇴마표식이 남고, 표식이 있는 적은 기본 공격에 치명 피해를 받습니다. 위협이 크면 멀리, 기회가 크면 사선이 좋은 곳으로 이동합니다.',
+        plan: (b, u, en) => { const r = weakFoe(26, 0)(b, u, en); return r && !orMarked(b, u, r.t) ? r : null; },
+        cast(b, u, pl) {
+          const t = pl.t, foes = sit.foes(b, u), lean = sit.lean(b, u, foes, t), ox = u.x, oy = u.y;
+          const p = sit.dash(b, u, foes, 14, 6, { safe: 1.2 - lean, opp: 0.4 + 0.4 * lean, coh: 0.3, rng: 0.8, rngD: 15 }, t) || (() => { const d = b.dir(u, t); return b.clampPos(u.x - d.x * 10, u.y - d.y * 10); })();
+          b.blink(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 3, '#7dd3fc'); ring(b, u.x, u.y, 4, '#60a5fa');
+          const tx = t.alive ? t.x : ox, ty = t.alive ? t.y : oy, d = b.dir(u, { x: tx, y: ty }), L = Math.min(b.dist(u, { x: tx, y: ty }), 26), c = b.clampPos(u.x + d.x * L, u.y + d.y * L);
+          slash(b, u.x, u.y - 3, c.x, c.y, 2, '#ef4444'); ring(b, c.x, c.y, OR.bombR, '#ef4444');
+          b.zone({ x: c.x, y: c.y, r: OR.bombR, dur: OR.bombDur, owner: u, kind: 'fog', color: '#ef4444', every: 0.5,
+            onTick(z, bb) { bb.inCircle(bb.foes(u), z.x, z.y, z.r).forEach(e => { if (bb.hidden(e)) return; hit(bb, u, e, 'magic', bb.raw(u, 6, 0.1, 0.18), '퇴마탄', { splash: true }); orMark(bb, u, e, OR.markT); }); } });
+        } },
+      { id: 'or_s2', name: '무온호', tags: ['gapclose', 'escape'], cost: 35, cd: 9, range: 28, move: true, sfx: 'dash', desc: '지정 방향으로 순식간에 이동해 석궁을 즉시 장전합니다(재장전 생략). 4초 안에 다시 시전하면(안 해도 됩니다) 표적 쪽으로 돌진해 관통 사격을 합니다. 표식이 있는 적에게는 치명 피해, 가까우면 경직. 위협이 크면 후퇴에, 기회가 열리면 위치 선점에 씁니다.',
+        plan: (b, u, en) => {
+          const r = weakFoe(28, 0)(b, u, en); if (!r) return null;
+          const d = b.dist(u, r.t), foes = sit.foes(b, u);
+          return d < 9 || d > u.role.range + 2 || sit.threat(b, u, foes) > 0.5 ? r : null;
+        },
+        cast(b, u, pl) {
+          const t = pl.t, foes = sit.foes(b, u), lean = sit.lean(b, u, foes, t), ox = u.x, oy = u.y;
+          const p = sit.dash(b, u, foes, 14, 6, { safe: 1.1 - lean, opp: 0.3 + 0.5 * lean, coh: 0.3, rng: 0.8, rngD: 14 }, t) || b.clampPos(u.x, u.y);
+          b.slide(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 3, '#60a5fa');
+          b.buff(u, 'or_load', OR.load, { name: '장전', quiet: false }); ring(b, u.x, u.y, 3, '#7dd3fc');
+          u.cd = Math.max(u.cd, 1);
+          return { recast: OR.load };
+        },
+        recast: { move: true,
+          plan: (b, u, en) => {
+            const r = weakFoe(30, 0)(b, u, en); if (!r) return null;
+            const t = r.t, foes = sit.foes(b, u);
+            if (sit.threat(b, u, foes) > 0.9 && u.hp < u.maxHp * 0.4) return null;                     // 위험하면 보류(템포 조절)
+            return orMarked(b, u, t) || t.hp < t.maxHp * 0.45 || sit.lean(b, u, foes, t) > -0.1 ? r : null;
+          },
+          cast(b, u, pl) {
+            const t = pl.t, ox = u.x, oy = u.y, e = dashTo(b, u, t, 14, 10);
+            b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 4, '#7dd3fc');
+            const aim = t.alive ? t : { x: ox, y: oy }, q = lineEnd(b, u, aim, 32);
+            slash(b, u.x, u.y, q.x, q.y, 4, '#e2e8f0');
+            b.inLine(b.foes(u), u.x, u.y, q.x, q.y, 3).forEach(x => {
+              const mk = orMarked(b, u, x);
+              hit(b, u, x, 'phys', b.raw(u, 40, 1.0) * (mk ? b.eff(u, 'critDmg') : 1), '무온호 사격', { path: true, crit: mk });
+              if (x.alive && b.dist(u, x) <= 12) b.cc(u, x, 'stagger', 0.5);
+            });
+            u.st = u.st.filter(s => s.key !== 'or_load');
+          } }
+      }
+    ],
+    ult: { id: 'or_ult', name: '만마소멸', tags: ['amp'], cd: 50, range: 26, sfx: 'buff', desc: '잠시(3초) 공격력·이동속도가 오른 채 기본 공격을 하고, 이어서 3.5초 동안 은신합니다(강화는 유지, 피격 시 해제). 이 동안 기본 공격은 대상 최대 체력에 비례한 추가 피해를 줍니다. 체력 높은 적을 깎거나, 은신과 이속으로 위기를 피해 재배치하는 데 씁니다.',
+      plan: (b, u, en) => {
+        const foes = sit.foes(b, u), near = foes.filter(e => b.dist(u, e) <= 26); if (!near.length) return null;
+        const big = near.some(e => e.maxHp >= 800 && b.dist(u, e) <= u.role.range + 2), danger = sit.threat(b, u, foes) > 0.9 || u.hp < u.maxHp * 0.4;
+        return big || danger ? { t: near[0] } : null;
+      },
+      cast(b, u) {
+        ring(b, u.x, u.y, 7, '#60a5fa'); slash(b, u.x, u.y - 8, u.x, u.y, 4, '#7dd3fc');
+        b.buff(u, 'or_ult', OR.ultT, { name: '만마소멸', mul: { atk: 1.35, spd: 1.3 } });
+        b.later(OR.ultVis, bb => { if (!u.alive || !bb.has(u, 'or_ult')) return; goStealth(bb, u, 'or_hide', OR.ultT - OR.ultVis, false); });
+      } }
+  };
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna', 'perihelion', 'ordo'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();

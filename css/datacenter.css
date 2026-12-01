@@ -1,0 +1,460 @@
+/* datacenter.css — 데이터 센터 전체 스타일 (style.css 의 .dc-* 를 이전·개편). 속성 순서: Concentric CSS. style.css 뒤, mydata.css·report.css 앞에 로드 */
+
+.dc-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dc-head h2 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 24px;
+  letter-spacing: .02em;
+}
+
+.dc-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- 탭 · 세그먼트 ---------- */
+.dc-tabs,
+.dc-seg {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  scrollbar-width: none;
+}
+
+.dc-tabs::-webkit-scrollbar,
+.dc-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.dc-tab,
+.dc-seg button {
+  flex: none;
+  min-height: var(--hit-s);
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color .2s var(--ease), background .2s var(--ease);
+}
+
+.dc-seg button {
+  min-height: 30px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
+
+.dc-tab.on,
+.dc-seg button.on {
+  background: rgba(111,216,247,.16);
+  color: var(--acc);
+  box-shadow: inset 0 0 0 1px rgba(111,216,247,.38);
+}
+
+@media (hover: hover) {
+  .dc-tab:hover,
+  .dc-seg button:hover {
+    color: var(--text);
+  }
+}
+
+.dc-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* ---------- 요약 타일 ---------- */
+.dc-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 12px;
+}
+
+.dc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass);
+}
+
+.dc-tile small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dc-tile b {
+  overflow: hidden;
+  font-family: var(--disp);
+  font-size: 24px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-tile span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dc-meta {
+  margin: -4px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ---------- 레이아웃 ---------- */
+.dc-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px;
+}
+
+.dc-split {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.dc-split.open {
+  grid-template-columns: minmax(0,1fr) minmax(300px,360px);
+}
+
+.dc-sel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dc-sel .dc-bar-row {
+  margin-bottom: 0;
+}
+
+.dc-panel header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dc-panel h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.dc-panel header small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dc-scroll {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---------- 막대 · 목록 ---------- */
+.dc-bar {
+  display: block;
+  overflow: hidden;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255,255,255,.08);
+}
+
+.dc-bar u {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #34d399, var(--acc));
+  transition: width .5s var(--ease);
+}
+
+.dc-bar.acc u {
+  background: linear-gradient(90deg, var(--acc), #a78bfa);
+}
+
+.dc-bar.warn u {
+  background: linear-gradient(90deg, var(--warn), #f97316);
+}
+
+.dc-bar.bad u {
+  background: linear-gradient(90deg, var(--bad), #f43f5e);
+}
+
+.dc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-list li button {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0,1fr) auto;
+  grid-template-rows: auto 5px;
+  column-gap: 10px;
+  row-gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: background .2s var(--ease), border-color .2s var(--ease);
+}
+
+.dc-list li .dc-bar {
+  grid-column: 1 / -1;
+}
+
+.dc-list li em {
+  font-family: var(--disp);
+  font-style: normal;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .dc-list li button:hover {
+    border-color: var(--line);
+    background: rgba(255,255,255,.05);
+  }
+}
+
+.dc-nm {
+  display: inline-flex;
+  flex-direction: column;
+  margin-left: 8px;
+  line-height: 1.2;
+}
+
+.dc-nm small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dc-v {
+  font-weight: 700;
+}
+
+.dc-v small,
+.dc-list small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ---------- 표 ---------- */
+.dc-tbl tbody tr {
+  transition: background .2s;
+}
+
+.dc-tbl tbody tr[data-act] {
+  cursor: pointer;
+}
+
+.dc-tbl tbody tr.on {
+  background: rgba(111,216,247,.1);
+}
+
+.dc-tbl td .dc-bar {
+  min-width: 90px;
+  margin-top: 4px;
+}
+
+.dc-tn {
+  display: flex;
+  align-items: center;
+}
+
+.dc-th {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dc-th.on {
+  color: var(--acc);
+}
+
+@media (hover: hover) {
+  .dc-tbl tbody tr:hover {
+    background: rgba(255,255,255,.05);
+  }
+}
+
+/* ---------- 파이터 상세 ---------- */
+.dc-detail {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 3px solid var(--ec, var(--acc));
+}
+
+.dc-detail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dc-detail h5 {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dc-x {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255,255,255,.06);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dc-fs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dc-fs small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.dc-fs b {
+  font-family: var(--disp);
+  font-size: 18px;
+}
+
+.dc-mu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-mu button {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.dc-mu span {
+  font-weight: 700;
+}
+
+.dc-mu span.ok {
+  color: var(--good);
+}
+
+.dc-mu span.bad {
+  color: var(--bad);
+}
+
+.dc-mu small,
+.dc-none {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dc-none {
+  margin: 0;
+}
+
+@media (hover: hover) {
+  .dc-mu button:hover {
+    background: rgba(255,255,255,.06);
+  }
+}
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 1000px) {
+  .dc-tiles {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+
+  .dc-cols,
+  .dc-split.open {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  .dc-detail {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .dc-tabs {
+    width: 100%;
+  }
+
+  .dc-tab {
+    flex: 1 1 auto;
+    padding: 8px 12px;
+  }
+
+  .dc-fs {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .dc-tiles {
+    grid-template-columns: minmax(0,1fr);
+  }
+}

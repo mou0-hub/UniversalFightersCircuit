@@ -508,74 +508,10 @@ const UI = (() => {
         <div class="glass panel"><h3>최근 경기</h3>${log ? `<ul class="results">${log}</ul>` : '<p class="empty">아직 경기 기록이 없습니다.</p>'}</div></aside></section>`;
   };
 
-  /* ---------- 데이터 센터 ---------- */
-  const dcS = { tab: 'overview', role: 'all', sort: 'wr', fid: null, lg: null, team: null };
+  /* ---------- 데이터 센터 (화면은 datacenter.js) ---------- */
+  const dcS = { tab: 'overview', role: 'all', sort: 'wr', min: '0', fid: '', ms: 'league', lg: null, team: null, tv: 'tac' };
   const pct = x => (x * 100).toFixed(1) + '%';
-  const dcBar = (v, max, cls) => `<i class="dc-bar ${cls || ''}"><u style="width:${Math.max(2, Math.min(100, v / max * 100))}%"></u></i>`;
-  const dcName = id => { const f = FD(id); return `${mini(f)}<span class="dc-nm"><b>${f.name}</b><small>${CONFIG.roles[f.role].icon} ${CONFIG.roles[f.role].name}</small></span>`; };
-  const dcList = (rows, val, max, cls, empty) => rows.length
-    ? `<ol class="dc-list">${rows.map((x, i) => `<li><button data-act="dcFighter" data-id="${x.id}"><em>${i + 1}</em>${dcName(x.id)}<span class="dc-v">${val(x)}</span>${dcBar(x.bar == null ? x.v : x.bar, max, cls)}</button></li>`).join('')}</ol>`
-    : `<p class="empty">${empty || '집계된 데이터가 아직 없습니다.'}</p>`;
-  const dcPanel = (title, sub, body) => `<div class="glass panel dc-panel"><header><h4>${title}</h4>${sub ? `<small>${sub}</small>` : ''}</header>${body}</div>`;
-  views.data = () => {
-    const g = G(), S = Stats.get(g), all = Stats.fighters(g), top = Stats.topWin(g, 5).filter(x => FD(x.id)), roster = Stats.roster();
-    const tabs = [['overview', '종합'], ['mine', '내 데이터'], ['report', '리포트 룸'], ['fighter', '파이터 승률'], ['matchup', '상성'], ['team', '팀 선호도'], ['league', '리그 밴픽률'], ['order', '지시']];
-    const tabHtml = `<nav class="dc-tabs">${tabs.map(([id, n]) => `<button class="dc-tab ${dcS.tab === id ? 'on' : ''}" data-act="dcTab" data-tab="${id}">${n}</button>`).join('')}</nav>`;
-    const hero = `<section class="dc-hero"><div class="dc-hero-h"><h3>승률 TOP 5</h3><small>총 ${S.n}경기 집계${S.n ? ' · 표본이 적은 파이터는 제외' : ''}</small></div>${top.length
-      ? `<div class="dc-top5">${top.map((x, i) => { const f = FD(x.id); return `<button class="dc-card r${i + 1}" style="--ec:${f.color}" data-act="dcFighter" data-id="${x.id}"><span class="dc-rank">${i + 1}</span>${mini(f)}<b>${f.name}</b><em>${CONFIG.roles[f.role].icon} ${CONFIG.roles[f.role].name}</em><strong>${pct(x.wr)}</strong><small>${x.w}승 ${x.g - x.w}패 · ${x.g}전</small>${dcBar(x.wr, 1)}</button>`; }).join('')}</div>`
-      : `<p class="empty">경기가 진행되면 파이터별 승률이 여기에 표시됩니다. 리그 경기를 치르면 AI 팀 경기까지 모두 집계됩니다.</p>`}</section>`;
-    let body = '';
-    if (dcS.tab === 'mine') {
-      body = MyData.html(g, dcS, { FD, mini, panel: dcPanel, name: dcName, bar: dcBar });
-    } else if (dcS.tab === 'report') {
-      body = Report.room(g, dcS, { panel: dcPanel });
-    } else if (dcS.tab === 'overview') {
-      const pick1 = Stats.topBy(g, 'pr', 1)[0], ban1 = Stats.topBy(g, 'br', 1)[0], tile = (k, v, sub) => `<div class="dc-tile"><small>${k}</small><b>${v}</b><span>${sub || ''}</span></div>`;
-      const tiles = `<div class="dc-tiles">${tile('총 경기', S.n, '집계된 전체 경기')}${tile('집계 파이터', all.filter(x => x.g).length + ' / ' + roster.length, '1회 이상 출전')}
-        ${tile('최다 픽', pick1 ? FD(pick1.id).name : '-', pick1 ? pct(pick1.pr) + ' 픽률' : '')}${tile('최다 밴', ban1 ? FD(ban1.id).name : '-', ban1 ? pct(ban1.br) + ' 밴률' : '')}</div>`;
-      const mk = (rows, key) => rows.map(x => ({ ...x, v: x[key], bar: x[key] }));
-      body = tiles + `<div class="dc-cols three">${dcPanel('픽률 TOP 5', '경기당 출전 비율', dcList(mk(Stats.topBy(g, 'pr', 5), 'pr'), x => pct(x.pr), Math.max(0.01, (Stats.topBy(g, 'pr', 1)[0] || { pr: 1 }).pr), 'acc'))}
-        ${dcPanel('밴률 TOP 5', '경기당 밴된 비율', dcList(mk(Stats.topBy(g, 'br', 5), 'br'), x => pct(x.br), Math.max(0.01, (Stats.topBy(g, 'br', 1)[0] || { br: 1 }).br), 'warn'))}
-        ${dcPanel('승률 하위 5', '고전 중인 파이터', dcList(Stats.botWin(g, 5).map(x => ({ ...x, v: x.wr })), x => pct(x.wr), 1, 'bad'))}</div>`;
-    } else if (dcS.tab === 'fighter') {
-      const roles = ['all', ...Object.keys(CONFIG.roles)].map(r => `<button class="chip ${dcS.role === r ? 'on' : ''}" data-act="dcRole" data-role="${r}">${r === 'all' ? '전체' : CONFIG.roles[r].icon + ' ' + CONFIG.roles[r].name}</button>`).join('');
-      const k = dcS.sort, rows = all.filter(x => dcS.role === 'all' || FD(x.id).role === dcS.role).sort((a, b) => (k === 'wr' ? (b.g > 0) - (a.g > 0) : 0) || b[k] - a[k] || b.g - a.g);
-      const th = (key, n) => `<th><button class="dc-th ${k === key ? 'on' : ''}" data-act="dcSort" data-k="${key}">${n}${k === key ? ' ▾' : ''}</button></th>`;
-      body = `<div class="filter-row"><h3>파이터 ${rows.length}명</h3><div class="chips">${roles}</div></div><div class="glass panel dc-panel"><table class="tbl dc-tbl"><thead><tr><th>#</th><th>파이터</th>${th('g', '경기')}${th('wr', '승률')}${th('pr', '픽률')}${th('br', '밴률')}</tr></thead><tbody>
-        ${rows.map((x, i) => `<tr data-act="dcFighter" data-id="${x.id}"><td>${i + 1}</td><td class="tn dc-tn">${dcName(x.id)}</td><td>${x.g || '-'}</td><td>${x.g ? `<span class="dc-v">${pct(x.wr)}</span>${dcBar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}` : '-'}</td><td>${x.g ? pct(x.pr) : '-'}</td><td>${x.b ? pct(x.br) : '-'}</td></tr>`).join('')}</tbody></table></div>`;
-    } else if (dcS.tab === 'order') {
-      const O = CONFIG.orders, TG = { 'ph:early': '초반', 'ph:mid': '중반', 'ph:late': '후반', 'ld:behind': '뒤질 때', 'ld:even': '비슷할 때', 'ld:ahead': '앞설 때', 'boss:on': '보스 있을 때', 'boss:off': '보스 없을 때', sd: '서든데스' };
-      const nm = r => { const d = (r.scope === 'team' ? O.team : O.unit).find(x => x.id === r.id); return d ? `${d.icon} ${d.name}` : r.id; }, cell = x => (x ? `${TG[x.tag] || x.tag} <span class="dc-v">${pct(x.wr)}</span> <small>${x.g}회</small>` : '-');
-      const rows = Stats.orders(g);
-      body = dcPanel('지시 사용 기록', '양 팀 지시 합산 · 지시 시점 기준 · 전체 승률보다 상황별 승률을 비교하세요', rows.length
-        ? `<table class="tbl dc-tbl"><thead><tr><th>구분</th><th>지시</th><th>사용</th><th>전체 승률</th><th>가장 잘 통한 상황</th><th>가장 안 통한 상황</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.scope === 'team' ? '팀' : '개인'}</td><td class="tn">${nm(r)}</td><td>${r.g}</td><td>${pct(r.wr)}</td><td>${cell(r.best)}</td><td>${cell(r.worst)}</td></tr>`).join('')}</tbody></table>`
-        : '<p class="empty">경기 중 지시를 쓰면 기록이 쌓입니다. (상황별 표본은 3회 이상부터 표시)</p>');
-    } else if (dcS.tab === 'matchup') {
-      const fid = dcS.fid || (top[0] && top[0].id) || roster[0], F = all.find(x => x.id === fid) || { g: 0, w: 0, wr: 0, pr: 0, br: 0 }, ms = Stats.matchups(g, fid);
-      const strong = ms.filter(x => x.wr >= 0.5).sort((a, b) => b.wr - a.wr || b.g - a.g).slice(0, 5), weak = ms.filter(x => x.wr < 0.5).sort((a, b) => a.wr - b.wr || b.g - a.g).slice(0, 5);
-      const val = x => `${pct(x.wr)} <small>${x.w}승 ${x.g - x.w}패</small>`, f = FD(fid);
-      const chips = roster.map(id => `<button class="dc-chip ${id === fid ? 'on' : ''}" data-act="dcFighter" data-id="${id}" title="${FD(id).name}">${mini(FD(id))}</button>`).join('');
-      body = `<div class="glass panel dc-sel"><div class="dc-chips">${chips}</div></div>
-        <div class="glass panel dc-focus" style="--ec:${f.color}">${dcName(fid)}<div class="dc-fs"><div><small>승률</small><b>${F.g ? pct(F.wr) : '-'}</b></div><div><small>경기</small><b>${F.g}</b></div><div><small>픽률</small><b>${pct(F.pr)}</b></div><div><small>밴률</small><b>${pct(F.br)}</b></div></div></div>
-        <div class="dc-cols">${dcPanel('강한 상대', `${f.name}이(가) 우세한 파이터`, dcList(strong.map(x => ({ ...x, v: x.wr })), val, 1, '', '우세한 상대 데이터가 부족합니다.'))}
-        ${dcPanel('약한 상대', `${f.name}이(가) 고전하는 파이터`, dcList(weak.map(x => ({ ...x, v: 1 - x.wr })), val, 1, 'bad', '고전하는 상대 데이터가 부족합니다.'))}</div>`;
-    } else if (dcS.tab === 'team') {
-      const lgId = dcS.lg || g.leagueId, lg = CONFIG.leagues.find(l => l.id === lgId), tn = dcS.team || (lgId === g.leagueId ? g.baseTeam : lg.teams[0]);
-      const lgChips = CONFIG.leagues.map(l => `<button class="chip ${l.id === lgId ? 'on' : ''}" data-act="dcLeague" data-id="${l.id}" style="--c:${l.color}">${l.name}</button>`).join('');
-      const teamChips = lg.teams.map(n => { const has = Stats.get(g).team[lgId + '|' + (lgId === g.leagueId && n === g.baseTeam ? g.teamName : n)]; return `<button class="chip ${n === tn ? 'on' : ''}" data-act="dcTeam" data-n="${n}">${has ? '● ' : ''}${n}</button>`; }).join('');
-      const R = Stats.teamRates(g, lgId, lgId === g.leagueId && tn === g.baseTeam ? g.teamName : tn), pk = R.picks.list.slice(0, 8), bn = R.bans.list.slice(0, 5);
-      body = `<div class="glass panel dc-sel"><div class="chips">${lgChips}</div><div class="chips dc-teams">${teamChips}</div><small class="note">● 표시는 집계된 경기가 있는 팀입니다.</small></div>
-        <div class="dc-cols">${dcPanel(`${tn} 선호 파이터`, R.picks.g ? `${R.picks.g}경기 기준 픽 비율` : '', dcList(pk.map(x => ({ ...x, v: x.rate })), x => pct(x.rate), Math.max(0.05, pk[0] ? pk[0].rate : 1), 'acc', '이 팀의 경기 기록이 아직 없습니다.'))}
-        ${dcPanel(`${tn} 자주 밴하는 파이터`, R.bans.g ? `${R.bans.g}경기 기준` : '', dcList(bn.map(x => ({ ...x, v: x.rate })), x => pct(x.rate), Math.max(0.05, bn[0] ? bn[0].rate : 1), 'warn', '밴 기록이 아직 없습니다.'))}</div>`;
-    } else {
-      const lgId = dcS.lg || g.leagueId, lg = CONFIG.leagues.find(l => l.id === lgId), R = Stats.leagueRates(g, lgId), pk = R.picks.list.slice(0, 10), bn = R.bans.list.slice(0, 10);
-      const lgChips = CONFIG.leagues.map(l => { const has = Stats.get(g).lg[l.id]; return `<button class="chip ${l.id === lgId ? 'on' : ''}" data-act="dcLeague" data-id="${l.id}" style="--c:${l.color}">${has ? '● ' : ''}${l.name}</button>`; }).join('');
-      body = `<div class="glass panel dc-sel"><div class="chips">${lgChips}</div><small class="note">${lg.name} 리그 소속 팀이 치른 모든 경기(리그·MSI·월드)를 집계합니다. ● 는 데이터가 있는 리그입니다.</small></div>
-        <div class="dc-cols">${dcPanel(`${lg.name} 리그 픽률 TOP 10`, R.picks.g ? `${R.picks.g}팀 경기 기준` : '', dcList(pk.map(x => ({ ...x, v: x.rate })), x => pct(x.rate), Math.max(0.05, pk[0] ? pk[0].rate : 1), 'acc', '이 리그의 경기 기록이 아직 없습니다.'))}
-        ${dcPanel(`${lg.name} 리그 밴률 TOP 10`, R.bans.g ? `${R.bans.g}팀 경기 기준` : '', dcList(bn.map(x => ({ ...x, v: x.rate })), x => pct(x.rate), Math.max(0.05, bn[0] ? bn[0].rate : 1), 'warn', '밴 기록이 아직 없습니다.'))}</div>`;
-    }
-    return `<section class="dc-view"><div class="glass panel team-head"><div><h2>${CONFIG.nav.data}</h2><p>모든 경기 결과가 자동으로 집계됩니다. 파이터를 누르면 상성 화면으로 이동합니다.</p></div></div>${tabHtml}${dcS.tab === 'mine' ? '' : hero}${body}</section>`;
-  };
+  views.data = () => DataCenter.html(G(), dcS, { FD, mini, stats: statRows });
 
   /* ---------- 리그 선택 / 트로피 ---------- */
   const STARS = { easy: 1, normal: 2, hard: 3, master: 4 };

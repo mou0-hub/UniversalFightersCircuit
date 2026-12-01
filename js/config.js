@@ -497,7 +497,8 @@ const CONFIG = {
       needLead: 4, appetite: 0.5,
       dropBelow: 0.3, switchGap: 1.5, cpBar: 0.6, fullBar: 0.5, urgent: 3,
       isoR: 28, soloLoss: 0.6, holdV: 0.9,
-      idleSec: 5, idleSpd: 1.2, calmR: 30, idleBoost: 1.5, podHp: 0.4, podV: 2.5, passive: ['retreat']
+      idleSec: 5, idleSpd: 1.2, calmR: 30, idleBoost: 1.5, podHp: 0.4, podV: 2.5, passive: ['retreat'],
+      cx: { asn: 0.22, aggr: 0.2, back: 0.15, kite: 0.12, myAsn: 0.1, boss: 0.15, wave: 0.15, backGate: 0.5, aggrGate: 0.3 }          // 상대 조합·운영에 따른 지시 가치 보정 폭
     },
     /* 경기 중 지시 (CP 1 소모). grp 는 화면의 묶음 제목 */
     team: [

@@ -234,6 +234,35 @@ const Scout = (() => {
     return out;
   }
 
+  /* 건너뛰기 자동 운영: 상대 예상 운영·조합·능력치 격차로 축마다 맞는 옵션을 고름. 전력 우위(adv)는 비중을 줄이고 맹공·보스 적극은 자동으로 고르지 않음 */
+  const PLAN = { advK: 0.45, margin: 0.25, ban: { engage: ['allout'], boss: ['contest'] }, axes: ['engage', 'zone', 'formation', 'deposit', 'boss', 'ultT'] };
+  function plan(G, oppId, myIds, oppIds, base) {
+    const K = C(), M = K.model, t = League.team(G, oppId), level = t.level || League.lgOf(G).diff, S = Draft.aiTeam(level, oppIds, myIds).strategy;
+    const sOpp = skillAvg(G, oppId), sMe = skillAvg(G, 'player'), pOpp = powerOf(G, oppId), pMe = powerOf(G, 'player');
+    const { F } = features(G, t, S, { gap: pOpp != null && pMe != null ? pMe - pOpp : null, sOpp, sMe, cOpp: compOf(oppIds), cMe: compOf(myIds), mOpp: League.moodsOf(G, oppId), mMe: League.moodsOf(G, 'player'), level });
+    F.adv *= PLAN.advK;
+    let data = {}; try { data = Stats.tactics(G).team || {}; } catch (e) { data = {}; }
+    const term = (a, o) => { const r = data[a] && data[a][o]; return r && r[0] ? ((r[1] + K.prior * 0.5) / (r[0] + K.prior) - 0.5) * K.dataK : 0; };
+    const U = (a, o) => { const w = M[a][o] || {}; let u = (w._ || 0) + term(a, o); for (const k in w) if (k !== '_') u += w[k] * (F[k] || 0); return u; };
+    const st = {}; Object.keys(base || {}).forEach(k => { st[k] = base[k].slice(); });
+    const cur = {}; PLAN.axes.forEach(a => { const c = CONFIG.tactics.team.find(x => x.id === a); cur[a] = st[a] ? st[a][0] : c.neutral; });
+    const next = { ...cur }, cand = [];
+    PLAN.axes.filter(a => M[a]).forEach(a => {
+      const c = CONFIG.tactics.team.find(x => x.id === a), now = cur[a], banned = (PLAN.ban[a] || []).includes(now), nowOk = M[a][now] ? now : c.neutral, uNow = U(a, nowOk);
+      let best = null; c.options.filter(o => M[a][o.id] && !(PLAN.ban[a] || []).includes(o.id)).forEach(o => { const u = U(a, o.id); if (!best || u > best.u) best = { id: o.id, u }; });
+      if (best && best.id !== now && (banned || best.u - uNow >= PLAN.margin)) cand.push({ a, from: now, to: best.id, d: banned ? 9 : best.u - uNow });
+    });
+    cand.sort((x, y) => y.d - x.d);
+    const changes = [];
+    cand.forEach(q => {
+      const after = { ...next, [q.a]: q.to };
+      if (K.conflicts.some(([x, y]) => after[x[0]] === x[1] && after[y[0]] === y[1])) return;
+      next[q.a] = q.to; if (st[q.a]) st[q.a][0] = q.to; else st[q.a] = [q.to, 4];
+      changes.push(`${optName(q.a, q.from).cat}: ${optName(q.a, q.from).name} → ${optName(q.a, q.to).name}`);
+    });
+    return { strategy: st, changes };
+  }
+
   function insightsOf(F) {
     return C().insights.filter(x => (x.gte == null || (F[x.f] || 0) >= x.gte) && (x.lte == null || (F[x.f] || 0) <= x.lte)).sort((a, b) => Math.abs(F[b.f] || 0) - Math.abs(F[a.f] || 0)).slice(0, 4).map(x => x.text);
   }
@@ -262,5 +291,5 @@ const Scout = (() => {
   }
 
 
-  return { teamTier, teamMul, stars, TIER_LABEL, merit, generate, payPreview, allowed, ensure, clubLevel, analyze, recommend, optName };
+  return { teamTier, teamMul, stars, TIER_LABEL, merit, generate, payPreview, allowed, ensure, clubLevel, analyze, recommend, plan, optName };
 })();

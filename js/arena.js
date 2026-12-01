@@ -92,7 +92,7 @@ const Arena = (() => {
     const line = fmt(ev); if (line && hooks.log) hooks.log(line);
     const t = now();
     const prj = ev.type === 'attack' && ev.proj && ev.proj !== 'melee' && ev.proj !== 'none' && !ev.immune && !ev.blocked && ev.src && ev.dst;
-    const pd = prj ? clamp(Math.hypot(ev.dst.x - ev.src.x, ev.dst.y - ev.src.y) * SC / 0.7, 300, 720) / vsp() : 0, dly = fast ? 0 : pd;
+    const pd = prj ? (ev.proj === 'xbow' ? clamp(Math.hypot(ev.dst.x - ev.src.x, ev.dst.y - ev.src.y) * SC / 3, 60, 150) : clamp(Math.hypot(ev.dst.x - ev.src.x, ev.dst.y - ev.src.y) * SC / 0.7, 300, 720)) / vsp() : 0, dly = fast ? 0 : pd;
     if (ev.type === 'attack') {
       ev.src.fxAtk = t;
       if (ev.hit && ev.dmg > 0) { ev.dst.fxHit = t + dly; }
@@ -665,7 +665,7 @@ const Arena = (() => {
       } else if (f.k === 'proj') {
         const x = lerp(f.x1, f.x2, k), y = lerp(f.y1, f.y2, k), ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1), ca = Math.cos(ang), sa = Math.sin(ang);
         ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 16; ctx.lineCap = 'round';
-        if (/arrow|bolt|dart|needle|beam/.test(f.kind)) {
+        if (/arrow|bolt|dart|needle|beam|xbow/.test(f.kind)) {
           ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - ca * 22, y - sa * 22); ctx.lineTo(x, y); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(x + ca * 5, y + sa * 5); ctx.lineTo(x - ca * 5 - sa * 5, y - sa * 5 + ca * 5); ctx.lineTo(x - ca * 5 + sa * 5, y - sa * 5 - ca * 5); ctx.closePath(); ctx.fill();
         } else {

@@ -49,9 +49,28 @@ const MyData = (() => {
   const kda = r => f1(div(r.k, Math.max(1, r.de)));
   const sorters = { g: (a, b) => b.g - a.g || b.wr - a.wr, wr: (a, b) => (b.g > 0) - (a.g > 0) || b.wr - a.wr || b.g - a.g, kd: (a, b) => b.kd - a.kd, pts: (a, b) => b.apts - a.apts, dmg: (a, b) => b.admg - a.admg };
 
+  /* 전술·지시 탭: 전술 옵션별 내 승률 / 상대가 쓸 때 / 리그 전체 */
+  function tactics(g, st, H) {
+    const S = get(g);
+    if (!S.g) return '<p class="empty">내 팀이 치른 경기가 아직 없습니다.</p>';
+    let body = '';
+    const T = CONFIG.tactics, LT = Stats.tactics(g), cats = [...T.team.filter(c => T.pre.team.includes(c.id)).map(c => ({ ...c, key: c.id, root: 't' })), ...T.categories.filter(c => T.pre.slot.includes(c.id)).map(c => ({ ...c, key: 's:' + c.id, root: 's', group: '슬롯' }))]; /* 전술 화면에 노출되는 항목만 */
+    const cur = cats.find(c => c.key === (st.tcat || 'stance')) || cats[0];
+    const mineRoot = cur.root === 't' ? S.tac || {} : S.slot || {}, lgRoot = cur.root === 't' ? LT.team : LT.slot, id = cur.id;
+    const chips = cats.map(c => `<button class="chip ${c.key === cur.key ? 'on' : ''}" data-act="myCat" data-c="${c.key}">${c.root === 's' ? '슬롯·' : ''}${c.name}</button>`).join('');
+    const rows = cur.options.map(o => { const m = (mineRoot[id] || {})[o.id] || [0, 0], v = cur.root === 't' ? ((S.vtac || {})[id] || {})[o.id] || [0, 0] : null, l = (lgRoot[id] || {})[o.id] || [0, 0]; return { o, m, v, l, wr: div(m[1], m[0]) }; });
+    const best = rows.filter(r => r.m[0] >= 3).sort((a, b) => b.wr - a.wr || b.m[0] - a.m[0])[0];
+    const cell = a => (a && a[0] ? `<span class="dc-v">${pct(div(a[1], a[0]))}</span>${H.bar(div(a[1], a[0]), 1, a[1] / a[0] >= 0.5 ? '' : 'bad')}<small class="my-names">${a[0]}경기</small>` : '-');
+    const unit = cur.root === 't' ? '경기' : '출전';
+    body = `<div class="glass panel dc-sel"><div class="chips my-cats">${chips}</div><small class="note">내 팀이 실제로 쓴 설정 기준입니다. 기본값(미설정)도 선택지로 집계되며, '리그 전체'는 AI 팀끼리의 경기까지 포함한 모든 팀의 기록입니다.</small></div>`
+      + H.panel(`${cur.name} 별 승률`, best ? `내 기록 중 가장 잘 맞은 선택: ${best.o.name} (${pct(best.wr)}, ${best.m[0]}${unit})` : `표본이 3${unit} 이상인 선택이 아직 없습니다`,
+        `<table class="tbl dc-tbl"><thead><tr><th>선택지</th><th>내 승률</th>${cur.root === 't' ? '<th>상대가 쓸 때 내 승률</th>' : ''}<th>리그 전체 승률</th></tr></thead><tbody>${rows.map(r => `<tr><td class="tn">${r.o.name}</td><td>${cell(r.m)}</td>${cur.root === 't' ? `<td>${cell(r.v)}</td>` : ''}<td>${cell(r.l)}</td></tr>`).join('')}</tbody></table>`);
+    return body.replace(/<table class="tbl dc-tbl">/g, '<div class="dc-scroll"><table class="tbl dc-tbl">').replace(/<\/table>/g, '</table></div>');
+  }
+
   function html(g, st, H) {
     const S = get(g), sub = st.sub || 'overview', FD = H.FD;
-    const subs = [['overview', '개요'], ['char', '캐릭터'], ['combo', '조합'], ['tac', '전술'], ['pro', '선수'], ['opp', '상대 팀'], ['log', '최근 경기']];
+    const subs = [['overview', '개요'], ['char', '캐릭터'], ['combo', '조합·듀오'], ['pro', '선수'], ['opp', '상대 팀']];
     const nav = `<div class="chips my-subs">${subs.map(([id, n]) => `<button class="chip ${sub === id ? 'on' : ''}" data-act="myTab" data-sub="${id}">${n}</button>`).join('')}</div>`;
     if (!S.g) return `${nav}<p class="empty">내 팀이 치른 경기가 아직 없습니다. 경기를 치르면 캐릭터·조합·선수별 기록이 여기에 쌓입니다. (이 기능 도입 이전 경기는 집계되지 않습니다)</p>`;
     const tile = (k, v, s) => `<div class="dc-tile"><small>${k}</small><b>${v}</b><span>${s || ''}</span></div>`;
@@ -66,7 +85,7 @@ const MyData = (() => {
       const tiles2 = `<div class="dc-tiles">${tile('최다 사용', most ? FD(most.id).name : '-', most ? `${most.g}경기 · 승률 ${pct(most.wr)}` : '')}${tile('최고 승률 캐릭터', best ? FD(best.id).name : '-', best ? `${pct(best.wr)} (${best.g}경기)` : '표본 부족')}${tile('최고 승률 조합', cbs ? icons(cbs.key.split('|')) : '-', cbs ? `${pct(cbs.wr)} (${cbs.g}경기)` : '표본 부족')}${tile('경기당 피해', Math.round(div(S.dmg, dv(S))), `치유 ${Math.round(div(S.heal, dv(S)))}`)}</div>`;
       const kinds = Object.keys(S.kind).map(k => `<tr><td class="tn">${KINDS[k] || k}</td><td>${S.kind[k].g}</td><td>${S.kind[k].w}승 ${S.kind[k].g - S.kind[k].w - S.kind[k].d}패</td><td>${pct(div(S.kind[k].w, S.kind[k].g))}</td></tr>`).join('');
       const seas = Object.keys(S.season).map(Number).sort((a, b) => b - a).map(s => { const r = S.season[s]; return `<tr><td class="tn">${s}시즌</td><td>${r.g}</td><td>${r.w}승 ${r.g - r.w - r.d}패</td><td>${pct(div(r.w, r.g))}</td><td>${f1(div(r.pf, r.g))}:${f1(div(r.pa, r.g))}</td><td>${f1(div(r.k, dv(r)))}:${f1(div(r.ka, dv(r)))}</td></tr>`; }).join('');
-      body = tiles + tiles2 + `<div class="dc-cols">${H.panel('대회별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>구분</th><th>경기</th><th>전적</th><th>승률</th></tr></thead><tbody>${kinds}</tbody></table>`)}${H.panel('시즌별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>경기</th><th>전적</th><th>승률</th><th>점수</th><th>킬</th></tr></thead><tbody>${seas}</tbody></table>`)}</div>`;
+      body = tiles + tiles2 + `<div class="dc-cols">${H.panel('대회별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>구분</th><th>경기</th><th>전적</th><th>승률</th></tr></thead><tbody>${kinds}</tbody></table>`)}${H.panel('시즌별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>경기</th><th>전적</th><th>승률</th><th>점수</th><th>킬</th></tr></thead><tbody>${seas}</tbody></table>`)}</div>` + H.panel('최근 경기', '최근 5경기', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>구분</th><th>상대</th><th>결과</th><th>점수</th><th>킬</th><th>조합</th></tr></thead><tbody>${S.log.slice(0, 5).map(x => `<tr><td>${x.s}</td><td>${KINDS[x.kind] || x.kind}</td><td class="tn">${x.opp}</td><td>${x.r > 0 ? '승' : x.r < 0 ? '패' : '무'}</td><td>${x.sc}</td><td>${x.k}</td><td class="tn">${icons(x.picks.filter(id => FD(id)))}</td></tr>`).join('')}</tbody></table>`);
     } else if (sub === 'char') {
       const k = st.msort || 'g', rows = rowsOf(S.ch).filter(x => FD(x.id)).sort(sorters[k] || sorters.g);
       body = H.panel('내 캐릭터 기록', '출전한 모든 경기 기준', `<table class="tbl dc-tbl"><thead><tr><th>#</th><th>캐릭터</th>${th('g', '경기')}${th('wr', '승률')}${th('kd', 'KDA')}<th>평균 킬</th>${th('dmg', '평균 피해')}${th('pts', '평균 제출점수')}<th>MVP</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-act="dcFighter" data-id="${x.id}"><td>${i + 1}</td><td class="tn dc-tn">${H.name(x.id)}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(x.admg)}</td><td>${f1(x.apts)}</td><td>${x.mvp || '-'}</td></tr>`).join('')}</tbody></table>`);
@@ -76,29 +95,15 @@ const MyData = (() => {
       const plist = (l, cls) => `<table class="tbl dc-tbl"><tbody>${l.map(x => `<tr><td class="tn">${icons(x.ids)}</td><td>${x.g}경기</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, cls)}</td></tr>`).join('') || '<tr><td>데이터 부족</td></tr>'}</tbody></table>`;
       body = H.panel('조합 승률', '3인 조합 · 경기 수 순', `<table class="tbl dc-tbl"><thead><tr><th>#</th><th>조합</th><th>경기</th><th>승률</th><th>평균 킬</th><th>평균 점수</th></tr></thead><tbody>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="tn">${icons(x.ids)}<small class="my-names">${x.ids.map(id => FD(id).name).join(' · ')}</small></td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${f1(div(x.k, dv(x)))}</td><td>${f1(div(x.pf, x.g))}:${f1(div(x.pa, x.g))}</td></tr>`).join('')}</tbody></table>`)
         + `<div class="dc-cols">${H.panel('잘 맞는 듀오', '2인 조합 승률 상위', plist(pairs.slice().sort((a, b) => b.wr - a.wr || b.g - a.g).slice(0, 5), ''))}${H.panel('안 맞는 듀오', '2인 조합 승률 하위', plist(pairs.slice().sort((a, b) => a.wr - b.wr || b.g - a.g).slice(0, 5), 'bad'))}</div>`;
-    } else if (sub === 'tac') {
-      const T = CONFIG.tactics, LT = Stats.tactics(g), cats = [...T.team.filter(c => T.pre.team.includes(c.id)).map(c => ({ ...c, key: c.id, root: 't' })), ...T.categories.filter(c => T.pre.slot.includes(c.id)).map(c => ({ ...c, key: 's:' + c.id, root: 's', group: '슬롯' }))]; /* 전술 화면에 노출되는 항목만 */
-      const cur = cats.find(c => c.key === (st.tcat || 'stance')) || cats[0];
-      const mineRoot = cur.root === 't' ? S.tac || {} : S.slot || {}, lgRoot = cur.root === 't' ? LT.team : LT.slot, id = cur.id;
-      const chips = cats.map(c => `<button class="chip ${c.key === cur.key ? 'on' : ''}" data-act="myCat" data-c="${c.key}">${c.root === 's' ? '슬롯·' : ''}${c.name}</button>`).join('');
-      const rows = cur.options.map(o => { const m = (mineRoot[id] || {})[o.id] || [0, 0], v = cur.root === 't' ? ((S.vtac || {})[id] || {})[o.id] || [0, 0] : null, l = (lgRoot[id] || {})[o.id] || [0, 0]; return { o, m, v, l, wr: div(m[1], m[0]) }; });
-      const best = rows.filter(r => r.m[0] >= 3).sort((a, b) => b.wr - a.wr || b.m[0] - a.m[0])[0];
-      const cell = a => (a && a[0] ? `<span class="dc-v">${pct(div(a[1], a[0]))}</span>${H.bar(div(a[1], a[0]), 1, a[1] / a[0] >= 0.5 ? '' : 'bad')}<small class="my-names">${a[0]}경기</small>` : '-');
-      const unit = cur.root === 't' ? '경기' : '출전';
-      body = `<div class="glass panel dc-sel"><div class="chips my-cats">${chips}</div><small class="note">내 팀이 실제로 쓴 설정 기준입니다. 기본값(미설정)도 선택지로 집계되며, '리그 전체'는 AI 팀끼리의 경기까지 포함한 모든 팀의 기록입니다.</small></div>`
-        + H.panel(`${cur.name} 별 승률`, best ? `내 기록 중 가장 잘 맞은 선택: ${best.o.name} (${pct(best.wr)}, ${best.m[0]}${unit})` : `표본이 3${unit} 이상인 선택이 아직 없습니다`,
-          `<table class="tbl dc-tbl"><thead><tr><th>선택지</th><th>내 승률</th>${cur.root === 't' ? '<th>상대가 쓸 때 내 승률</th>' : ''}<th>리그 전체 승률</th></tr></thead><tbody>${rows.map(r => `<tr><td class="tn">${r.o.name}</td><td>${cell(r.m)}</td>${cur.root === 't' ? `<td>${cell(r.v)}</td>` : ''}<td>${cell(r.l)}</td></tr>`).join('')}</tbody></table>`);
     } else if (sub === 'pro') {
       const rows = Object.keys(S.pro).map(n => { const r = S.pro[n], fav = Object.keys(r.ch).sort((a, b) => r.ch[b] - r.ch[a])[0]; return { n, fav, ...r, wr: div(r.w, r.g), kd: div(r.k, Math.max(1, r.de)) }; }).sort((a, b) => b.g - a.g);
       body = H.panel('내 선수 기록', '프로게이머별 · 출전 경기 기준', rows.length ? `<table class="tbl dc-tbl"><thead><tr><th>선수</th><th>경기</th><th>승률</th><th>KDA</th><th>평균 킬</th><th>평균 피해</th><th>평균 제출점수</th><th>MVP</th><th>주 캐릭터</th></tr></thead><tbody>${rows.map(x => `<tr><td class="tn">${x.n}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(div(x.dmg, dv(x)))}</td><td>${f1(div(x.pts, dv(x)))}</td><td>${x.mvp || '-'}</td><td>${x.fav && FD(x.fav) ? FD(x.fav).name : '-'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">선수 기록이 아직 없습니다.</p>');
     } else if (sub === 'opp') {
       const rows = Object.keys(S.opp).map(n => ({ n, ...S.opp[n], wr: div(S.opp[n].w, S.opp[n].g) })).sort((a, b) => b.g - a.g || b.wr - a.wr);
       body = H.panel('상대 팀별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>팀</th><th>경기</th><th>전적</th><th>승률</th><th>평균 점수</th><th>평균 킬</th></tr></thead><tbody>${rows.map(x => `<tr><td class="tn">${x.n}</td><td>${x.g}</td><td>${x.w}승 ${x.g - x.w - x.d}패</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${f1(div(x.pf, x.g))}:${f1(div(x.pa, x.g))}</td><td>${f1(div(x.k, dv(x)))}:${f1(div(x.ka, dv(x)))}</td></tr>`).join('')}</tbody></table>`);
-    } else {
-      body = H.panel('최근 경기', `최근 ${S.log.length}경기`, `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>구분</th><th>상대</th><th>결과</th><th>점수</th><th>킬</th><th>조합</th></tr></thead><tbody>${S.log.map(x => `<tr><td>${x.s}</td><td>${KINDS[x.kind] || x.kind}</td><td class="tn">${x.opp}</td><td>${x.r > 0 ? '승' : x.r < 0 ? '패' : '무'}</td><td>${x.sc}</td><td>${x.k}</td><td class="tn">${icons(x.picks.filter(id => FD(id)))}</td></tr>`).join('')}</tbody></table>`);
     }
     /* 모바일: 표가 화면보다 넓으면 표만 가로 스크롤 */
-    return nav + body.replace(/<table class="tbl dc-tbl">/g, '<div class="my-scroll"><table class="tbl dc-tbl">').replace(/<\/table>/g, '</table></div>');
+    return nav + body.replace(/<table class="tbl dc-tbl">/g, '<div class="dc-scroll"><table class="tbl dc-tbl">').replace(/<\/table>/g, '</table></div>');
   }
 
   const actions = {
@@ -107,5 +112,5 @@ const MyData = (() => {
     myCat(el) { UI.dc({ tcat: el.dataset.c }); }
   };
 
-  return { blank, get, record, html, actions };
+  return { blank, get, record, html, tactics, actions };
 })();

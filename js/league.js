@@ -69,7 +69,9 @@ const League = (() => {
     return base;
   }
   function quick(G, aId, bId, picks) {
-    const diff = strength(G, aId) - strength(G, bId), pA = Math.min(0.95, Math.max(0.05, 1 / (1 + Math.pow(10, -diff / 32))));      // 능력치 10 차이 ≈ 승률 67%
+    let diff = strength(G, aId) - strength(G, bId);
+    if (picks && picks[0] && picks[1] && picks[0].length && picks[1].length) { try { const m = Draft.matchup(picks[0], picks[1]); diff += 14 * Math.log(m.mk / m.tk); } catch (e) { /* 조합 정보 없으면 능력치만 */ } }
+    const pA = Math.min(0.95, Math.max(0.05, 1 / (1 + Math.pow(10, -diff / 32))));      // 능력치 10 차이 ≈ 승률 67%
     const w = Math.random() < pA ? 0 : 1, r = Math.random(), hp = [0, 0], sc = [0, 0];
     hp[w] = 0.4 + 0.5 * r; hp[1 - w] = 0.1 + 0.3 * r; sc[w] = 12 + Math.floor(r * 8); sc[1 - w] = 4 + Math.floor(Math.random() * 8);
     return { winner: w, hp, score: sc, scoreText: sc[0] + ':' + sc[1], ticks: 3600 };

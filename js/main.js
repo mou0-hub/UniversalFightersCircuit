@@ -296,11 +296,9 @@ const Game = {
     });
     return Math.min(100, done / (R + 3 * T) * 100);
   },
-  /* 건너뛰기 밴픽(내 팀): AI 와 같은 역할 균형 규칙 + 상대 조합 대응 + 내 경기 기록 반영.
-     픽: 선발 선호 캐릭터 가산(skipTune.fav) × 내 기록 승률 보정 × 상대 픽에 대한 누적 상성 × 역할 균형·카운터 규칙
-     밴: 내 선발 선호는 피하고, 상대 선호 캐릭터 + 내 조합에 상성이 좋은(강한) 파이터를 우선 금지
-     수치는 skipTune 표만 고치면 됩니다. 내 팀 자동 밴픽에만 적용됩니다. */
-  skipTune: { fav: 2, favAny: 1.4, minGames: 3, prior: 4, recent: 80, wrK: 1.8, wrMin: 0.5, wrMax: 1.15, vsMin: 2, vsK: 1.6, vsLo: 0.45, vsHi: 1.4, banK: 1.2, banLo: 0.7, banHi: 1.8, oppBack: 1.9, antiAssn: 1.25 },
+  /* 건너뛰기 밴픽(내 팀): Draft.smartChoose — 상대 조합 카운터 · 내 조합 균형 · 스킬 구성 궁합에, 내 경기 기록과 누적 상성을 곱해 고릅니다 (선호 캐릭터는 동점 가산만).
+     수치는 skipTune 표와 Draft 의 DEEP 표만 고치면 됩니다. */
+  skipTune: { minGames: 3, prior: 4, recent: 80, wrK: 1.8, wrMin: 0.5, wrMax: 1.15, vsMin: 2, vsK: 1.6, vsLo: 0.45, vsHi: 1.4, banK: 1.2, banLo: 0.7, banHi: 1.8 },
   skipRecord(g) {                                          // 내 최근 경기(G.report)에서 파이터별 [판수, 승수] — 빠른 진행은 0.5 비중
     const T = this.skipTune, rows = ((g.report && g.report.rows) || []).slice(-T.recent), rec = {};
     rows.forEach(r => { const wt = r.fast ? 0.5 : 1; (r.me || []).forEach(id => { const e = rec[id] = rec[id] || [0, 0]; e[0] += wt; e[1] += wt * r.w; }); });
@@ -321,52 +319,29 @@ const Game = {
     return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null;
   },
   skipPick(g, d, team, oppId) {
-    const c = Draft.current(d), FD = id => CONFIG.fighters[id], used = new Set(Draft.taken(d)), T = this.skipTune;
-    const favs = (Club.lineup(g) || []).filter(Boolean).map(p => p.favs || []), all = new Set(favs.flat());
-    const avail = CONFIG.fighterOrder.filter(i => FD(i) && !FD(i).boss && !used.has(i));
-    const wpick = (list, w) => { let tot = w.reduce((a, b) => a + b, 0), r = Math.random() * tot; for (let i = 0; i < list.length; i++) { r -= w[i]; if (r < 0) return list[i]; } return list[list.length - 1]; };
-    if (!avail.length) return Draft.aiChoose(d, team, { fav: [...all] }, g.usage);
-    const rec = this.skipRecord(g), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    if (c.type === 'ban') {
-      const oppFav = (oppId && League.team(g, oppId).fav) || [];
-      const refs = (d.picks[team].length ? d.picks[team] : [...all]).slice(0, 6);        // 내가 쓸 파이터(이미 뽑았으면 그것, 아니면 선호 캐릭터)
-      const w = avail.map(i => {
-        if (all.has(i)) return 0.05;
-        let m = (oppFav.includes(i) ? 4 : 1) + (g.usage && g.usage[i] ? g.usage[i] * 0.3 : 0);
-        const thr = refs.length ? this.skipVs(g, i, refs) : null;                         // 이 파이터가 내 조합을 상대로 누적 승률이 높으면 위협
-        if (thr != null) m *= clamp(Math.exp(T.banK * (thr - 0.5) * 2), T.banLo, T.banHi);
-        return m;
-      });
-      return wpick(avail, w);
-    }
-    const mine = d.picks[team].map(FD), k = d.picks[team].length, oppIds = d.picks[1 - team], opp = oppIds.map(FD);
-    const isBack = f => !!(f.ai && f.ai.backline), isFront = f => !!(f.ai && f.ai.front && !f.ai.backline), isTank = f => isFront(f) || f.role === 'guardian';
-    const oppBack = opp.filter(isBack).length, oppAssn = opp.filter(x => x.role === 'assassin').length, hasTank = mine.some(isTank), left = 3 - k;
-    const w = avail.map(i => {
-      const f = FD(i); let m = (favs[k] || []).includes(i) ? T.fav : all.has(i) ? T.favAny : 1;
-      m *= this.skipRate(rec, i);                                                          // 내 경기 승률이 낮은 파이터는 비중 감소
-      if (oppIds.length) { const vs = this.skipVs(g, i, oppIds); if (vs != null) m *= clamp(Math.exp(T.vsK * (vs - 0.5) * 2), T.vsLo, T.vsHi); }   // 상대 픽에 상성 불리하면 감소
-      if (f.role === 'mage' && mine.filter(x => x.role === 'mage').length >= 2) m *= 0.25;
-      if (f.role === 'mage' && k === 0) m *= 0.5;
-      if (f.role === 'guardian' && mine.filter(x => x.role === 'guardian').length >= 2) m *= 0.3;
-      if (!hasTank && left === 1 && !isTank(f)) m *= 0.35;                                  // 마지막 픽까지 전열이 없으면 전열 우선
-      if (oppBack >= 2 && f.role === 'assassin') m *= T.oppBack;                              // 상대 후열이 많으면 암살자
-      if (oppAssn >= 1 && isTank(f)) m *= T.antiAssn;                                         // 상대 암살자가 있으면 막아주는 전열
-      if (mine.filter(x => x.role === 'assassin').length >= 1 && f.role === 'assassin') m *= 0.5;
-      return m;
-    });
-    return wpick(avail, w);
+    const T = this.skipTune, rec = this.skipRecord(g), mult = (v, k, lo, hi) => Math.max(lo, Math.min(hi, Math.exp(k * (v - 0.5) * 2)));
+    const hist = {
+      rate: id => this.skipRate(rec, id),
+      vs: (id, refs) => { const v = this.skipVs(g, id, refs); return v == null ? 1 : mult(v, T.vsK, T.vsLo, T.vsHi); },
+      threat: (id, refs) => { const v = this.skipVs(g, id, refs); return v == null ? 1 : mult(v, T.banK, T.banLo, T.banHi); }
+    };
+    return Draft.smartChoose(d, team, League.team(g, 'player'), g.usage, { G: g, opp: League.team(g, oppId), hist });
   },
   /* 건너뛰기 전술/지휘(내 팀): 직접 설정한 전략·슬롯 역할이 있으면 그대로 쓰고, 기본값(중립)이면 AI 와 같은 깊이의 자동 전술을 사용.
      자동 수준은 리그 난이도(easy/normal 리그는 hard)로, 지휘(cmd)도 같은 수준 */
-  autoPlan(g, fighters, oppFighters) {
+  autoPlan(g, fighters, oppFighters, oppId) {
     const diff = League.lgOf(g).diff, lv = (diff === 'hard' || diff === 'master') ? diff : 'hard';
     const ap = Draft.aiTeam(lv, fighters, oppFighters);
     const stratCustom = CONFIG.tactics.team.some(c => { const s = g.strategy && g.strategy[c.id]; return s && s[0] !== c.neutral; });
-    if (!stratCustom) Report.adapt(g, ap.strategy);      // 패인 분석으로 자동 전술 보정 (직접 설정한 전술은 건드리지 않음)
     const roles = g.slotRole || [], mine = Draft.slotsFor(g, fighters);
-    const tactics = fighters.map((_, i) => ((roles[i] && roles[i] !== 'auto') || g.slotPreset ? mine[i] : ap.tactics[i]));
-    return { lv, tactics, strategy: stratCustom ? Draft.normalizeStrategy(g.strategy) : ap.strategy };
+    let strategy = ap.strategy, rl = null;
+    if (!stratCustom) {      // 상대 예상 운영·조합·능력치 격차에 맞춘 운영 → 패인 분석 보정 순
+      try { if (oppId) strategy = Scout.plan(g, oppId, fighters, oppFighters, ap.strategy).strategy; } catch (e) { console.warn('autoPlan', e); }
+      Report.adapt(g, strategy);
+    }
+    try { rl = Draft.planRoles(fighters, oppFighters, strategy); } catch (e) { rl = null; }
+    const tactics = fighters.map((_, i) => ((roles[i] && roles[i] !== 'auto') || g.slotPreset ? mine[i] : rl && rl[i] ? Draft.normalizeSlots([Draft.roleTactic(rl[i])])[0] : ap.tactics[i]));
+    return { lv, tactics, strategy: stratCustom ? Draft.normalizeStrategy(g.strategy) : strategy };
   },
   autoMatch() {
     const g = this.G; let kind = g.phase, m, t = null, rule = null;
@@ -376,15 +351,15 @@ const Game = {
     const M = { kind, m, t, rule, label: '', pIdx: m.a === 'player' ? 0 : 1, teams: [m.a, m.b].map(id => ({ id, name: League.name(g, id) })) };
     const d = Draft.create(t ? League.fearlessOf(m) : null);
     while (!d.done) {
-      const c = Draft.current(d), tid = M.teams[c.team].id;
-      if (!(!this.autoReal && tid === 'player' && Draft.apply(d, this.skipPick(g, d, c.team, M.teams[1 - c.team].id)))) Draft.apply(d, Draft.aiChoose(d, c.team, League.team(g, tid), g.usage, { G: g, opp: League.team(g, M.teams[1 - c.team].id) }));
+      const c = Draft.current(d), tid = M.teams[c.team].id, oid = M.teams[1 - c.team].id;
+      if (!(tid === 'player' && Draft.apply(d, this.skipPick(g, d, c.team, oid)))) Draft.apply(d, Draft.aiChoose(d, c.team, League.team(g, tid), g.usage, { G: g, opp: League.team(g, oid) }));
     }
     M.picks = d.picks; M.bans = d.bans; this.match = M; this.draft = d;
     M.picks[M.pIdx].forEach(f => { g.usage[f] = (g.usage[f] || 0) + 1; });
     M.teams.forEach((tm, i) => {
       tm.fighters = d.picks[i]; tm.brains = League.brainsOf(g, tm.id); tm.moods = League.moodsOf(g, tm.id);
       if (tm.id === 'player') {      // 내 팀: 실제 전투 모드에서도 autoPlan (최소 hard 전술 + 내 설정 존중 + 패인 보정)
-        const pl = this.autoPlan(g, tm.fighters, d.picks[1 - i]); tm.tactics = pl.tactics; tm.strategy = pl.strategy; tm.moods = Feedback.attach(g, tm.moods);
+        const pl = this.autoPlan(g, tm.fighters, d.picks[1 - i], M.teams[1 - i].id); tm.tactics = pl.tactics; tm.strategy = pl.strategy; tm.moods = Feedback.attach(g, tm.moods);
         if (this.autoReal) { tm.cmd = pl.lv; tm.autoFull = true; } else tm.cmd = Arena.skipCmd() ? pl.lv : null;
       }
       else { const ai = Draft.aiTeam(League.team(g, tm.id).level || g.difficulty, tm.fighters, d.picks[1 - i]); tm.tactics = ai.tactics; tm.strategy = ai.strategy; tm.cmd = League.team(g, tm.id).level || g.difficulty; }
@@ -483,9 +458,8 @@ const Game = {
     },
     selLeague(el) { UI.setSelLeague(el.dataset.id); },
     dcTab(el) { UI.dc({ tab: el.dataset.tab }); },
-    dcRole(el) { UI.dc({ role: el.dataset.role }); },
-    dcSort(el) { UI.dc({ sort: el.dataset.k }); },
-    dcFighter(el) { UI.dc({ tab: 'matchup', fid: el.dataset.id }); },
+    dcSet(el) { UI.dc({ [el.dataset.k]: el.dataset.v }); },
+    dcFighter(el) { UI.dc({ tab: 'overview', fid: el.dataset.id }); },
     dcLeague(el) { UI.dc({ lg: el.dataset.id, team: null }); },
     dcTeam(el) { UI.dc({ team: el.dataset.n }); },
     dcReport(el) { UI.dc({ rsel: el.dataset.s }); },
