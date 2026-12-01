@@ -1465,3 +1465,61 @@ button.pc-main:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- 모바일: 앞면이 뒷면 높이를 꽉 채우도록 ---------- */
+
+@media (max-width: 720px) {
+  .pro-flip .pro-card.front {
+    grid-template-rows: auto 1fr auto;
+    align-content: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .pro-flip .pro-card.front .pro-grade {
+    width: 54px;
+    height: 54px;
+  }
+
+  .pro-flip .pro-card.front .pro-main h4 {
+    font-size: 18px;
+  }
+
+  .pro-flip .pro-card.front .pro-stat {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-content: space-evenly;
+    align-items: center;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .pro-flip .pro-card.front .pro-stat > div {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+
+  .pro-flip .pro-card.front .pro-stat > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .pro-flip .pro-card.front .pro-stat > div:first-child > b {
+    font-size: 32px;
+  }
+
+  .pro-flip .pro-card.front .pro-stat > div:first-child .pot-line {
+    margin-left: auto;
+    font-size: 12px;
+  }
+
+  .pro-flip .pro-card.front .pro-stat small {
+    font-size: 12px;
+  }
+}

@@ -90,6 +90,7 @@
   border: 1px solid var(--line);
   border-bottom: 3px solid var(--ec);
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ec) 30%, #0b1030), #070a1c);
+  cursor: zoom-in;
 }
 
 .cxd-img > img {
@@ -245,4 +246,29 @@
   .modal-box.cxd-box {
     height: 90vh;
   }
+}
+
+.cx-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 6, 20, .92);
+  cursor: zoom-out;
+}
+
+.cx-zoom img {
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  border-radius: 12px;
+  object-fit: contain;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+.cx-zoom img.fb {
+  min-width: min(80vmin, 640px);
+  image-rendering: pixelated;
 }

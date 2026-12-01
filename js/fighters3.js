@@ -2885,11 +2885,13 @@
 
   /* ================= 58. 오르도 ================= */
   /* 수치 조절: OR 안의 값만 고치면 됩니다. (스킬 안 b.raw(u, 기본, 공격력계수, 주문력계수) 도 동일) */
-  const OR = { pen: 0.4, near: 18, nearMul: 0.5, stagR: 9, stagCd: 3.5, stagT: 0.35, markT: 2.2, bombR: 6, bombDur: 5, load: 4, ultT: 6.5, ultVis: 3, ultHp: 0.04, ultCap: 120 };
+  const OR = { pen: 0.4, near: 18, nearMul: 0.5, stagR: 9, stagCd: 3.5, stagT: 0.35, markT: 2.2, bombR: 6, bombDur: 5, load: 4, ultT: 9, ultGap: 0.6, ultHp: 0.04, ultCap: 120 };
   const orMarked = (b, u, t) => ((u.mem.mk || {})[t.id] || 0) > b.t;
   const orMark = (b, u, t, sec) => { (u.mem.mk = u.mem.mk || {})[t.id] = b.t + b.sec(sec); };
   const orReveal = u => { u.st = u.st.filter(s => !s.stealth); };
   const orLoaded = (b, u) => b.has(u, 'or_load');
+  /* 궁극기 중 '기본공격 → 은신' 반복: 쏘면 모습이 드러나고, ultGap 초 뒤 다시 은신 */
+  const orFlicker = (b, u) => { orReveal(u); b.later(OR.ultGap, bb => { if (u.alive && bb.has(u, 'or_ult') && !isStealth(u)) goStealth(bb, u, 'or_hide', 3, true); }); };
   FD.ordo = {
     id: 'ordo', name: '오르도', role: 'hunter', color: '#60a5fa', title: '거대 석궁의 시골 퇴마사',
     concept: '\"이 숲의 경계는 내가 지켜. 넘어오면... 쏜다.\"',
@@ -2943,6 +2945,7 @@
         return (1 + OR.nearMul * near) * (orMarked(b, u, t) ? b.eff(u, 'critDmg') : 1) * (100 + a0) / (100 + a1);
       },
       onBasic(b, u, t, res) {
+        if (b.has(u, 'or_ult')) orFlicker(b, u);
         if (!t || !t.alive || !res || res.dealt <= 0) return;
         if (b.has(u, 'or_ult')) b.deal(u, t, { type: 'phys', raw: Math.min(t.maxHp * OR.ultHp, OR.ultCap), via: '만마소멸', proj: 'none', noPassive: true });
         const m = u.mem; m.stg = m.stg || {};
@@ -3000,7 +3003,7 @@
           } }
       }
     ],
-    ult: { id: 'or_ult', name: '만마소멸', tags: ['amp'], cd: 50, range: 26, sfx: 'buff', desc: '잠시(3초) 공격력·이동속도가 오른 채 기본 공격을 하고, 이어서 3.5초 동안 은신합니다(강화는 유지, 피격 시 해제). 이 동안 기본 공격은 대상 최대 체력에 비례한 추가 피해를 줍니다. 체력 높은 적을 깎거나, 은신과 이속으로 위기를 피해 재배치하는 데 씁니다.',
+    ult: { id: 'or_ult', name: '만마소멸', tags: ['amp'], cd: 50, range: 26, sfx: 'buff', desc: '궁극기 동안(9초) 공격력·이동속도가 오릅니다. 기본 공격을 쏘면 모습이 드러났다가 잠시 뒤 다시 은신하며, 이를 반복해 적을 혼란시킵니다. 이 동안 기본 공격은 대상 최대 체력에 비례한 추가 피해를 줍니다(은신 중 피격 시 해제). 체력 높은 적을 깎거나 은신과 이속으로 재배치하는 데 씁니다.',
       plan: (b, u, en) => {
         const foes = sit.foes(b, u), near = foes.filter(e => b.dist(u, e) <= 26); if (!near.length) return null;
         const big = near.some(e => e.maxHp >= 800 && b.dist(u, e) <= u.role.range + 2), danger = sit.threat(b, u, foes) > 0.9 || u.hp < u.maxHp * 0.4;
@@ -3009,7 +3012,7 @@
       cast(b, u) {
         ring(b, u.x, u.y, 7, '#60a5fa'); slash(b, u.x, u.y - 8, u.x, u.y, 4, '#7dd3fc');
         b.buff(u, 'or_ult', OR.ultT, { name: '만마소멸', mul: { atk: 1.35, spd: 1.3 } });
-        b.later(OR.ultVis, bb => { if (!u.alive || !bb.has(u, 'or_ult')) return; goStealth(bb, u, 'or_hide', OR.ultT - OR.ultVis, false); });
+        b.later(OR.ultT, bb => { if (u.alive) orReveal(u); });
       } }
   };
 

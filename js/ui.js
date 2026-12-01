@@ -120,7 +120,7 @@ const UI = (() => {
   function cxHTML(f) {
     const R = CONFIG.roles[f.role], L = LORE[f.id] || {}, i = cx.list.indexOf(f.id);
     return `<div class="cxd" style="--ec:${f.color}">
-      <div class="cxd-left"><div class="cxd-img">${imgTag(f)}</div>
+        <div class="cxd-left"><div class="cxd-img" data-ui="cxZoom" title="크게 보기">${imgTag(f)}</div>
         <div class="cxd-meta"><span class="tag" style="--c:${R.color}">${R.icon} ${R.name}</span><span class="cxd-origin">출신 · ${L.origin || '미정'}</span></div></div>
       <div class="cxd-right">
         <div class="cxd-head"><h2>${f.name}</h2><p>${f.title}</p></div>
@@ -156,6 +156,20 @@ const UI = (() => {
     const n = cx.list.length, i = (cx.list.indexOf(cx.id) + d + n) % n; cx.id = cx.list[i];
     const f = FD(cx.id); if (f.forms && !codexForm[cx.id]) codexForm[cx.id] = Object.keys(f.forms)[0];
     cxRender();
+  }
+    function cxZoom() {
+    const im = $('.cxd-img > img'); if (!im) return;
+    const ov = document.createElement('div');
+    ov.className = 'cx-zoom';
+    ov.innerHTML = `<img class="${im.classList.contains('fb') ? 'fb' : ''}" src="${im.currentSrc || im.src}" alt="">`;
+    const key = e => {
+      if (!['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.stopPropagation(); if (e.key === 'Escape') close();
+    };
+    const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); };
+    ov.addEventListener('click', close);
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(ov);
   }
   let mgrBound = false;
   function bindMgr() {
@@ -261,6 +275,7 @@ const UI = (() => {
       const k = el.dataset.ui;
       if (k === 'cxNav') cxNav(+el.dataset.d);
       else if (k === 'cxSlide') cxGoSlide(+el.dataset.i, true);
+      else if (k === 'cxZoom') cxZoom();   
       else if (k === 'strPresetAll') { const g = G(); g.strategy = Draft.normalizeStrategy(Draft.presetStrategy(el.dataset.p)); g.slotRole = ['auto', 'auto', 'auto']; g.slotPreset = el.dataset.p; Game.save(); refresh(); }
       else if (k === 'scout') showScout(el.dataset.id);
       else if (k === 'report') showReport();
