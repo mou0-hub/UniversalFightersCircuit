@@ -275,7 +275,7 @@ const Battle = (() => {
       if (t.st.some(s => s.invuln)) { this.emit({ ...base, dmg: 0, immune: true }); return { dealt: 0, absorbed: 0, kill: false, immune: true }; }
       if (t.st.some(s => s.projBlock) && ((o.basic && o.proj && o.proj !== 'melee' && o.proj !== 'none') || o.path)) { this.emit({ ...base, dmg: 0, blocked: true }); return { dealt: 0, absorbed: 0, kill: false, blocked: true }; }     // 투사체 방어(마풍벽)
       if (t.st.some(s => s.block)) { this.emit({ ...base, dmg: 0, blocked: true }); return { dealt: 0, absorbed: 0, kill: false, blocked: true }; }
-      if (!o.pierce && !o.dot && this.zones.some(z => z.guard && z.until > this.t && z.guard(this, src, t))) { this.emit({ ...base, dmg: 0, blocked: true }); return { dealt: 0, absorbed: 0, kill: false, blocked: true }; }     // 방패 장판(zone.guard): 공격선이 방패를 가로지르면 막힘 (관통·지속피해 제외)
+      if (!o.pierce && !o.dot && this.zones.some(z => z.guard && z.until > this.t && z.guard(this, src, t, o))) { this.emit({ ...base, dmg: 0, blocked: true }); return { dealt: 0, absorbed: 0, kill: false, blocked: true }; }     // 방패 장판(zone.guard): 공격선이 방패를 가로지르면 막힘 (관통·지속피해 제외)
       for (const s of t.st) if (s.dmgIn && !(o.pierce && s.dmgIn < 1)) dmg *= s.dmgIn;     // pierce: 피해감소 효과 무시
       dmg = Math.max(1, Math.round(dmg));
       const bz = o.pierce ? null : this.zones.find(z => z.kind === 'barrier' && z.team === t.team && z.hpS > 0 && Math.hypot(t.x - z.x, t.y - z.y) <= z.r);
@@ -1084,17 +1084,16 @@ const Battle = (() => {
     ordNow(team) { const o = this.ord[team]; return o && this.t >= o.applyAt && this.t < o.until ? o.id : 'auto'; }
     orderOf(u) { const o = u.ord; return o && this.t >= o.applyAt && this.t < o.until ? o : null; }
     bossSoon(sec) { return this.bossPlan.some(p => !p.spawned && p.atTick != null && p.atTick - this.t <= ticks(sec)); }
-    forcedMission(u) { const d = this.ordNow(u.team); return d === 'ambush' ? 'ambush' : d === 'kill' ? 'hunt' : null; }
+    forcedMission(u) { return this.ordNow(u.team) === 'kill' ? 'hunt' : null; }
     orderBlock(team, id, isUnit, u, arg) {
       const bossUp = !this.sudden && (this.units.some(b => b.team === 2 && b.alive) || this.bossSoon(40)), seeFoe = this.units.some(e => e.team === 1 - team && e.alive && !e.struct && !this.hidden(e));
       const known = this.cores.some(c => c.known[team]);
       if (!isUnit) {
-        if ((id === 'boss' || id === 'bossWait') && !bossUp) return '보스가 아직 멀었거나 나오지 않습니다.';
+        if (id === 'boss' && !bossUp) return '보스가 아직 멀었거나 나오지 않습니다.';
         if (id === 'wave' && !known) return '아는 코어가 없습니다.';
         if (id === 'kill' && !seeFoe) return '보이는 적이 없습니다.';
         return null;
       }
-      if (id === 'core' && !known) return '아는 코어가 없습니다.';
       if (id === 'deposit' && !this.coreSlots(u)) return '들고 있는 코어가 없습니다.';
       if (id === 'escort') { const a = this.units.find(x => x.id === (arg && arg.target)); if (!a || !a.alive || a === u || a.team !== team) return '호위할 아군을 고르세요.'; }
       if (id === 'hunt') { const e = this.units.find(x => x.id === (arg && arg.target)); if (!e || !e.alive || e.team === team || e.team > 1 || this.hidden(e)) return '쫓을 적이 보이지 않습니다.'; }
@@ -1190,7 +1189,7 @@ const Battle = (() => {
     /* 팀 지시별 기대 이득 (점수 환산). 쓸 수 없는 지시는 빠집니다 */
     cmdValue(team, S, A) {
       const C = CONFIG.orders.cmd, V = {}; if (!S.mine.length) return V;
-      const ra = 1 + C.appetite * clamp(-S.lead / C.needLead, -1, 1), sf = 1 + C.appetite * clamp(S.lead / C.needLead, 0, 1), wake = S.idle >= C.idleSec ? C.idleBoost : 0;
+      const ra = 1 + C.appetite * clamp(-S.lead / C.needLead, -1, 1), wake = S.idle >= C.idleSec ? C.idleBoost : 0;
       const win = r => clamp((r - 0.5) * C.raceK * (A && A.sharp || 1) + 0.5, 0.05, 0.95), tv = this.sudden ? 1 : clamp((S.left - C.endCut) / C.endRamp, 0, 1);
       if (S.bossN) {
         const boss = S.boss, bv = S.bossN * C.bossCap + C.bossBuff, hr = S.hr, fP = S.foeNear.reduce((q, e) => q + this.power(e), 0);
@@ -1199,19 +1198,19 @@ const Battle = (() => {
         let b = (bv * w - (1 - w) * C.bossLoss - C.carryPen * S.myC) * timeOk * (boss ? 1 : C.pre);
         if (working) b *= late ? C.lateMul : 1 + C.stealBoost * (1 - hr);
         V.boss = b > 0 ? b * ra + wake : b * ra;
-        if (working && !late) V.bossWait = bv * C.stealP * clamp(1.4 - hr, 0.3, 1) * timeOk * (w < C.contest ? 1 : 0.4);
       }
       if (S.known.length) V.wave = this.sudden ? C.suddenWave : S.free * C.wave * tv * ra + (S.free * tv > 0.5 ? wake : 0);
-      if (S.myCar.length && !this.sudden && this.coreValue(S.myCar[0]) >= 2) {
-        const cc = this.coreValue(S.myCar[0]), near = S.seen.filter(e => dist(e, S.myCar[0]) <= C.threatR).length;
-        V.convoy = (cc * clamp(C.riskBase + C.riskFoe * near + (S.left <= C.endCut + 8 ? C.riskEnd : 0), 0, 0.95) - C.escortCost) * sf;
-      }
       if (S.foeC >= 2 && !this.sudden) {
         const tg = S.foeCar.reduce((a, e) => (this.coreValue(e) > this.coreValue(a) ? e : a)), d = Math.min(...S.mine.map(u => dist(u, tg)));
         const w = win(S.myP / Math.max(1, S.myP + S.seen.filter(e => dist(e, tg) <= C.near).reduce((q, e) => q + this.power(e), 0)));
         V.kill = (S.foeC * C.kill * clamp(1.3 - d / C.reach, 0, 1) * w - (1 - w) * C.killLoss) * tv * ra;
         if (V.kill > 0) V.kill += wake;
       }
+      if (S.mine.length > 1 && S.seen.length && !this.sudden) {      // 고립된 선수가 적 근처에 있으면 뭉쳐 싸우기
+        const iso = S.mine.filter(u => !S.mine.some(a => a !== u && dist(a, u) <= C.isoR) && S.seen.some(e => dist(e, u) <= C.threatR));
+        if (iso.length) V.group = iso.reduce((q, u) => q + C.soloLoss + this.coreValue(u) * C.riskFoe, 0);
+      }
+      if (S.lead >= 1 && !S.bossN && !this.sudden) V.hold = C.holdV * clamp(S.lead / C.needLead, 0.25, 1) * tv;      // 앞서 있고 보스 변수가 없을 때: 수집은 계속, 제출은 빠르게
       for (const id of Object.keys(V)) if (this.orderBlock(team, id, false)) delete V[id];
       return V;
     }
@@ -1228,11 +1227,9 @@ const Battle = (() => {
     }
     orderGoal(u, o, team) {
       const K = CONFIG.battle.map.core, M = this.map, near = (list, p) => list.reduce((a, c) => (dist(p, a) <= dist(p, c) ? a : c));
-      if (o.id === 'core') { const cs = this.cores.filter(c => c.known[team] && c.lockUntil <= this.t && this.coreSlots(u) + c.slots <= K.carryCap); return cs.length ? { type: 'core', c: near(cs, u), since: o.since } : null; }
       if (o.id === 'deposit') { if (!this.coreSlots(u)) { u.ord = null; return null; } return { type: 'deposit', z: near(M.zones.filter(z => z.deposit), u), since: o.since }; }
       if (o.id === 'escort') { const a = this.units.find(x => x.id === o.target); if (!a || !a.alive) { u.ord = null; return null; } return { type: 'escort', a, since: o.since }; }
       if (o.id === 'hunt') { const e = this.units.find(x => x.id === o.target); if (!e || !e.alive) { u.ord = null; return null; } return this.hidden(e) ? null : { type: 'hunt', e, since: o.since }; }
-      if (o.id === 'ambush') return { type: 'ambush', z: this.foeDep(team), since: o.since };
       if (o.id === 'pod') { if (u.hp >= u.maxHp * 0.98) { u.ord = null; return null; } const ps = M.pods.filter(p => p.readyAt <= this.t + ticks(4)); return ps.length ? { type: 'pod', pod: near(ps, u), since: o.since } : null; }
       return null;
     }
@@ -1297,9 +1294,8 @@ const Battle = (() => {
       if (!us.length) return;
       const foes = this.units.filter(e => e.team !== team && e.alive && !this.hidden(e)), enemyUnits = foes.filter(e => e.team < 2);
       const cur = this.cur[team] = this.stratNow(team), W = cur.W, lead = cur.lead, dn = cur.dn;
-      const SB = dn === 'bossWait' ? 'steal' : dn === 'boss' ? 'contest' : S.boss, BL = dn === 'boss' || dn === 'bossWait' ? 7 : S.bossL, FM = dn === 'convoy' ? 'group' : S.formation, FMS = dn === 'convoy' ? 1 : S.formationS;
+      const SB = dn === 'boss' ? 'contest' : S.boss, BL = dn === 'boss' ? 7 : S.bossL, GRP = dn === 'group', FM = GRP ? 'group' : S.formation, FMS = GRP ? 1 : S.formationS;
       const AXN = CONFIG.tactics.axes, AF = AXN.formation[FM] || {}, ZA = (AXN.zone[S.zone] || {}).ambush || 0;
-      const cvy = dn === 'convoy' && us.length > 1 ? us.reduce((p, q) => (this.coreValue(q) > this.coreValue(p) ? q : p)) : null, cvyOn = !!cvy && this.coreValue(cvy) >= 2;
       const boss = this.sudden ? null : this.units.find(b => b.team === 2 && b.alive), pit = M.zones.find(z => z.hub) || M.zones[0];
       const incoming = !boss && !this.sudden && this.bossPlan.some(p => !p.spawned && p.atTick != null && p.atTick - this.t <= ticks(p.warn + 3));
       const prep = !boss && !this.sudden && this.bossPrepV ? this.bossPrepV(team, us, pit) : 0;      // 보스 대비 긴박도(0~): 도착 시간·점수·구덩이 상황에서 연속 계산
@@ -1315,13 +1311,7 @@ const Battle = (() => {
         }
         const uo = this.orderOf(u);
         if (uo) { const og = this.orderGoal(u, uo, team); if (og) { u.goal = og; continue; } }
-        if (dn === 'regroup') { u.goal = { type: 'stage', since: this.t }; continue; }
         if (dn === 'retreat') { u.goal = { type: 'guard', z: this.homeDep(team), since: this.t }; continue; }
-        if (cvyOn) {
-          if (u === cvy) { const zs = M.zones.filter(z => z.deposit); u.goal = { type: 'deposit', z: zs.reduce((a, c) => (dist(u, a) <= dist(u, c) ? a : c)), since: this.t }; }
-          else u.goal = { type: 'escort', a: cvy, since: this.t };
-          continue;
-        }
         const lg = this.layerGoal(u, team, us); if (lg) { u.goal = lg; continue; }
         if (u.tac.mission === 'escort' && us.length > 1) { escorts.push(u); continue; }
         free.push(u);
@@ -1367,7 +1357,7 @@ const Battle = (() => {
       }
       if (free.length && us.length > 1) targets.push({ type: 'join', x: us.reduce((q, a) => q + a.x, 0) / us.length, y: us.reduce((q, a) => q + a.y, 0) / us.length, v: KA.join, cap: 3 });
       if (free.length && !this.sudden) { const it = this.interceptTarget(team); if (it) targets.push(it); }          // 역전 위협: 보이지 않는 상대 캐리어의 제출 길목
-      const Sn = this.sit[team], msit = 1 - 0.3 * clamp(Math.abs(lead) / 4, 0, 1), duoP = dn === 'convoy' ? (this.tp[team].duo = null) : this.duoPair(team, S, free, TP);
+      const Sn = this.sit[team], msit = 1 - 0.3 * clamp(Math.abs(lead) / 4, 0, 1), duoP = this.duoPair(team, S, free, TP);
       for (const tg of targets) {
         if (tg.type === 'boss' || tg.type === 'stage' || tg.type === 'join' || tg.type === 'intercept') continue;
         tg.fp = foesAll.reduce((q, e) => { const d = Math.hypot(e.x - tg.x, e.y - tg.y); return q + (d <= Dg.foeR ? this.power(e) : d <= Dg.reachR ? this.power(e) * Dg.reachW : 0); }, 0);
@@ -1462,7 +1452,7 @@ const Battle = (() => {
       if (t.team === 2) { t.target = null; t.st = []; this.bossDown(src, t); return; }
       if (t.carry.length) this.dropCores(t);
       const firstKill = !this.rec.first;
-      { const K = { t: this.t, kt: src ? src.team : -1, k: src && src.team < 2 ? src.id : null, v: t.id, via: via || '' }; this.rec.kills.push(K); if (!this.rec.first) this.rec.first = K; }
+      { const isoR = CONFIG.orders.cmd.isoR, K = { t: this.t, kt: src ? src.team : -1, k: src && src.team < 2 ? src.id : null, v: t.id, vt: t.team, via: via || '', iso: t.team < 2 && !t.struct && !this.units.some(a => a !== t && a.alive && !a.struct && a.team === t.team && Math.hypot(a.x - t.x, a.y - t.y) <= isoR) }; this.rec.kills.push(K); if (!this.rec.first) this.rec.first = K; }
       if (src && src.team < 2 && src.team !== t.team) {
         const BN = MC.bonus;
         this.scoreAdd(src.team, MC.killPoints, 'kill');

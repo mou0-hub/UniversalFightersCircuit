@@ -88,6 +88,37 @@ const News = (() => {
   const base = G => { const st = shuf(stars(G)); return { team: G.teamName, star: st[0] || '', star2: st[1] || '' }; };
   const stageOf = M => { try { return M && M.t ? (League.roundName(M.t, M.t.roundIdx) || '') : ''; } catch (e) { return ''; } };
 
+  /* 대회 경기의 성격(조별리그·다전제 진행 중·시리즈 종료·단판)을 v 에 실어, 한 세트·한 경기 결과를 탈락/통과로 오해하지 않게 합니다 */
+  const seriesOf = M => {
+    const m = M && M.m;
+    if (!m || M.kind === 'league' || !(m.bo > 1)) return null;
+    const w = m.wins || [0, 0], me = w[M.pIdx] || 0, op = w[1 - M.pIdx] || 0;
+    let a = 0, b = 0, behind = false, ahead = false;
+    (m.games || []).forEach(g => { if (g.w === M.pIdx) a++; else b++; if (b > a) behind = true; if (a > b) ahead = true; });
+    return { bo: m.bo, me, op, need: Math.ceil(m.bo / 2), done: m.winner != null, behind, ahead };
+  };
+  const matchCtx = (M, won) => {
+    if (!M || M.kind === 'league' || !M.t) return {};
+    const t = M.t, ri = t.roundIdx;
+    if (t.groups && ri < t.gCount) {
+      let row = null;
+      try { const g = League.groupTable(t).find(x => x.some(r => r.id === 'player')); row = g && g.find(r => r.id === 'player'); } catch (e) {}
+      const w = row ? row.w : 0, l = row ? row.l : 0, left = t.gCount - ri - 1;
+      return { grp: 1, gw: w, gl: l, grec: `${w}승 ${l}패`, gleft: left, glast: left === 0 ? 1 : 0, gsafe: w >= 2 ? 1 : 0, gdanger: l >= 2 ? 1 : 0 };
+    }
+    const fn = t.ladder ? !t.ladder.length : (t.rounds[ri] || []).length === 1, sr = seriesOf(M);
+    if (!sr) return { single: 1, fn: fn ? 1 : 0 };
+    const v = { series: 1, fn: fn ? 1 : 0, bo: sr.bo, need: sr.need, ser: `${sr.me}:${sr.op}`, game: sr.me + sr.op };
+    if (!sr.done) Object.assign(v, { mid: 1, tie: sr.me === sr.op ? 1 : 0, lead: sr.me > sr.op ? 1 : 0, trail: sr.me < sr.op ? 1 : 0, mp: sr.me === sr.need - 1 ? 1 : 0, ep: sr.op === sr.need - 1 ? 1 : 0, last: sr.me === sr.need - 1 && sr.op === sr.need - 1 ? 1 : 0, game: sr.me + sr.op + (won == null ? 1 : 0) });
+    else Object.assign(v, { fin: 1, rev: won && sr.behind ? 1 : 0, choke: !won && sr.ahead ? 1 : 0, swp: sr.me === 0 || sr.op === 0 ? 1 : 0, deci: sr.me + sr.op === sr.bo ? 1 : 0 });
+    return v;
+  };
+  const perfCtx = (G, res, M) => {
+    const tp = sideMvp(res, M, false); if (!tp) return {};
+    return { top: nickOf(G, M, tp) || (tp.ch && tp.ch.name) || '', pk: tp.kills || 0, pdl: tp.deliv || 0, phl: Math.round(tp.healed || 0), pdeath: tp.deaths || 0, clean: (tp.deaths || 0) === 0 ? 1 : 0 };
+  };
+  const achCtx = G => ({ titles: (G.trophies || []).length, rp: ensureRep(G).v, rec: G.streak >= 4 && G.streak === G.bestStreak ? 1 : 0 });
+
   /* 경기 직후 댓글용 문맥 풀: [조건, 톤, 템플릿들] — 조건이 맞는 것만 후보 */
   const CTX = [
     /* ----- 응원 (cheer) ----- */
@@ -95,29 +126,165 @@ const News = (() => {
     [(v, m) => m === 'lose', 'cheer', ['괜찮아 {star} 선수 고개 들어 ㅠㅠ 응원함', '{team} 힘내라 팬들은 끝까지 간다', '{star2} 선수 다음엔 잘할 거야 파이팅', '졌지만 끝까지 싸워준 거 봤다 {team} 화이팅', '{star} 선수 수고했어요 푹 쉬고 다음 경기 갑시다']],
     [(v, m) => m === 'neutral', 'cheer', ['{team} 오늘 경기 파이팅! {star} 선수 컨디션 좋길', '{star}, {star2} 선수 잘 부탁합니다 응원 중', '오늘은 꼭 이기자 {team} 화이팅']],
     [(v, m) => v.cup && m === 'win', 'cheer', ['{cup}에서도 이겨줘서 고마워요 {star} 선수 파이팅 📣', '{cup} 끝까지 가자 {team} 화이팅!!', '{star} 선수 {cup} 무대에서도 빛난다 응원합니다']],
-    [(v, m) => v.cup && m === 'lose', 'cheer', ['{cup}까지 올라온 것만으로도 고마웠다 {star} 선수 수고했어요', '{cup} 경험 헛되지 않을 거야 {team} 힘내라 ㅠㅠ', '{stage}까지 보여준 거 자랑스럽다 고개 들어요']],
+    [(v, m) => v.cup && !v.mid && !v.grp && m === 'lose', 'cheer', ['{cup}까지 올라온 것만으로도 고마웠다 {star} 선수 수고했어요', '{cup} 경험 헛되지 않을 거야 {team} 힘내라 ㅠㅠ', '{stage}까지 보여준 거 자랑스럽다 고개 들어요']],
     [(v, m) => v.cup && m === 'neutral', 'cheer', ['{cup} {stage} 파이팅!! {star} 선수 믿는다', '{team} {cup}에서 한 번 크게 놀아보자 응원합니다']],
     /* ----- 대회 (이긴 경우) ----- */
-    [(v, m) => v.cup && m === 'win', 'hype', ['{cup}에서 {team} 이겼다 ㅋㅋㅋ 국제전 가자', '{stage} 돌파 ㅅㅅ {team} 가즈아', '{star} 국제무대 체질인가 ㄷㄷ', '{cup} 이 기세면 우승각인데?', '{cup} 보는 맛 난다 ㄹㅇ']],
+    [(v, m) => v.cup && !v.mid && !v.grp && m === 'win', 'hype', ['{cup}에서 {team} 이겼다 ㅋㅋㅋ 국제전 가자', '{stage} 돌파 ㅅㅅ {team} 가즈아', '{star} 국제무대 체질인가 ㄷㄷ', '{cup} 이 기세면 우승각인데?', '{cup} 보는 맛 난다 ㄹㅇ']],
     [(v, m) => v.cup && m === 'win', 'analyst', ['{cup:은/는} 정보가 적어서 초반 교전 선점이 중요한데 오늘 잘 풀렸음', '국제전은 밴픽 변칙이 먹히는데 오늘이 그 케이스', '{stage}에서 {opp} 상대로 운영 우세가 확실했음']],
-    [(v, m) => v.cup && m === 'win', 'meme', ['{cup} 우승 간다 ㅋㅋ 아님 말고', '해외 팬들 {team} 검색하고 있을 듯 ㅋㅋ', '{opp} 짐 싸는 소리 들린다 ㅋㅋㅋ']],
-    [(v, m) => v.cup && m === 'win', 'salty', ['이긴 건 좋은데 {opp:이/가} 약했던 거 아님? 다음이 진짜임', '{cup:은/는} 한 판 지면 끝이라 방심하면 안 됨']],
+    [(v, m) => v.cup && !v.mid && m === 'win', 'meme', ['{cup} 우승 간다 ㅋㅋ 아님 말고', '해외 팬들 {team} 검색하고 있을 듯 ㅋㅋ', '{opp} 짐 싸는 소리 들린다 ㅋㅋㅋ']],
+    [(v, m) => v.cup && m === 'win', 'salty', ['이긴 건 좋은데 {opp:이/가} 약했던 거 아님? 다음이 진짜임', '{stage}에서 이겼다고 들뜨면 바로 털린다']],
     [(v, m) => v.cup && m === 'win', 'cope', ['아직 한 경기 이겼을 뿐. {cup:은/는} 순식간에 끝남', '기대는 하되 들뜨지 말자 {stage}일 뿐이다']],
     [(v, m) => v.cup && m === 'win', 'rival', ['{opp} 팬들 {cup}에서 만나서 더 기분 좋다 ㅋㅋ']],
     /* ----- 대회 (진 경우) ----- */
     [(v, m) => v.cup && m === 'lose', 'salty', ['{cup}까지 와서 이 정도면 국제망신 아니냐', '{stage}에서 이러면 {cup} 진출한 의미가 없음', '{opp}한테 지다니 진짜 아쉽다']],
     [(v, m) => v.cup && m === 'lose', 'toxic', ['{cup}까지 가서 이게 뭐임 진짜', '국제전 와서 한타 이렇게 지는 거 실화냐']],
     [(v, m) => v.cup && m === 'lose', 'analyst', ['국제전 경험 차이가 한타 판단에서 보였음', '{stage}에서의 밴픽 대응이 한 박자 늦었음', '{opp}의 정보 싸움에서 밀린 경기']],
-    [(v, m) => v.cup && m === 'lose', 'cope', ['{cup} 나간 것만으로도 성장임. 내년에 다시 가자', '경험치 쌓았다고 생각하자 {team} 화이팅', '국제전 첫 경험인데 선전한 거임']],
-    [(v, m) => v.cup && m === 'lose', 'meme', ['{cup} 탈락 짤 벌써 돈다 ㅋㅋ', '비행기 일찍 타겠네 ㅠㅠ']],
+    [(v, m) => v.cup && !v.mid && !v.grp && m === 'lose', 'cope', ['{cup} 나간 것만으로도 성장임. 내년에 다시 가자', '경험치 쌓았다고 생각하자 {team} 화이팅', '국제전 첫 경험인데 선전한 거임']],
+    [(v, m) => v.cup && !v.mid && !v.grp && m === 'lose', 'meme', ['{cup} 탈락 짤 벌써 돈다 ㅋㅋ', '비행기 일찍 타겠네 ㅠㅠ']],
     [(v, m) => v.cup && m === 'lose', 'rival', ['{opp} 팬들 {cup}에서 기고만장하겠네 ㅅㅂ']],
-    [(v, m) => v.cup && m === 'lose', 'hype', ['{cup} 진출한 것만으로도 대단했다 다음 대회 기대한다']],
+    [(v, m) => v.cup && !v.mid && !v.grp && m === 'lose', 'hype', ['{cup} 진출한 것만으로도 대단했다 다음 대회 기대한다']],
     /* ----- 대회 (경기 전/무승부) ----- */
     [(v, m) => v.cup && m === 'neutral', 'hype', ['{cup} {stage} 간다 ㄱㄱ 설레서 잠 못 잠 ㅋㅋ', '{team} 국제무대 기대된다 ㄹㅇ']],
-    [(v, m) => v.cup && m === 'neutral', 'analyst', ['{stage:은/는} 한 판 승부라 밴픽 한 방이 중요함', '{opp} 최근 밴픽 보면 선픽 노릴 듯']],
+    [(v, m) => v.cup && m === 'neutral', 'analyst', ['{opp} 최근 밴픽 보면 선픽 노릴 듯']],
     [(v, m) => v.cup && m === 'neutral', 'cope', ['이기든 지든 {star} 선수 응원함', '{cup} 즐기고 오자']],
     [(v, m) => v.cup && m === 'neutral', 'meme', ['{cup} 직관 못 가서 집에서 치킨 시킴 ㅋㅋ']],
     [(v, m) => v.cup && m === 'neutral', 'salty', ['{cup} 가서 이상한 픽 꺼내면 진짜 화낸다']],
+    /* ----- 다전제 진행 중 (세트 승/패 — 시리즈는 아직 끝나지 않음) ----- */
+    [(v, m) => v.mid && m === 'win', 'cheer', ['{game}세트 잡았다!! {star} 선수 잘했어요 다음 세트도 가자 ㅠㅠ', '시리즈 {ser}, 아직 몰라요 {team} 끝까지 응원합니다', '{star2} 선수 {game}세트 활약 멋졌어요 계속 가요']],
+    [(v, m) => v.mid && m === 'win', 'hype', ['시리즈 {ser} ㅅㅅ 이 흐름 그대로 가자', '{game}세트 {mvp} 캐리 미쳤다 ㄷㄷ', '{opp} 벌써 흔들리는 거 보이냐 ㅋㅋ']],
+    [(v, m) => v.mid && m === 'win', 'analyst', ['{game}세트는 {opp} 밴픽 대응이 한 박자 늦었음', '피어리스라 앞 세트 파이터는 못 씀. 남은 풀에서 누가 더 깊은지가 관건', '세트마다 기조를 바꾸는 쪽이 이기는 시리즈임']],
+    [(v, m) => v.mid && m === 'win', 'meme', ['한 세트 먹었다고 벌써 우승 얘기하는 거 아님 ㅋㅋ', '{ser} 박제 ㅋㅋ 역전당하면 지워라']],
+    [(v, m) => v.mid && m === 'win', 'salty', ['{ser} 앞섰다고 좋아하다 역스윕 맞는 게 국룰임', '아직 한 세트일 뿐이다 들뜨지 마라']],
+    [(v, m) => v.mid && m === 'win', 'cope', ['시리즈는 끝나야 끝난 거다. 한 세트씩 가자']],
+    [(v, m) => v.mid && m === 'win', 'rival', ['{opp} 팬들 벌써 조용하다 ㅋㅋ']],
+    [(v, m) => v.mid && m === 'win', 'toxic', ['이길 거면 진작 이기지 왜 이렇게 불안하게 하냐']],
+    [(v, m) => v.mid && v.mp && m === 'win', 'cheer', ['한 세트만 더!! {star} 선수 파이팅 ㅠㅠ', '매치 포인트다 {team} 끝내자']],
+    [(v, m) => v.mid && v.mp && m === 'win', 'hype', ['매치 포인트다 ㄷㄷ 한 세트만 더', '{opp} 감독 표정 관리 안 됨 ㅋㅋ']],
+    [(v, m) => v.mid && v.mp && m === 'win', 'analyst', ['매치 포인트 상황에선 {opp}가 몰려서 리스크 픽을 꺼낼 가능성이 큼']],
+    [(v, m) => v.mid && v.mp && m === 'win', 'salty', ['리드 믿고 방심하면 바로 잡힌다']],
+    [(v, m) => v.mid && v.trail && m === 'win', 'hype', ['벼랑 끝에서 한 세트 만회 ㄷㄷ 이제부터다']],
+    [(v, m) => v.mid && m === 'lose', 'cheer', ['{game}세트 졌지만 아직 {ser}예요 {star} 선수 힘내요 ㅠㅠ', '한 세트 내준 거로 포기하기엔 일러요 {team} 화이팅', '{star2} 선수 다음 세트 믿는다']],
+    [(v, m) => v.mid && m === 'lose', 'salty', ['{game}세트 내용이 너무 안 좋았음 다음엔 고쳐라', '밴픽 다시 짜야 함 같은 거 또 꺼내면 진짜 화냄']],
+    [(v, m) => v.mid && m === 'lose', 'toxic', ['{game}세트 저따위로 하면서 시리즈를 이기겠다고?']],
+    [(v, m) => v.mid && m === 'lose', 'analyst', ['{game}세트 패인은 {opp}의 보스 타이밍 선점. 피어리스라 같은 조합은 못 쓰니 새 조합이 필요함', '세트 사이 밴픽 수정이 시리즈를 가를 듯']],
+    [(v, m) => v.mid && m === 'lose', 'meme', ['벌써 짐 싸는 거냐 ㅋㅋ 아직 아님', '{ser} 아직 원점 가능 ㅋㅋ']],
+    [(v, m) => v.mid && m === 'lose', 'cope', ['시리즈는 길다 한 세트일 뿐']],
+    [(v, m) => v.mid && m === 'lose', 'rival', ['{opp} 팬들 신났네 아직 안 끝났다']],
+    [(v, m) => v.mid && m === 'lose', 'hype', ['이제부터가 진짜지 ㅋㅋ 반격 간다']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'cheer', ['벼랑 끝이지만 {star} 선수 끝까지 믿는다 ㅠㅠ', '한 세트만 이기면 원점이에요 {team} 힘내요']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'hype', ['역스윕 가자 ㄱㄱ 이게 드라마지']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'analyst', ['탈락 위기에서는 리스크 큰 조합이 오히려 답일 수 있음']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'salty', ['여기까지 몰린 건 세트 사이 대응 실패다']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'toxic', ['한 세트 남았는데 감독 사퇴각']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'meme', ['탈락 짤 미리 만들어두자 ㅋㅋ 아니 응원합니다']],
+    [(v, m) => v.mid && v.ep && !v.last && m === 'lose', 'cope', ['아직 끝난 거 아니다 마지막까지 보자']],
+    [(v, m) => v.mid && v.tie && !v.last && m !== 'neutral', 'hype', ['시리즈 원점이다 {ser} 이제부터 승부']],
+    [(v, m) => v.mid && v.last, 'cheer', ['최종 세트 {team} 파이팅!! {star} 선수 믿는다', '마지막 세트까지 왔다 끝까지 응원해요 ㅠㅠ']],
+    [(v, m) => v.mid && v.last, 'hype', ['최종 세트 심장 터진다 ㄷㄷ', '이게 다전제의 맛이지 ㅋㅋ']],
+    [(v, m) => v.mid && v.last, 'analyst', ['최종 세트는 남은 파이터 풀이 좁아 한 번의 판단이 승부를 가름']],
+    [(v, m) => v.mid && v.last, 'meme', ['심장약 챙겨라 ㅋㅋ', '최종 세트 보다가 라면 불었다 ㅋㅋ']],
+    [(v, m) => v.mid && v.last, 'salty', ['여기까지 끌고 온 책임은 감독에게 있음']],
+    [(v, m) => v.mid && v.last, 'cope', ['이긴 쪽이 올라간다 단순하게 가자']],
+    [(v, m) => v.mid && m === 'neutral', 'cheer', ['{game}세트 파이팅!! {star} 선수 믿어요', '시리즈 {ser} {team} 끝까지 응원합니다']],
+    [(v, m) => v.mid && m === 'neutral', 'analyst', ['{game}세트는 피어리스 영향이 큼. 앞 세트에서 나온 파이터는 못 쓴다', '{opp}이(가) 세트 사이 밴픽을 어떻게 바꿀지가 관건']],
+    [(v, m) => v.mid && m === 'neutral', 'hype', ['시리즈 {ser} {game}세트 간다 ㄱㄱ']],
+    [(v, m) => v.mid && m === 'neutral', 'meme', ['{game}세트 전에 간식 사러 감 ㅋㅋ']],
+    [(v, m) => v.mid && m === 'neutral', 'salty', ['{ser}에서 방심하면 바로 털림']],
+    [(v, m) => v.mid && m === 'neutral', 'cope', ['한 세트씩 가자']],
+    /* ----- 다전제 종료 (통과 / 탈락) ----- */
+    [(v, m) => v.fin && !v.fn && m === 'win', 'cheer', ['{stage} 통과 축하해요 ㅠㅠ {star} 선수 고생했어요', '시리즈 {ser} 승리!! {team} 사랑합니다']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'hype', ['{ser} 시리즈 승 ㅅㅅㅅ 다음 라운드 간다', '{stage} 돌파 ㄷㄷ 이 기세면 우승각']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'analyst', ['시리즈 내내 밴픽 설계가 한 수 위였음', '피어리스 풀 관리에서 앞섰던 게 결정적']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'meme', ['{opp} 짐 싸는 소리 ㅋㅋㅋ']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'salty', ['이겼으니 됐다 근데 다음 상대가 더 세다']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'cope', ['시리즈 이겼다고 끝 아님 다음 라운드 보자']],
+    [(v, m) => v.fin && !v.fn && m === 'win', 'rival', ['{opp} 팬들 조용 ㅋㅋ']],
+    [(v, m) => v.rev && m === 'win', 'hype', ['역스윕 ㄷㄷㄷ 이게 진짜 드라마다', '한 세트 뒤지다 뒤집었다 미쳤다']],
+    [(v, m) => v.rev && m === 'win', 'meme', ['탈락 짤 폐기 ㅋㅋㅋ']],
+    [(v, m) => v.rev && m === 'win', 'cheer', ['포기 안 한 {team} 사랑합니다 ㅠㅠ']],
+    [(v, m) => v.rev && m === 'win', 'analyst', ['세트 사이 밴픽 조정이 먹혔음 — 상대가 대응 못 함']],
+    [(v, m) => v.rev && m === 'win', 'rival', ['{opp} 팬들 멘탈 갈렸겠다']],
+    [(v, m) => v.swp && v.fin && m === 'win', 'hype', ['{ser} 완승 ㅋㅋㅋ 학살 아니냐', '{opp} 상대로 스윕이라니 ㄷㄷ']],
+    [(v, m) => v.swp && v.fin && m === 'win', 'meme', ['{opp} 감독 퇴근길 짤 각 ㅋㅋ']],
+    [(v, m) => v.swp && v.fin && m === 'win', 'analyst', ['한 세트도 안 내준 건 밴 풀 깊이 차이']],
+    [(v, m) => v.deci && v.fin && m === 'win', 'hype', ['풀세트 접전 끝 승리 ㅅㅅ 심장 아프다']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'cheer', ['시리즈 끝까지 싸워줘서 고마워요 {star} 선수 수고했어요 ㅠㅠ', '{stage}까지 함께해서 행복했어요 {team}']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'salty', ['{ser} 패배… 한 세트라도 더 따놓고 졌어야지']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'analyst', ['시리즈 전체로 보면 밴 풀 깊이 차이가 났음']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'meme', ['{stage} 탈락 짤 나온다 ㅋㅋ']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'cope', ['{stage}까지 온 것만으로도 성장이다']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'rival', ['{opp} 올라가네 배 아프다']],
+    [(v, m) => v.fin && !v.fn && m === 'lose', 'toxic', ['{ser}로 지는 거 실화냐']],
+    [(v, m) => v.choke && m === 'lose', 'toxic', ['앞서가다 뒤집히는 건 감독 문제임', '리드 날리는 팀은 답 없다']],
+    [(v, m) => v.choke && m === 'lose', 'salty', ['이겨놓은 시리즈를 이렇게 날리냐']],
+    [(v, m) => v.choke && m === 'lose', 'analyst', ['리드 후 세트에서 조합 변화 없이 읽힌 게 패인']],
+    [(v, m) => v.choke && m === 'lose', 'cheer', ['충격적이지만 {star} 선수 잘 싸웠어요 ㅠㅠ']],
+    [(v, m) => v.swp && v.fin && m === 'lose', 'cope', ['{ser}은 아쉽지만 상대가 강했다 인정하자']],
+    [(v, m) => v.deci && v.fin && m === 'lose', 'cheer', ['풀세트까지 간 거 자랑스러워요 ㅠㅠ']],
+    /* ----- 결승 (우승 / 준우승) ----- */
+    [(v, m) => v.fn && !v.mid && !v.grp && m === 'win', 'hype', ['{cup} 우승 ㅅㅂ 믿기지 않는다 ㅋㅋㅋ', '결승 승리!! 이게 우승이다']],
+    [(v, m) => v.fn && !v.mid && !v.grp && m === 'win', 'cheer', ['{star} 선수 우승 축하해요 ㅠㅠㅠㅠ 평생 못 잊는다']],
+    [(v, m) => v.fn && !v.mid && !v.grp && m === 'lose', 'cope', ['결승까지 온 것만으로도 감동이다 고개 들어라']],
+    [(v, m) => v.fn && !v.mid && !v.grp && m === 'lose', 'cheer', ['준우승도 대단하다 {star} 선수 고생 많았어요 ㅠㅠ']],
+    /* ----- 단판 토너먼트 ----- */
+    [(v, m) => v.single && v.cup && m === 'neutral', 'analyst', ['{stage:은/는} 한 판 승부라 밴픽 한 방이 중요함']],
+    [(v, m) => v.single && v.cup && m === 'win', 'salty', ['{cup:은/는} 한 판 지면 끝이라 방심하면 안 됨']],
+    /* ----- 조별리그 (진출 경쟁) ----- */
+    [(v, m) => v.grp && m === 'win', 'cheer', ['{stage} 승리 축하해요 ㅠㅠ 조별리그 {grec} 좋다 {star} 파이팅', '{team} 조별리그 {grec} 이대로 쭉 가요']],
+    [(v, m) => v.grp && m === 'win', 'hype', ['조별리그 {grec} ㅅㅅ 토너먼트 가자']],
+    [(v, m) => v.grp && m === 'win', 'analyst', ['조 상위 2팀이 올라가는 구조라 {grec}면 순항임']],
+    [(v, m) => v.grp && m === 'win', 'meme', ['조별리그 1위 하면 사진 찍자 ㅋㅋ']],
+    [(v, m) => v.grp && m === 'win', 'salty', ['조별리그는 몸풀기 본 게임은 토너먼트다']],
+    [(v, m) => v.grp && v.gleft && m === 'win', 'cope', ['아직 남은 경기가 많다 방심 금지']],
+    [(v, m) => v.grp && v.gsafe && m === 'win', 'hype', ['{grec}면 진출 거의 확정 ㄱㄱ']],
+    [(v, m) => v.grp && v.gsafe && m === 'win', 'analyst', ['{grec}면 남은 경기는 상위 시드 싸움']],
+    [(v, m) => v.grp && v.gsafe && m === 'win', 'cheer', ['토너먼트 가자 {team} 사랑해요']],
+    [(v, m) => v.grp && m === 'lose', 'cheer', ['{stage} 졌지만 아직 조별리그예요 {star} 선수 힘내요 ㅠㅠ', '{team} 아직 안 끝났어요 끝까지 응원합니다']],
+    [(v, m) => v.grp && m === 'lose', 'salty', ['조별리그부터 이러면 토너먼트는 볼 것도 없음']],
+    [(v, m) => v.grp && m === 'lose', 'toxic', ['조별 {grec}? 진출 못 하면 감독 책임']],
+    [(v, m) => v.grp && m === 'lose', 'analyst', ['조 상위 2팀 진출이라 남은 경기에서 만회해야 함']],
+    [(v, m) => v.grp && v.gleft && m === 'lose', 'cope', ['아직 안 끝났다 남은 경기에 집중하자']],
+    [(v, m) => v.grp && m === 'lose', 'meme', ['조별리그 탈락 짤 준비 중 ㅋㅋ 아니 응원합니다']],
+    [(v, m) => v.grp && v.gdanger && m === 'lose', 'cheer', ['진출 빨간불이지만 끝까지 응원합니다 ㅠㅠ']],
+    [(v, m) => v.grp && v.gdanger && m === 'lose', 'analyst', ['{grec}면 남은 경기를 다 이겨도 다른 경기 결과를 봐야 함']],
+    [(v, m) => v.grp && v.glast && m === 'lose', 'cope', ['마지막 경기까지 졌다… 순위 집계를 보자']],
+    [(v, m) => v.grp && m === 'neutral', 'cheer', ['{stage} 파이팅!! {star} 선수 믿는다']],
+    [(v, m) => v.grp && m === 'neutral', 'analyst', ['조 상위 2팀이 올라가니 {grec}에서 승점 관리가 중요함']],
+    [(v, m) => v.grp && m === 'neutral', 'hype', ['조별리그 {stage} 간다 ㄱㄱ']],
+    [(v, m) => v.grp && m === 'neutral', 'meme', ['조별리그 직관 못 가서 치킨 시킴 ㅋㅋ']],
+    /* ----- 선수 활약 ----- */
+    [(v, m) => v.pk >= 4 && m === 'win', 'hype', ['{top} 처치 {pk}회 ㄷㄷ 킬각 미쳤다', '{top} 오늘 사냥 모드 인정']],
+    [(v, m) => v.pk >= 4 && m === 'win', 'cheer', ['{top} 선수 오늘 너무 멋졌어요 ㅠㅠ 처치 {pk}회']],
+    [(v, m) => v.pk >= 4 && m === 'win', 'meme', ['{top} 오늘 처치 {pk}회 ㅋㅋ 상대 입장에선 공포 영화']],
+    [(v, m) => v.pk >= 4 && m === 'win', 'analyst', ['{top}의 처치 {pk}회가 점수 차의 본질. 교전 선공이 먹혔음']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'hype', ['{top} 코어 {pdl}회 제출 버스 기사 인정 ㅋㅋ']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'analyst', ['{top} 운반 {pdl}회 — 호위 동선이 좋았음']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'cheer', ['운반 호위해준 동료들도 고마워요 {top} 최고']],
+    [(v, m) => v.clean && v.pk >= 2 && m === 'win', 'hype', ['{top} 데스 0 ㄷㄷㄷ 무결점']],
+    [(v, m) => v.clean && v.pk >= 2 && m === 'win', 'meme', ['{top} 안 죽는 버튼 눌렀냐 ㅋㅋ']],
+    [(v, m) => v.pk >= 4 && m === 'lose', 'cheer', ['졌지만 {top} 선수 처치 {pk}회는 인정해요 ㅠㅠ']],
+    [(v, m) => v.pk >= 4 && m === 'lose', 'hype', ['{top} 혼자 다 했는데 ㅠㅠ 처치 {pk}회']],
+    [(v, m) => v.pk >= 4 && m === 'lose', 'analyst', ['{top} 개인 기량은 좋았는데 팀 단위 연결이 안 됐음']],
+    [(v, m) => v.pk >= 4 && m === 'lose', 'cope', ['{top} 활약은 건졌다 팀이 못 받쳐줬을 뿐']],
+    [(v, m) => v.bd >= 4 && m === 'lose', 'toxic', ['{mvp} 데스 {bd}회 실화냐 ㅋㅋ']],
+    [(v, m) => v.bd >= 4 && m === 'lose', 'salty', ['{mvp} 오늘 {bd}번 죽음 이러면 못 쓴다']],
+    [(v, m) => v.bd >= 4 && m === 'lose', 'cope', ['{mvp} 선수 데스는 많았지만 맡은 역할이 그랬음']],
+    [(v, m) => v.bd >= 4 && m === 'lose', 'cheer', ['{mvp} 선수 고개 들어요 ㅠㅠ 다음엔 잘할 거예요']],
+    /* ----- 이룬 업적 (연승 기록 · 우승 경력 · 평판) ----- */
+    [(v, m) => v.rec && m === 'win', 'hype', ['{streak}연승 구단 신기록 ㄷㄷ 역사 쓰는 중', '신기록 행진 {team} 미쳤다']],
+    [(v, m) => v.rec && m === 'win', 'cheer', ['신기록 달성 {team} 팬이라 행복해요 ㅠㅠ']],
+    [(v, m) => v.rec && m === 'win', 'analyst', ['연승 기록 경신 중이라 상대들이 분석을 강화할 시점']],
+    [(v, m) => v.rec && m === 'win', 'meme', ['기록 깰 때마다 치킨 쏜다 ㅋㅋ']],
+    [(v, m) => v.titles >= 1 && m === 'win', 'hype', ['우승 {titles}회 팀의 위엄 ㅋㅋ']],
+    [(v, m) => v.titles >= 1 && m === 'win', 'analyst', ['우승 경험이 쌓여 큰 경기에서 침착함이 보임']],
+    [(v, m) => v.titles >= 1 && v.cup && m === 'win', 'cheer', ['트로피 {titles}개 팀 응원하는 맛 ㅠㅠ']],
+    [(v, m) => v.titles >= 1 && m === 'lose', 'cope', ['우승 {titles}회 팀이 한 번 졌다고 흔들리지 않음']],
+    [(v, m) => v.titles >= 1 && m === 'lose', 'salty', ['우승 {titles}회 팀이 이래도 되냐']],
+    [(v, m) => v.titles >= 1 && m === 'lose', 'cheer', ['우승 팀의 자존심 보여줘요 ㅠㅠ']],
+    [(v, m) => v.rp >= 70 && m === 'win', 'cheer', ['평판 {rp}의 감독님답다 믿고 본다']],
+    [(v, m) => v.rp >= 70 && m === 'win', 'hype', ['이 감독 평판값 한다 ㅋㅋ']],
+    [(v, m) => v.rp < 35 && m === 'lose', 'toxic', ['평판 {rp} 감독이 이러니까']],
+    [(v, m) => v.rp < 35 && m === 'lose', 'cope', ['평판은 연승 한 번이면 회복한다']],
     /* ----- 서든데스 / 점수차 / 연승 / 순위 ----- */
     [v => v.sudden, 'meme', ['서든데스 심장 약한 사람은 보지 마라 ㅋㅋ', '마지막 한 점에 손 떨림 ㄷㄷ']],
     [v => v.sudden, 'analyst', ['서든데스까지 가면 운도 실력이다', '정규 시간에 점수 차 못 벌린 게 결국 문제였음']],
@@ -161,7 +328,8 @@ const News = (() => {
       if ((su.deliv || 0) >= 2) add('winDeliv', 2);
       if (su.healed > su.dmg) add('winHeal', 2);
     }
-    if (v.cup) add(kind + 'Cup', 3);
+    if (v.cup) add(kind + (v.mid ? 'Mid' : v.grp ? 'Grp' : 'Cup'), 3);
+    if (v.fin) { add(kind + 'Fin', 3); if (kind === 'win' && v.rev) add('winRev', 4); if (kind === 'win' && v.swp) add('winSweep', 3); if (kind === 'lose' && v.choke) add('loseChoke', 4); }
     if (v.sudden) add(kind + 'Sud', 3);
     if (kind === 'win' && v.streak >= 3) add('winStreak', 2);
     const ok = pool.filter(x => needsOk(x[0] + x[1], v));
@@ -335,7 +503,7 @@ const News = (() => {
     const my = rk(G, 'player'), orank = rk(G, oid), st = G.streak, fav = (League.team(G, oid).fav || []).slice(0, 2).map(F);
     const rep = ensureRep(G);
     const v = { team: me, opp, label, streak: st, mvp: '에이스', score: '' };
-    Object.assign(v, base(G), { cup: M.kind !== 'league' && M.t ? M.t.name : '', stage: stageOf(M) });
+    Object.assign(v, base(G), { cup: M.kind !== 'league' && M.t ? M.t.name : '', stage: stageOf(M) }, matchCtx(M, null));
     let head;
     if (st >= 3) head = rnd(['{streak}연승 {team}, 오늘도 이기면 여론 폭발각', '연승 중인데 {opp} 만나면 긴장된다는데 ㄱㄱ?', '{team} 상승세 vs {opp} — 커뮤니티 시선 집중']);
     else if (rep.v < 35) head = rnd(['여론 최악인 {team}, {opp}전에서 반등할까', '감독 까는 중인데 오늘 지면 진짜 끝임']);
@@ -344,6 +512,8 @@ const News = (() => {
     if (M.kind !== 'league') {
       const ch = ['{cup} {stage}: {team} vs {opp} — 팬들 응원 열기', '{team}, {cup} {stage} 돌입 — {opp} 상대 커뮤니티 기대 반 걱정 반'];
       if (v.star) ch.push('{cup} {stage} 프리뷰: {star} 선수 활약에 시선');
+      if (v.series) ch.push('{cup} {stage} {game}세트: {team} vs {opp} — 시리즈 {ser}');
+      if (v.grp) ch.push('{cup} {stage}: {team} vs {opp} — 조별리그 {grec}');
       head = rnd(ch);
     }
     const body = [
@@ -351,7 +521,9 @@ const News = (() => {
       my ? fill('{team} 현재 {r}위({rec}). 감독 평판 {rep}({lab}).', { team: me, r: my, rec: rec(G, 'player'), rep: rep.v, lab: repLabel(rep.v) }) : '',
       orank ? `${opp}${hasB(opp) ? '은' : '는'} ${orank}위(${rec(G, oid)}).` : '',
       fav.length ? `상대 최근 픽 경향: ${fav.join('·')}. 밴 우선순위로 꼽힌다.` : '',
-      st >= 2 ? `${st}연승 중이라 팬층은 들뜬 분위기.` : (st === 0 && G.totals && G.totals.games ? '직전 패배 때문에 커뮤니티 칼침 예고.' : '개막 분위기. 기대 반 걱정 반.')
+      st >= 2 ? `${st}연승 중이라 팬층은 들뜬 분위기.` : (st === 0 && G.totals && G.totals.games ? '직전 패배 때문에 커뮤니티 칼침 예고.' : '개막 분위기. 기대 반 걱정 반.'),
+      v.series ? fill('{cup} {stage}는 {bo}전제(먼저 {need}승). 피어리스라 앞 세트에서 나온 파이터는 다시 쓸 수 없다. 현재 시리즈 {ser}.', v) : '',
+      v.grp ? fill('조별리그는 조 상위 2팀이 토너먼트에 오른다. 현재 {grec}.', v) : ''
     ];
     return mk(G, date, 'preview', M.kind === 'league' ? 'me' : 'intl', fill(head, v).replace(/\s{2,}/g, ' '), body, comments('neutral', v, 6), { dupKey: 'pv' + M.label + opp + League.isoDate(date) });
   }
@@ -377,6 +549,80 @@ const News = (() => {
     return mk(G, date, 'draft', 'me', head, body, comments('neutral', v, 6, ['analyst', 'cheer', 'meme', 'salty', 'hype', 'toxic']), { dupKey: 'dr' + M.label + League.isoDate(date) });
   }
 
+  /* 대회 결과 헤드라인 — 조별리그 / 다전제 도중 / 시리즈 종료 / 결승 / 단판 토너먼트를 구분 */
+  function cupHead(v, won) {
+    const L = [], add = (...a) => L.push(...a);
+    if (v.grp) {
+      if (won) {
+        add('{team}, {cup} {stage} 승리 — 조별리그 {grec}', '{cup} {stage}: {team}, {opp} 꺾고 조별리그 {grec}', '{team} {stage} 승! {mvp} 활약에 팬들 환호 — 조별리그 {grec}');
+        if (v.gsafe) add('{team}, {cup} 조별리그 {grec} — 토너먼트 진출 청신호', '{stage} 승리로 {team} 진출 유력 — 조별리그 {grec}');
+        if (v.glast) add('{team}, {cup} 조별리그 마지막 경기 승리 — 조 순위 집계만 남았다');
+      } else {
+        add('{team}, {cup} {stage}에서 {opp}에 패배 — 조별리그 {grec}, 아직 끝은 아니다', '{opp}에 덜미 잡힌 {team} — {cup} 조별리그 {grec}', '{cup} {stage} 패배… {team}, 남은 경기에서 만회할까');
+        if (v.gdanger) add('{team}, {cup} 조별리그 {grec} — 진출 빨간불', '{stage} 패배로 {team} 진출 경쟁 위기 — {grec}');
+        if (v.glast) add('{team}, {cup} 조별리그 마지막 경기 패배 — 진출은 조 순위 집계에 달렸다');
+      }
+    } else if (v.mid) {
+      if (won) {
+        add('{team}, {cup} {stage} {game}세트 승리 — 시리즈 {ser}', '{cup} {stage} {game}세트는 {team}의 몫 — {mvp} 활약');
+        if (v.mp) add('{team}, {stage} 시리즈 승리까지 단 한 세트 — {ser}', '매치 포인트! {team}, {stage}에서 {ser}로 앞서다');
+        if (v.last) add('{team}, {cup} {stage} 승부는 최종 세트로 — {ser}');
+        else if (v.trail) add('{team}, {stage} 벼랑 끝에서 한 세트 만회 — {ser}');
+        else if (v.tie) add('{cup} {stage} 시리즈 균형 — {ser}');
+      } else {
+        add('{team}, {cup} {stage} {game}세트 내줬다 — 시리즈 {ser}', '{opp}에 {game}세트 패배, 아직 시리즈는 끝나지 않았다 ({ser})');
+        if (v.last) add('{team}, {stage} 시리즈 {ser} — 최종 세트 승부로 간다');
+        else if (v.ep) add('{team}, {stage} 탈락 위기 — 한 세트만 더 내주면 끝 ({ser})', '벼랑 끝에 몰린 {team}… {stage} 시리즈 {ser}');
+        else if (v.lead) add('{team}, {stage} {game}세트 패배 — 그래도 시리즈 {ser} 리드');
+        else if (v.tie) add('{team}, {stage} 시리즈 원점 — {ser}');
+      }
+    } else if (v.fn) {
+      if (won) {
+        add('{team}, {cup} 결승에서 {opp} 꺾고 우승 확정!', '{cup} 정상에 선 {team} — 결승 {opp}전 승리');
+        if (v.series) add('{team}, {cup} 결승 시리즈 {ser}로 우승');
+      } else {
+        add('{team}, {cup} 결승에서 {opp}에 패배 — 준우승', '{cup} 결승 문턱서 {opp}에 무릎 — {team} 준우승');
+        if (v.series) add('{team}, {cup} 결승 시리즈 {ser}로 아쉬운 준우승');
+      }
+    } else if (v.fin) {
+      if (won) {
+        add('{team}, {cup} {stage} 시리즈 승리 ({ser}) — 다음 라운드 진출!', '{cup} {stage} 통과! {team}, {opp} 꺾고 {ser}');
+        if (v.rev) add('{team}, {stage} 역전 시리즈! {ser}로 {opp} 잡았다', '벼랑 끝에서 살아났다 — {team}, {stage} 역스윕');
+        if (v.swp) add('{team}, {stage} {ser} 완승 — {opp} 상대로 스윕');
+        if (v.deci) add('{team}, {stage} 풀세트 접전 끝에 승리 ({ser})');
+      } else {
+        add('{team}, {cup} {stage}에서 {opp}에 시리즈 패배 ({ser}) — 여정 마감', '{cup} {stage} 탈락… {team}, {opp}에 {ser} 패배');
+        if (v.choke) add('{team}, {stage} 리드를 지키지 못했다 — {ser} 역스윕 허용');
+        if (v.swp) add('{team}, {stage}에서 {opp}에 {ser} 완패');
+        if (v.deci) add('{team}, {stage} 풀세트 접전 끝 석패 ({ser})');
+      }
+    } else if (won) {
+      add('{team}, {cup} {stage} 승리 — {opp} 꺾고 다음 라운드', '{cup} {stage} 돌파! {team}, {mvp} 활약으로 {opp} 제압', '{team} {cup} {stage} 통과 — 팬들 "다음도 가자!"');
+    } else {
+      add('{team}, {cup} {stage}에서 {opp}에 패배 — 여정 마감', '{cup} {stage} 탈락… {team}, {opp}에 덜미', '{opp}에 무릎 꿇은 {team} — {cup} 탈락 후폭풍');
+    }
+    return pickT(L, v);
+  }
+  /* 대회 결과 본문 한 줄 */
+  function cupBody(v, won) {
+    const jb = josa(v.team, '은', '는'), st = v.stage || '이번 경기', sg = josa(st, '을', '를');
+    if (v.grp) return won
+      ? `${v.cup} ${st}에서 승리해 조별리그 ${v.grec}이 됐다. ${v.gsafe ? '토너먼트 진출이 유력해졌다.' : v.glast ? '조 순위가 집계되면 진출 여부가 갈린다.' : `남은 ${v.gleft}경기에서 진출 경쟁이 이어진다.`}`
+      : `${v.cup} ${st}에서 패해 조별리그 ${v.grec}이 됐다. ${v.gdanger ? '조 상위 2팀이 올라가는 구조라 진출 경쟁에 빨간불이 켜졌다.' : v.glast ? '조 순위 집계 결과를 지켜봐야 한다.' : '아직 남은 경기가 있어 진출 가능성은 열려 있다.'}`;
+    if (v.mid) return won
+      ? `${v.cup} ${st} ${v.game}세트를 가져갔다. 시리즈 스코어 ${v.ser}.${v.last ? ' 승부는 최종 세트로 향한다.' : v.mp ? ' 시리즈 승리까지 한 세트만 남았다.' : ' 아직 시리즈는 진행 중이다.'}`
+      : `${v.cup} ${st} ${v.game}세트를 내줬다. 시리즈 스코어 ${v.ser}.${v.last ? ' 승부는 최종 세트로 향한다.' : v.ep ? ' 한 세트만 더 내주면 탈락이다.' : ' 아직 시리즈는 끝나지 않았다.'}`;
+    if (v.fn) return won
+      ? `${v.cup} 결승을 마무리했다${v.ser ? ` (시리즈 ${v.ser})` : ''}. ${jb} 정상에 올랐다.`
+      : `${v.cup} 결승에서 ${v.opp}에 졌다${v.ser ? ` (시리즈 ${v.ser})` : ''}. ${jb} 준우승으로 대회를 마쳤다.`;
+    if (v.fin) return won
+      ? `${v.cup} ${sg} ${v.ser}로 통과해 다음 라운드에 올랐다.${v.rev ? ' 한 세트 뒤진 상황을 뒤집은 역전 시리즈였다.' : v.swp ? ' 한 세트도 내주지 않은 완승이었다.' : v.deci ? ' 최종 세트까지 가는 접전이었다.' : ''}`
+      : `${v.cup} 여정은 ${st}에서 막을 내렸다 (시리즈 ${v.ser}).${v.choke ? ' 앞서가던 시리즈가 뒤집힌 점이 뼈아프다.' : v.deci ? ' 최종 세트까지 가는 접전이었지만 한 끗이 모자랐다.' : ''}`;
+    return won
+      ? `${v.cup} ${sg} 통과했다. 팬 커뮤니티에는 응원 글이 이어졌다.`
+      : `${v.cup} 여정은 ${st}에서 막을 내렸다.`;
+  }
+
   /* ----- 경기 결과 ----- */
   function result(G, info, date) {
     const { won, draw, res, M } = info;
@@ -388,6 +634,8 @@ const News = (() => {
     const cupK = M.kind !== 'league';
     Object.assign(v, base(G), { cup: cupK && M.t ? M.t.name : '', stage: stageOf(M), streak: G.streak || 0, big: res && res.score ? Math.abs(res.score[0] - res.score[1]) : 0, sudden: !!(res && res.sudden) });
     if (!cupK) { v.rank = rk(G, 'player'); try { v.rankLow = v.rank >= Math.ceil(League.sorted(G).length * 0.7); } catch (e) {} }
+    if (cupK) Object.assign(v, matchCtx(M, won), perfCtx(G, res, M), { bd: (!won && !draw && su) ? (su.deaths || 0) : 0 });
+    Object.assign(v, achCtx(G));
     const mood = draw ? 'neutral' : won ? 'win' : 'lose';
     const repDelta = applyMatchRep(G, info);
     const rep = ensureRep(G);
@@ -417,9 +665,7 @@ const News = (() => {
       `또 짐 ㅋㅋ {score} — 감독 무능 논란`,
       `{opp}에 덜미. 선수 개개인 평가 갈림`
     ]);
-    if (cupK && !draw && chance(0.75)) head = won
-      ? rnd(['{team}, {cup} {stage} 승리 — {opp} 꺾고 다음 라운드', '{cup} {stage} 돌파! {team}, {mvp} 활약으로 {opp} 제압', '{team} {cup} {stage} 통과 — 팬들 "다음도 가자!"'])
-      : rnd(['{team}, {cup} {stage}에서 {opp}에 패배 — 여정 마감', '{cup} {stage} 탈락… {team}, {opp}에 덜미', '{opp}에 무릎 꿇은 {team} — {cup} 탈락 후폭풍']);
+    if (cupK && !draw && (v.grp || v.series || chance(0.75))) head = cupHead(v, won) || head;
 
     const body = [
       fill(draw ? '{team:과/와} {opp:이/가} {score}로 비겼다.' : won ? '{team:은/는} {opp}를 꺾고 승리했다. 스코어 {score}.' : '{team:은/는} {opp}에 패했다. 스코어 {score}.', v),
@@ -429,9 +675,7 @@ const News = (() => {
       ...rated.lines
     ];
 
-    if (cupK && !draw) body.splice(1, 0, won
-      ? (v.stage ? `${v.cup} ${fill('{s:을/를}', { s: v.stage })} 통과했다. 팬 커뮤니티에는 응원 글이 이어졌다.` : `${v.cup} 한 경기를 통과했다. 팬 커뮤니티에는 응원 글이 이어졌다.`)
-      : `${v.cup} 여정은 ${v.stage || '이 경기'}에서 막을 내렸다.`);
+    if (cupK && !draw) body.splice(1, 0, cupBody(v, won));
     const tones = mood === 'win'
       ? ['hype', 'cheer', 'meme', 'analyst', 'rival', 'salty', 'cheer', 'cope', 'toxic', 'hype']
       : mood === 'lose'
@@ -712,7 +956,7 @@ const News = (() => {
           const stat = `${w.who}${w.nick ? '(' + w.ch + ')' : ''} 이날 기록: 처치 ${su.kills}회 · 피해 ${num(su.dmg)} · 데스 ${su.deaths}회${su.deliv ? ' · 코어 제출 ' + su.deliv + '회' : ''}${su.healed ? ' · 치유 ' + num(su.healed) : ''}`;
           const [, ct] = quoteFor('coachWin', vv, null);
           mk(G, date, 'interview', scope, `[수훈 인터뷰] ${w.who}, "${h}"`, [
-            `${G.teamName} ${w.who} 선수가 경기 후 인터뷰에서 ${fill('{opp:과/와}', vv)}의 경기를 돌아봤다.`,
+            `${G.teamName} ${w.who} 선수가 경기 후 인터뷰에서 ${fill('{opp:과/와}', vv)}의 ${v.mid ? v.game + '세트' : '경기'}를 돌아봤다.`,
             stat,
             `"${t}"`,
             `감독은 "${ct}"라고 덧붙였다.`
@@ -721,7 +965,7 @@ const News = (() => {
       } else {
         const vv = { ...v }, [h, t] = quoteFor('lose', vv, null), bad = sideMvp(res, M, true), wb = bad ? whoOf(G, M, bad) : null;
         mk(G, date, 'interview', scope, `[감독 인터뷰] ${G.teamName} 감독, "${h}"`, [
-          `${jb} ${v.opp}에게 패한 뒤 감독이 취재진 앞에 섰다.`,
+          `${jb} ${v.opp}에게 ${v.mid ? v.game + '세트를 내준' : '패한'} 뒤 감독이 취재진 앞에 섰다.`,
           `"${t}"`,
           wb ? `${wb.who} 선수는 경기 직후 고개를 숙인 채 인터뷰를 사양했다.` : ''
         ], eventComments('itvLose', vv, 6), { dupKey: 'iv' + key });
@@ -746,6 +990,45 @@ const News = (() => {
         `${josa(v.opp, '은', '는')} 경기 후 공식 코멘트를 냈다.`,
         `"${t}"`
       ], eventComments('oppReact', vv, 5), { dupKey: 'op' + key });
+    }
+
+    /* 6) 다전제·조별리그 상황 기사 (매치 포인트 / 탈락 위기 / 최종 세트 / 역스윕 / 진출 경쟁) */
+    if (v.mid && (v.mp || v.ep || v.last)) {
+      const kind = v.last ? 'serLast' : v.mp ? 'serMp' : 'serEp', os = josa(v.opp, '을', '를');
+      mk(G, date, 'feature', 'intl',
+        v.last ? `${v.team}, ${v.cup} ${v.stage} 최종 세트로 — 시리즈 ${v.ser}` : v.mp ? `${v.team}, ${v.stage} 매치 포인트 — 시리즈 ${v.ser}` : `${v.team}, ${v.stage} 탈락 위기 — 시리즈 ${v.ser}`,
+        v.last ? [`${v.cup} ${v.stage}가 최종 세트로 향한다.`, `시리즈 ${v.ser}. 이긴 쪽이 다음 라운드에 오른다.`, '피어리스 규칙으로 앞 세트 파이터는 쓸 수 없어 남은 풀에서의 선택이 승부를 가를 전망이다.']
+          : v.mp ? [`${jb} ${os} 상대로 시리즈 ${v.ser}로 앞서며 승리까지 한 세트를 남겼다.`, '상대가 벼랑 끝에서 리스크 큰 픽을 꺼낼 수 있다는 분석이 나온다.', '커뮤니티는 기대와 불안이 섞인 분위기다.']
+            : [`${jb} ${v.opp}에 시리즈 ${v.ser}로 몰렸다. 한 세트만 더 내주면 ${v.stage}에서 탈락한다.`, '세트 사이 밴픽 수정이 최대 변수로 꼽힌다.', '팬들은 "아직 끝나지 않았다"며 응원을 이어가고 있다.'],
+        eventComments(kind, v, 6), { hot: true, dupKey: 'sr' + key + v.ser });
+    }
+    if (v.fin && !v.fn && (v.rev || v.choke || (v.swp && won))) {
+      const kind = v.rev ? 'serRev' : v.choke ? 'serChoke' : 'serSweep';
+      mk(G, date, 'feature', 'intl',
+        v.rev ? `${v.team}, ${v.stage} 역전 시리즈 — ${v.ser}로 뒤집었다` : v.choke ? `${v.team}, ${v.stage} 리드 날렸다 — ${v.ser} 역전패` : `${v.team}, ${v.stage} ${v.ser} 완승`,
+        v.rev ? [`${jb} 한 세트 뒤진 상황에서 ${v.opp}에 시리즈를 뒤집었다 (${v.ser}).`, '세트 사이 밴픽 조정이 먹혔다는 평가가 나온다.']
+          : v.choke ? [`${jb} 앞서가던 시리즈를 ${v.opp}에 뒤집혔다 (${v.ser}).`, '리드를 잡은 뒤 세트에서 조합 변화가 없었다는 지적이 나온다.']
+            : [`${jb} ${v.opp}를 한 세트도 내주지 않고 꺾었다 (${v.ser}).`, '피어리스 풀 관리까지 완벽했다는 평가다.'],
+        eventComments(kind, v, 6), { hot: true, dupKey: 'sd' + key + v.ser });
+    }
+    if (v.grp && ((won && v.gsafe) || (!won && v.gdanger) || v.glast)) {
+      const kind = v.glast ? 'grpLast' : won ? 'grpSafe' : 'grpDanger';
+      mk(G, date, 'feature', 'intl',
+        v.glast ? `${v.team}, ${v.cup} 조별리그 마지막 경기 종료 — ${v.grec}` : won ? `${v.team}, ${v.cup} 조별리그 ${v.grec} — 진출 유력` : `${v.team}, ${v.cup} 조별리그 ${v.grec} — 진출 경쟁 빨간불`,
+        v.glast ? [`${jb} ${v.cup} 조별리그를 ${v.grec}로 마쳤다.`, '진출 여부는 조 순위 집계 결과로 결정된다.']
+          : won ? [`${jb} ${v.opp}를 꺾고 조별리그 ${v.grec}가 됐다.`, '조 상위 2팀이 토너먼트에 오르는 만큼 진출 가능성이 높아졌다.']
+            : [`${jb} ${josa(v.opp, '에게', '에게')} 지며 조별리그 ${v.grec}가 됐다.`, '조 상위 2팀이 올라가는 구조라 남은 경기가 사실상 승부처다.'],
+        eventComments(kind, v, 6), { dupKey: 'gp' + key });
+    }
+    if (v.top && !v.mid && chance(cup ? 0.6 : 0.35) || (v.top && v.mid && chance(0.35))) {
+      const kind = v.pk >= 4 ? 'perfKill' : v.pdl >= 3 ? 'perfDeliv' : v.clean && v.pk >= 2 && won ? 'perfClean' : null;
+      if (kind) {
+        const head = !won && kind === 'perfKill' ? `[활약] 패배 속 빛난 ${v.top} — 처치 ${v.pk}회` : kind === 'perfKill' ? `[활약] ${v.top}, 처치 ${v.pk}회로 ${v.opp}전 지배` : kind === 'perfDeliv' ? `[활약] ${v.top}, 코어 ${v.pdl}회 제출 — ${v.team}의 운반 머신` : `[활약] ${v.top}, 데스 0 — 무결점 경기`;
+        mk(G, date, 'feature', scope, head, [
+          `${v.top} 이날 기록: 처치 ${v.pk}회 · 코어 제출 ${v.pdl}회 · 데스 ${v.pdeath}회`,
+          won ? '팬 커뮤니티에는 활약상을 담은 게시물이 이어졌다.' : '팀은 졌지만 개인 기량만큼은 인정해야 한다는 반응이 나온다.'
+        ], eventComments(kind, { ...v, who: v.top }, 6), { dupKey: 'pf' + key });
+      }
     }
 
     /* 4) 연승 기록 */

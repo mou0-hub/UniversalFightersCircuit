@@ -48,6 +48,17 @@ const Game = {
     this.save(); UI.closeModal(); UI.go('league'); UI.toast(`${lg.name} 리그 · ${teamName} 감독으로 부임했습니다.`, 'good');
   },
   save() { try { localStorage.setItem(CONFIG.game.saveKey, JSON.stringify(this.G)); } catch (e) { /* 저장 불가 환경은 무시 */ } },
+  /* 세이브에 저장된 파이터 id 중 현재 목록에 없는 것(파일 교체·삭제)을 정리 */
+  fixFighterRefs(s) {
+    const ok = id => { const f = CONFIG.fighters[id]; return !!f && !f.boss; }, all = CONFIG.fighterOrder.filter(ok);
+    const fill = (list, role) => {
+      const out = list.filter(ok), pool = (role ? all.filter(i => CONFIG.fighters[i].role === role) : all).filter(i => !out.includes(i));
+      while (out.length < list.length && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      return out;
+    };
+    [...((s.league && s.league.teams) || []), ...Object.values(s.ext || {})].forEach(t => { if (t && Array.isArray(t.fav) && t.fav.some(id => !ok(id))) t.fav = fill(t.fav); });
+    Object.values((s.pros && s.pros.by) || {}).forEach(p => { if (p && Array.isArray(p.favs) && p.favs.some(id => !ok(id))) p.favs = fill(p.favs, p.role); });
+  },
   load() {
     try {
       const s = JSON.parse(localStorage.getItem(CONFIG.game.saveKey));
@@ -74,6 +85,7 @@ const Game = {
       if (!Array.isArray(s.slotRole) || s.slotRole.length !== 3) s.slotRole = s.slotTactics.map(t => (CONFIG.tactics.categories.some(c => t[c.id][0] !== c.neutral) ? 'custom' : 'auto'));
       s.slotRole = s.slotRole.map(r => (r === 'auto' || r === 'custom' || CONFIG.tactics.roles.some(x => x.id === r) ? r : 'custom'));
       s.teamName = String(s.teamName || '').replace(/[<>&"'`]/g, '') || s.baseTeam; s.difficulty = League.lgOf(s).diff; s.trophies = s.trophies || []; s.ext = s.ext || {}; s.stats = s.stats || Stats.blank(); s.news = s.news || []; s.rep = s.rep || { v: 50, peak: 50, last: 0 };
+      this.fixFighterRefs(s);
       Club.migrate(s);
       if (s.phase === 'seasonEnd') Scout.ensure(s);          // 시즌 종료 상태의 세이브에 스카웃 제안이 없으면 생성
       return s;

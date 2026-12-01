@@ -257,6 +257,22 @@
       P.need = this.sudden ? 0 : clamp(-lead / ((X.needBase + X.needLeft * left / total) * (1 - X.needC * P.c)), -1, 1);
     },
 
+    /* 아직 뒤집힐 수 있는 점수량: 남은 보스 코어 더미 + 상대가 든 코어 + 맵 위 코어의 일부 */
+    swing(team, left) {
+      const X = A().time, K = CONFIG.battle.map.core.boss, ms = CONFIG.battle.tickMs / 1000; let s = 0;
+      if (left > X.pileMinSec) {
+        for (const b of this.units) if (b.team === 2 && b.alive) s += (b.bossDef.kind === 'late' ? K.late : K.first) * X.pileShare;
+        for (const p of this.bossPlan) {
+          if (p.spawned) continue;
+          const eta = p.atTick != null ? (p.atTick - this.t) * ms : (p.after || 0) + (p.warn || 0) + 20;
+          if (left > eta + X.pileMinSec) s += (p.kind === 'late' ? K.late : K.first) * X.pileShare;
+        }
+      }
+      for (const e of this.units) if (e.team === 1 - team && e.alive && !e.struct) s += this.coreValue(e);
+      for (const c of this.cores) s += (c.value || 0) * X.mapShare;
+      return s;
+    },
+
     tempo(team) {
       const X = A().time, S = this.sit[team], { total, left } = this.clock(), el = total - left, fr = el / total;
       const lead = this.score[team] - this.score[1 - team];
@@ -265,13 +281,14 @@
       const gamble = !this.sudden && this.hy(team, 'gam', lead <= -tb, lead <= -(tb - 1.5));
       const catchUp = !this.sudden && left < X.catchSec && lead <= -1;
       const sdGuard = this.sudden || (left > 0 && left <= X.sdPre && Math.round(lead) === 0);
+      const threat = !this.sudden && lead < this.swing(team, left) * X.safeMul;      // 앞서 있어도 남은 판이 크면 계속 수집·보스 견제
       let push = el < X.early ? X.pushEarly : el >= X.late ? X.pushLate : 0;
       push += X.pushNeed * S.need * half(S.c);
       if (catchUp) push += X.pushCatch;
-      if (bank) push = Math.min(push, X.pushLead);
+      if (bank && !threat) push = Math.min(push, X.pushLead);
       if (gamble) push = Math.max(push, X.pushGamble);
       if (sdGuard) push += X.sdPush;
-      return { lead, left, el, fr, bank, gamble, catchUp, sdGuard, push };
+      return { lead, left, el, fr, bank, threat, gamble, catchUp, sdGuard, push };
     },
 
     teamPlan(team) {
@@ -446,13 +463,12 @@
       if (this.sudden) { st = 'slay'; lv = 6; ruled = true; }
       else if (dn === 'kill') { st = 'slay'; lv = 7; ruled = true; }
       else if (dn === 'boss') { st = 'boss'; lv = 7; ruled = true; }
-      else if (dn === 'bossWait') { st = 'boss'; lv = 5; ruled = true; }
       else if (dn === 'wave') { st = 'collect'; lv = 7; ruled = true; }
-      else if (dn === 'convoy') { st = 'balanced'; lv = 5; dep = 'early'; ruled = true; }
-      else if (dn === 'ambush') { st = 'balanced'; lv = 4; ruled = true; }
       else if (dn === 'retreat') { st = 'defend'; lv = 7; dep = 'early'; ruled = true; }
-      else if (dn === 'regroup') ruled = true;
+      else if (dn === 'group') { st = 'balanced'; lv = 5; ruled = true; }                       // 뭉쳐 싸우기: 단독 교전 억제
+      else if (dn === 'hold') { st = 'collect'; lv = 5; dep = 'early'; ruled = true; }             // 안전 수집: 수집은 계속, 빠른 제출 + 무리한 교전 억제
       const adj = [], kf = ruled ? 1 : lerp(GR().fol[0], GR().fol[1], this.sit[team].g);
+      if (dn === 'hold' || dn === 'group') adj.push('group');
       if (!ruled) {
         if (T.bank) { adj.push('bank'); dep = 'early'; }
         else if (T.gamble) { const car = this.foesOf(team).some(e => carried(e) >= A().chase.minVal); adj.push('gamble', bossUp ? 'gambleBoss' : car ? 'gambleCarry' : 'gambleCore'); dep = 'early'; amb = !bossUp && car; }
@@ -980,7 +996,8 @@
       if (SB === 'steal') { v *= hitting && hpR < AB.stealHp ? 2.2 : 0.1; stage = 1.5; }
       else {
         if (SB === 'contest') { cap = dn === 'boss' ? 3 : clamp(Math.ceil(BL / 2.5), 1, 3); }
-        if (T.bank) { v *= hitting && hpR < AB.bankHp ? AB.bankSteal : SB === 'contest' ? AB.bankContest : AB.bankMul; stage = Math.max(stage, 1.2); cap = Math.min(cap, 2); }
+        if (T.bank && T.threat) { v *= AB.threatMul; stage = Math.max(stage, 1.2); }
+        else if (T.bank) { v *= hitting && hpR < AB.bankHp ? AB.bankSteal : SB === 'contest' ? AB.bankContest : AB.bankMul; stage = Math.max(stage, 1.2); cap = Math.min(cap, 2); }
         else if (T.gamble) {
           if (pitFp > myP * AB.avoid) { v *= 0.5; stage = Math.max(stage, 1.5); } else { v *= AB.gambleMul; cap = 3; }
           if (hitting && hpR < AB.stealHp) { v *= 1.4; stage = Math.max(stage, 1.2); }

@@ -7,7 +7,7 @@
   const sq = x => x * x;
 
   /* ---------- 계획(plan) 도우미 ---------- */
-  const { foeIn, anyIn, clusterPick, hit, beam, lineEnd, cone, ring, dashTo } = FKit;
+  const { foeIn, anyIn, clusterPick, weakFoe, hit, beam, lineEnd, cone, ring, dashTo } = FKit;
   
   /* ================= 1. 데스카이저 ================= */
   FD.deathkaiser = {
@@ -676,7 +676,7 @@ looks: {
         cast(b, u) { b.buff(u, 'windride', 4, { name: '바람타기', mul: { spd: 1.5, aspd: 1.1 } }); } }
     ],
     ult: { id: 'wd_ult', name: '칼바람', cd: 34, range: 46, move: true, sfx: 'pierce', desc: '긴 거리를 빠르게 날아가며 경로의 적을 베어 피해를 줍니다. 이동속도가 높을수록 피해량이 증가합니다.',
-      plan: (b, u, en) => { const l = en.filter(e => b.dist(u, e) <= 46 && b.dist(u, e) > 10); const t = b.lowest(l); return t ? { t } : null; },
+      plan: weakFoe(46, 10),
       cast(b, u, pl) {
         const ox = u.x, oy = u.y, k = speedK(b, u), e = dashTo(b, u, pl.t, 40, -6); b.slide(u, e.x, e.y);
         b.inLine(b.foes(u), ox, oy, u.x, u.y, 5).forEach(x => hit(b, u, x, 'phys', b.raw(u, 80, 1.2) * k, '칼바람', { path: true }));
@@ -837,7 +837,7 @@ looks: {
         } }
     ],
     ult: { id: 'mg_ult', tags: ['gapclose', 'control'], name: '제트 오버', cd: 36, range: 200, move: true, sfx: 'dash', desc: '지정한 적에게 거리와 상관없이 날아가 피해를 주고 기절시킵니다.',
-      plan: (b, u, en) => { const t = b.lowest(en); return t ? { t } : null; },
+      plan: weakFoe(99),
       cast(b, u, pl) {
         const t = pl.t, away = u.team === 0 ? -1 : 1; b.blink(u, t.x + away * 4, t.y); ring(b, t.x, t.y, 8, '#fb923c');
         hit(b, u, t, 'phys', b.raw(u, 120, 1.25), '제트 오버'); b.cc(u, t, 'stun', 1.7);

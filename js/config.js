@@ -181,6 +181,7 @@ const CONFIG = {
     },
     adj: {
       bank:        { kill: 0.9,  post: 1.1,  aggro: -2 },
+      group:       { kill: 0.95, aggro: -1 },
       gamble:      { kill: 1.05, aggro: 2 },
       gambleBoss:  { boss: 1.12 },
       gambleCarry: { kill: 1.1 },
@@ -291,6 +292,9 @@ const CONFIG = {
       { cause: 'carry',    axis: 'formation', from: ['split'],                to: 'auto' },
       { cause: 'deposit',  axis: 'deposit',   from: ['full'],                 to: 'normal' },
       { cause: 'deposit',  axis: 'deposit',   from: ['normal'],               to: 'early' },
+      { cause: 'solo',     axis: 'formation', from: ['split', 'auto'],        to: 'group' },
+      { cause: 'solo',     axis: 'engage',    from: ['aggressive', 'allout'], to: 'balanced' },
+      { cause: 'collapse', axis: 'boss',      from: ['yield'],                to: 'smart' },
       { cause: 'kills',    axis: 'engage',    from: ['aggressive', 'allout'], to: 'balanced' },
       { cause: 'kills',    axis: 'formation', from: ['split', 'auto'],        to: 'duo' },
       { cause: 'collapse', axis: 'zone',      from: ['press'],                to: 'center' },
@@ -411,7 +415,7 @@ const CONFIG = {
     carry: { must: 3, mustVal: 5, mustFoes: 2, nearZone: 22, nearMul: 0.25, pw: 1, kill: 1.2, killCarry: 0.7, loss: 1, death: 1.4, dieTtd: 4, gamble: 0.8, leadFight: 0.6, needDep: 0.7, leadDep: 0.4, objDep: 0.2, time: 0.04, routeW: 1, zoneW: 0.2, feas: 1.1, margin: 0.9, marginJ: 0.5, allyHp: 0.4, allyR: 30, hold: 1.2, aggroCap: 14 },
     chan: { max: 2, lastSec: 10, win: 2, margin: 0.8, marginP: 0.25, marginC: 0.2, sdMul: 0.85, panicHp: 0.2, minChance: 0.3, earlyHp: 0.6, counterPow: 0.9, allyRatio: 0.7, allyR: 30, fleeSec: 2.5, waitSec: 5, minWaitSec: 1.5, clearR: 16, safeD: 26 },
     team: { refresh: 0.6, refreshR: 0.4, noise: 0.35, open: 0.28, avoid: 0.28, openJ: 0.35, respawn: 0.22, winSec: 4, needBase: 2, needLeft: 4, needC: 0.3, plan: 0.35, planR: 0.4, pushEdge: 0.15 },
-    time: { early: 40, late: 100, pushEarly: -0.25, pushLate: 0.2, pushNeed: 0.6, pushLead: -0.5, pushGamble: 0.6, pushCatch: 0.3, sdPush: -0.4, sdPre: 20, bankSec: 45, catchSec: 80, lead0: 4, leadLate: 1.5, leadJ: 0.25, trail0: 3.5, trailLate: 1.5, trailC: 1, aggroPush: 5 },
+    time: { early: 40, late: 100, pushEarly: -0.25, pushLate: 0.2, pushNeed: 0.6, pushLead: -0.5, pushGamble: 0.6, pushCatch: 0.3, sdPush: -0.4, sdPre: 20, safeMul: 0.9, pileShare: 0.7, pileMinSec: 25, mapShare: 0.5, bankSec: 45, catchSec: 80, lead0: 4, leadLate: 1.5, leadJ: 0.25, trail0: 3.5, trailLate: 1.5, trailC: 1, aggroPush: 5 },
     chase: { minVal: 2, maxOwn: 2, minHp: 0.5, isoR: 26, reach: 70, reachT: 25, near: 20, supportR: 30, supportMul: 0.9, max: 2, dupVal: 4, hold: 6, stick: 1.8, spdMin: 0.95 },
     gate: { trig: 50, rad: 26, radT: 6, base: 2.5, patient: 0.6, rash: 0.5, min: 0.8, openMul: 0.7, avoidMul: 1.3, go: 5, goHit: 4, initSec: 2.2 },
     fstate: { refresh: [2.5, 0.6], err: 0.35, healBan: 1.2, exposeR: 45, exposeGap: 8 },
@@ -419,7 +423,7 @@ const CONFIG = {
     chain: { base: 1.5, t: 2, u: 1 },
     pod: { base: 2, t: 3, rearm: 8, hpMax: 0.8 },
     role: { front: 5, roam: 1.35, roamP: 0.45, chainRoam: 1.9, flank0: 11, flankP: 9, gap0: 3, gapP: 4 },
-    boss: { stealHp: 0.6, bankHp: 0.5, bankMul: 0.05, bankSteal: 1.6, bankContest: 0.4, gambleMul: 1.7, avoid: 1.3 },
+    boss: { stealHp: 0.6, bankHp: 0.5, bankMul: 0.05, bankSteal: 1.6, bankContest: 0.4, threatMul: 1.15, gambleMul: 1.7, avoid: 1.3 },
     retreat: { gapMin: 18, gapAdd: 10, step: 10, depthCap: 0.5, deepHp: 0.25, kiteHp: 0.55, kiteAllyHp: 0.5, kiteRange: 10, kiteClose: 0.6 },
     assign: { every: 22, everyR: 8 },
     aggroEdge: 4,
@@ -484,32 +488,30 @@ const CONFIG = {
       ultra: { every: 0.5, noise: 0, keep: 0, min: 0.4, unit: 1, sight: 1, sharp: 1.4, gap: 0.4, lat: 0.1, recall: 0.5 }   // sight 숨은 적까지 파악 · sharp 승패 판정 날카로움 · gap 지시 교체 문턱 배율 · lat 지시 전달 지연(초) · recall 재지시 대기(초)
     },
     cmd: {                                                                // 지시별 기대 이득은 점수(코어 1개 = 1점) 환산
-      bossCap: 0.6, bossBuff: 2.5, bossLoss: 2, carryPen: 0.3, near: 26, joinFar: 0.4, raceK: 1.8, contest: 0.55,
-      stealP: 0.4, stealBoost: 0.6, lateMul: 0.2, etaSlack: 3, killSec: 20, depSec: 15, pre: 0.6, soonSec: 10,
+      bossCap: 0.6, bossBuff: 2.5, bossLoss: 2, carryPen: 0.3, near: 26, joinFar: 0.4, raceK: 1.8,
+      stealBoost: 0.6, lateMul: 0.2, etaSlack: 3, killSec: 20, depSec: 15, pre: 0.6, soonSec: 10,
       wave: 0.4, contested: 0.3, reach: 80, endCut: 12, endRamp: 18, suddenWave: 9,
-      riskBase: 0.15, riskFoe: 0.3, riskEnd: 0.3, threatR: 35, escortCost: 0.8,
+      riskBase: 0.15, riskFoe: 0.3, riskEnd: 0.3, threatR: 35,
       kill: 0.6, killLoss: 1,
       depLeft: 20, depEnd: 1, depHurt: 0.5, hurtHp: 0.5, ultBoss: 0.25, ultReach: 6,
       needLead: 4, appetite: 0.5,
       dropBelow: 0.3, switchGap: 1.5, cpBar: 0.6, fullBar: 0.5, urgent: 3,
-      idleSec: 5, idleSpd: 1.2, calmR: 30, idleBoost: 1.5, podHp: 0.4, podV: 2.5, passive: ['bossWait', 'ambush', 'retreat', 'regroup']
+      isoR: 28, soloLoss: 0.6, holdV: 0.9,
+      idleSec: 5, idleSpd: 1.2, calmR: 30, idleBoost: 1.5, podHp: 0.4, podV: 2.5, passive: ['retreat']
     },
+    /* 경기 중 지시 (CP 1 소모). grp 는 화면의 묶음 제목 */
     team: [
-      { id: 'boss', name: '보스 총공', icon: '👹', cost: 1, desc: '전원이 보스를 공격합니다.' },
-      { id: 'bossWait', name: '보스 길목 대기', icon: '🕓', cost: 1, desc: '중앙에서 기다리다 상대가 보스 체력을 깎으면 가로챕니다.' },
-      { id: 'wave', name: '웨이브 선점', icon: '🌊', cost: 1, desc: '아는 코어(큰 코어 우선)를 전원이 먼저 줍습니다.' },
-      { id: 'convoy', name: '제출 호송', icon: '🛡', cost: 1, desc: '셋이 붙어 코어를 든 아군을 호위하고 일찍 제출합니다.' },
-      { id: 'ambush', name: '길목 매복', icon: '🕸', cost: 1, desc: '상대 제출 지점 길목에서 기다립니다.' },
-      { id: 'kill', name: '운반자 사냥', icon: '🎯', cost: 1, desc: '코어를 든 적을 우선 노립니다.' },
-      { id: 'retreat', name: '후퇴', icon: '↩', cost: 1, desc: '우리 제출 지점으로 물러나 수비합니다.' },
-      { id: 'regroup', name: '중앙 집결', icon: '✚', cost: 1, desc: '중앙에 모입니다.' }
+      { id: 'group', name: '뭉쳐 싸우기', icon: '🤝', grp: '기조', cost: 1, desc: '셋이 붙어 다니며 단독 교전을 피하고, 같이 싸울 수 있을 때만 교전합니다.' },
+      { id: 'hold', name: '안전 수집', icon: '💎', grp: '기조', cost: 1, desc: '코어는 계속 모으되 바로바로 제출하고, 무리한 교전은 줄입니다. 앞서 있을 때도 멈추지 않습니다.' },
+      { id: 'retreat', name: '후퇴', icon: '↩', grp: '기조', cost: 1, desc: '우리 제출 지점으로 물러나 수비합니다.' },
+      { id: 'boss', name: '보스 총공', icon: '👹', grp: '작전', cost: 1, desc: '전원이 보스를 공격합니다.' },
+      { id: 'wave', name: '코어 선점', icon: '🌊', grp: '작전', cost: 1, desc: '아는 코어(큰 코어 우선)를 전원이 먼저 줍습니다.' },
+      { id: 'kill', name: '운반자 사냥', icon: '🎯', grp: '작전', cost: 1, desc: '코어를 든 적을 우선 노립니다.' }
     ],
     unit: [
-      { id: 'core', name: '코어 줍기', icon: '◆', cost: 1, desc: '가장 가까운 코어를 줍습니다.' },
       { id: 'deposit', name: '지금 제출', icon: '⬇', cost: 1, desc: '들고 있는 코어를 바로 제출하러 갑니다.' },
-      { id: 'escort', name: '호위', icon: '🛡', cost: 1, target: 'ally', desc: '지정한 아군을 따라다니며 지킵니다.' },
-      { id: 'hunt', name: '사냥', icon: '🎯', cost: 1, target: 'foe', desc: '지정한 적을 쫓습니다.' },
-      { id: 'ambush', name: '매복', icon: '🕸', cost: 1, desc: '상대 제출 지점 길목에서 기다립니다.' },
+      { id: 'escort', name: '호위', icon: '🛡', target: 'ally', cost: 1, desc: '지정한 아군을 따라다니며 지킵니다.' },
+      { id: 'hunt', name: '사냥', icon: '🎯', target: 'foe', cost: 1, desc: '지정한 적을 쫓습니다.' },
       { id: 'pod', name: '회복', icon: '✚', cost: 1, desc: '가까운 회복 펄스로 갑니다.' },
       { id: 'ultNow', name: '궁 즉발', icon: '⚡', cost: 1, desc: '궁극기가 준비되면 바로 씁니다.' },
       { id: 'ultHold', name: '궁 대기', icon: '⏸', cost: 1, desc: '지시가 끝날 때까지 궁극기를 아낍니다.' }
@@ -839,10 +841,10 @@ const CONFIG = {
     startLeagues: ['sea', 'jp', 'na'],            // 새 커리어를 처음 시작할 수 있는 리그
     /* 이동 시 승계: 최대 max 명, 선수당 연봉 × feeMul 비용(새 구단 자금에서). 기존 자금의 fundsKeep 비율을 이월(새 시작 자금의 keepCap 배까지) */
     carry: { max: 3, feeMul: 0.3, fundsKeep: 1, keepCap: 99 },
-    /* 승격: order 순서대로 한 번에 maxStep 단계까지. rank = 정규시즌 최소 순위, req = 목표 리그 난이도별 요구 (상위 3명 평균 ovr · A급 이상 수 · 구단 자금) */
+    /* 승격 조건 없음: 스카웃 제안이 온 팀이면 어느 리그든(단계 제한 없이) 갈 수 있습니다. order = 리그 순서(낮음→높음), 아래 값은 요구 없음(0)으로 둔 상태 */
     promotion: {
-      order: ['sea', 'jp', 'na', 'eu', 'cn', 'kr'], maxStep: 1, rank: 4,
-      req: { normal: { avgOvr: 56, minA: 0, funds: 1500 }, hard: { avgOvr: 63, minA: 1, funds: 3000 }, master: { avgOvr: 70, minA: 2, funds: 5000 } }
+      order: ['sea', 'jp', 'na', 'eu', 'cn', 'kr'], maxStep: 99, rank: 99,
+      req: { normal: { avgOvr: 0, minA: 0, funds: 0 }, hard: { avgOvr: 0, minA: 0, funds: 0 }, master: { avgOvr: 0, minA: 0, funds: 0 } }
     },
     startFunds: { easy: 5200, normal: 6000, hard: 7500, master: 9000 },
     /* 구단주 지급액 배율: 시작 선수단 연봉(리그 수준별 AI 등급 분포)과 4위 기준 수지가 맞도록 조정 */

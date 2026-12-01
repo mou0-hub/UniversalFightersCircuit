@@ -11,7 +11,12 @@ const UI = (() => {
   const fmtStat = (k, v) => { const S = CONFIG.stats[k]; return S.pct ? Math.round(v * 100) + '%' : v.toFixed(S.digits); };
   const FD = id => CONFIG.fighters[id];
   const sec = t => (t * CONFIG.battle.tickMs / 1000);
-  const mini = (f, form) => `<span class="mini" style="--ec:${f.color}" title="${f.name}"><img class="px" src="${Sprites.url(f, form)}" alt=""><b>${f.icon}</b></span>`;
+  const mini = (f, form) => {
+    if (!f) return '';
+    let src = '';
+    try { src = Sprites.url(f, form); } catch (e) { console.error('스프라이트 오류:', f.id, e); }
+    return `<span class="mini" style="--ec:${f.color}" title="${f.name}"><img class="px" src="${src}" alt=""><b>${f.icon}</b></span>`;
+  };;
   const statRows = f => CONFIG.statOrder.map(k => {
     const S = CONFIG.stats[k], v = f.stats[k], pct = Math.min(100, v / S.max * 100);
     return `<div class="stat" style="--c:${S.color};--p:${pct.toFixed(1)}%" ${S.tip ? `title="${S.tip}"` : ''}><span class="sn">${S.short}</span><span class="sb"><i></i></span><span class="sv">${fmtStat(k, v)}</span></div>`;
@@ -24,7 +29,7 @@ const UI = (() => {
     let list = f.skills;
     if (forms) {
       const cur = codexForm[f.id] && f.forms[codexForm[f.id]] ? codexForm[f.id] : forms[0];
-      const names = { normal: '일반 상태', super: '슈퍼 상태', ground: '지상 모드', air: '공중 모드', mage: '마법태세', battle: '전투태세' };
+      const names = { normal: '일반 상태', super: '슈퍼 상태', ground: '지상 모드', air: '공중 모드', mage: '마법태세', battle: '전투태세', armor: '중장갑 상태', bare: '탈갑 상태' };
       h += `<div class="form-tabs">${forms.map(k => `<button class="chip ${k === cur ? 'on' : ''}" data-act="codexForm" data-id="${f.id}" data-form="${k}">${names[k] || k}</button>`).join('')}</div>`;
       list = f.forms[cur];
     }
@@ -273,7 +278,7 @@ const UI = (() => {
         refresh();
       }
     });
-    document.addEventListener('click', e => { const el = e.target.closest('[data-ui]'); if (!el) return; const k = el.dataset.ui; if (k === 'newsOpen') { nw.back = false; openNews(el.dataset.id); } else if (k === 'resOpen') { nw.back = true; openNews(el.dataset.id); } else if (k === 'newsSel') { nw.id = el.dataset.id; renderNews(); } else if (k === 'newsFilter') { nw.filter = el.dataset.f; nw.id = null; renderNews(); } });
+    document.addEventListener('click', e => { const el = e.target.closest('[data-ui]'); if (!el) return; const k = el.dataset.ui; if (k === 'newsOpen') { nw.back = false; openNews(el.dataset.id); } else if (k === 'resOpen') { nw.back = true; openNews(el.dataset.id); } else if (k === 'newsSel') { nw.id = el.dataset.id; nw.pane = 'detail'; renderNews(); } else if (k === 'newsBack') { nw.pane = 'list'; renderNews(); } else if (k === 'newsFilter') { nw.filter = el.dataset.f; nw.id = null; nw.pane = 'list'; renderNews(); } });
     document.addEventListener('keydown', e => { if ($('#modal').hidden || !$('#cxSlides')) return; if (e.key === 'ArrowLeft') cxNav(-1); else if (e.key === 'ArrowRight') cxNav(1); });
     document.addEventListener('input', e => { const el = e.target.closest && e.target.closest('[data-input]'); if (el) Game.act(el.dataset.input, el); });
     document.addEventListener('keydown', e => {
@@ -285,7 +290,8 @@ const UI = (() => {
   /* ---------- 달력 / 소식(뉴스·커뮤니티) ---------- */
   const NW_ICON = { preview: '🔎', draft: '🧩', result: '🏁', round: '📊', tour: '🏆', season: '📅', gossip: '💬', analysis: '🧮', interview: '🎤', feature: '📈', fan: '📣' };
   const NW_TYPE = { preview: '경기 프리뷰', draft: '밴픽 분석', result: '경기 결과', round: '리그 소식', tour: '대회 소식', season: '시즌 소식', gossip: '리그 가십', analysis: '전투 분석 칼럼', interview: '선수·감독 인터뷰', feature: '기록·조명', fan: '팬 커뮤니티' };
-  const nw = { id: null, filter: 'all', back: false };
+  const nw = { id: null, filter: 'all', back: false, pane: 'list' };
+  const NW_TONE = { hype: '열광', salty: '분노', analyst: '분석', meme: '밈', rival: '라이벌', toxic: '악플', cope: '체념', cheer: '응원' };
   function calBarHTML(g) {
     const d = League.when(g), cur = d.getMonth(), st = League.stage(g);
     const M = [[1, '2월', 'a'], [2, '3월', 'a'], [3, '4월', 'a'], [4, '5월', 'a'], [5, '6월', 'm'], [6, '7월', 'b'], [7, '8월', 'b'], [8, '9월', 'b'], [9, '10월', 'b'], [10, '11월', 'w'], [11, '12월', 'o'], [0, '1월', 'o']];
@@ -307,16 +313,29 @@ const UI = (() => {
     if (!list.some(n => n.id === nw.id)) nw.id = list[0] && list[0].id;
     const cur = list.find(n => n.id === nw.id);
     const chips = [['all', '전체'], ['me', '내 팀'], ['league', '리그'], ['intl', '대회']].map(([k, n]) => `<button class="chip ${nw.filter === k ? 'on' : ''}" data-ui="newsFilter" data-f="${k}">${n}</button>`).join('');
-    const items = list.map(n => `<button class="nw-item ${n.id === nw.id ? 'on' : ''}" data-ui="newsSel" data-id="${n.id}"><i>${NW_ICON[n.type] || '📰'}</i><span><b>${n.hot ? '🔥 ' : ''}${n.headline}</b><small>${n.date} · ${NW_TYPE[n.type] || ''} · 💬 ${n.comments.length}</small></span></button>`).join('');
-    const detail = cur ? `<article class="nw-art"><small>${cur.date} · ${NW_TYPE[cur.type] || ''}</small><h2>${cur.headline}</h2>${cur.body.map(p => `<p>${p}</p>`).join('')}</article>
-      <h4 class="nw-ch">커뮤니티 반응 <em>${cur.comments.length}</em></h4><ul class="cm">${cur.comments.map(c => `<li class="${c.tone === 'cheer' ? 'cheer hype' : c.tone}"><span class="cm-tone">${News.TONES[c.tone] || '💬'}</span><div><b>${c.u}</b><p>${c.t}</p></div><em>👍 ${c.like}</em></li>`).join('')}</ul>` : '<p class="empty">표시할 소식이 없습니다.</p>';
-    return `<div class="nw-top"><h2>📰 소식</h2><div class="chips">${chips}</div></div>
-      <div class="nw-wrap"><div class="nw-list">${items || '<p class="empty">소식이 없습니다.</p>'}</div><div class="nw-detail">${detail}</div></div>
-      <div class="nw-foot"><small>경기 전·후, 대회, 시즌 소식과 커뮤니티 반응이 자동으로 쌓입니다.</small><button class="btn primary" data-act="${nw.back ? 'resultContinue' : 'closeModal'}">${nw.back ? '계속' : '닫기'}</button></div>`;
+    const items = list.map(n => {
+      const isNew = seenIdx < 0 || all.indexOf(n) < seenIdx;
+      return `<button class="nw-item ${n.id === nw.id ? 'on' : ''}" data-ui="newsSel" data-id="${n.id}"><i class="nw-ic">${NW_ICON[n.type] || '📰'}${isNew ? '<s class="nw-dot"></s>' : ''}</i><span class="nw-tx"><b>${n.hot ? '🔥 ' : ''}${n.headline}</b><small>${n.date.slice(5).replace('-', '/')} · ${NW_TYPE[n.type] || ''} · 💬 ${n.comments.length}</small></span></button>`;
+    }).join('');
+    let detail = '<p class="empty">표시할 소식이 없습니다.</p>';
+    if (cur) {
+      const cnt = {}; cur.comments.forEach(c => { cnt[c.tone] = (cnt[c.tone] || 0) + 1; });
+      const mood = Object.entries(cnt).sort((x, y) => y[1] - x[1]);
+      const rd = cur.repDelta ? `<span class="nw-rep ${cur.repDelta > 0 ? 'up' : 'down'}">평판 ${cur.repDelta > 0 ? '+' : ''}${cur.repDelta}</span>` : '';
+      detail = `<button class="nw-back" data-ui="newsBack">‹ 목록</button>
+        <article class="nw-art"><div class="nw-meta"><span class="nw-tag">${NW_ICON[cur.type] || '📰'} ${NW_TYPE[cur.type] || ''}</span>${cur.hot ? '<span class="nw-hot">HOT</span>' : ''}${rd}<time>${cur.date}</time></div>
+        <h2>${cur.headline}</h2>${cur.body.map((p, i) => `<p${i ? '' : ' class="lead"'}>${p}</p>`).join('')}</article>
+        <section class="nw-react"><h4>커뮤니티 반응 <em>${cur.comments.length}</em></h4>
+        ${mood.length ? `<div class="nw-mood">${mood.map(([t, n]) => `<i class="t-${t}" style="flex:${n}"></i>`).join('')}</div><ul class="nw-leg">${mood.map(([t, n]) => `<li class="t-${t}"><s></s>${News.TONES[t] || '💬'} ${NW_TONE[t] || t} ${n}</li>`).join('')}</ul>` : ''}
+        <ul class="cm">${cur.comments.map(c => `<li class="t-${c.tone}"><span class="cm-av">${News.TONES[c.tone] || '💬'}</span><div class="cm-bub"><header><b>${c.u}</b><span class="cm-tag">${NW_TONE[c.tone] || ''}</span><em>👍 ${c.like}</em></header><p>${c.t}</p></div></li>`).join('')}</ul></section>`;
+    }
+    return `<header class="nw-top"><h2>📰 소식</h2><div class="chips">${chips}</div></header>
+      <div class="nw-wrap ${nw.pane === 'detail' ? 'detail' : ''}"><div class="nw-list">${items || '<p class="empty">소식이 없습니다.</p>'}</div><div class="nw-detail">${detail}</div></div>
+      <footer class="nw-foot"><small>경기 전·후, 대회, 시즌 소식과 커뮤니티 반응이 자동으로 쌓입니다.</small><button class="btn primary" data-act="${nw.back ? 'resultContinue' : 'closeModal'}">${nw.back ? '계속' : '닫기'}</button></footer>`;
   }
-  function renderNews() { const box = $('.modal-box.newsm'); if (box) { const keep = $('.nw-detail'), sc = keep ? keep.scrollTop : 0; box.innerHTML = newsHTML(); } }
+  function renderNews() { const box = $('.modal-box.newsm'); if (box) { box.innerHTML = newsHTML(); const d = $('.nw-detail'); if (d) d.scrollTop = 0; } }
   function openNews(id) {
-    const g = G(); if (!g) return; if (id) nw.id = id; nw.filter = id ? 'all' : nw.filter;
+    const g = G(); if (!g) return; if (id) nw.id = id; nw.filter = id ? 'all' : nw.filter; nw.pane = id ? 'detail' : 'list';
     modal('', 'newsm'); renderNews();
     if (g.news && g.news[0]) { g.newsSeen = g.news[0].id; Game.save(); }
   }
@@ -350,10 +369,20 @@ const UI = (() => {
     if (view !== 'match') Arena.unmount();
     if (view !== 'draft') { selected = null; draftRole = 'all'; }
     const el = $('#view'), same = el.dataset.v === view, sy = window.scrollY;
-    el.innerHTML = views[view]();
+    let html;
+    try { html = views[view](); } catch (e) {
+      console.error(view + ' 화면 오류:', e);
+      html = `<section class="glass panel"><h3>화면 오류 (${view})</h3><p class="note">화면을 그리는 중 오류가 발생했습니다. 아래 메시지를 알려 주세요.</p><p class="note"><code>${String((e && e.message) || e).replace(/</g, '&lt;')}</code></p></section>`;
+    }
+    el.innerHTML = html;
     el.dataset.v = view;
+    const sig = ((html.match(/(?:dc-tab|chip|tab-btn|sub-tab)[^"]*\bon\b[^>]*>/g) || []).join('|')).replace(/\s+/g, ' ');
+    const swapped = same && el.dataset.sig !== undefined && el.dataset.sig !== sig;     // 같은 화면 안에서 탭·필터가 바뀐 경우
+    el.dataset.sig = sig;
+    el.classList.remove('swap');
     if (same) window.scrollTo(0, sy);
     else { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
+    if (swapped) { void el.offsetWidth; el.classList.add('swap'); }
     if (after[view]) after[view]();
     status();
   }
@@ -489,7 +518,7 @@ const UI = (() => {
     : `<p class="empty">${empty || '집계된 데이터가 아직 없습니다.'}</p>`;
   const dcPanel = (title, sub, body) => `<div class="glass panel dc-panel"><header><h4>${title}</h4>${sub ? `<small>${sub}</small>` : ''}</header>${body}</div>`;
   views.data = () => {
-    const g = G(), S = Stats.get(g), all = Stats.fighters(g), top = Stats.topWin(g, 5), roster = Stats.roster();
+    const g = G(), S = Stats.get(g), all = Stats.fighters(g), top = Stats.topWin(g, 5).filter(x => FD(x.id)), roster = Stats.roster();
     const tabs = [['overview', '종합'], ['mine', '내 데이터'], ['report', '리포트 룸'], ['fighter', '파이터 승률'], ['matchup', '상성'], ['team', '팀 선호도'], ['league', '리그 밴픽률'], ['order', '지시']];
     const tabHtml = `<nav class="dc-tabs">${tabs.map(([id, n]) => `<button class="dc-tab ${dcS.tab === id ? 'on' : ''}" data-act="dcTab" data-tab="${id}">${n}</button>`).join('')}</nav>`;
     const hero = `<section class="dc-hero"><div class="dc-hero-h"><h3>승률 TOP 5</h3><small>총 ${S.n}경기 집계${S.n ? ' · 표본이 적은 파이터는 제외' : ''}</small></div>${top.length
@@ -897,7 +926,7 @@ const UI = (() => {
   const myUnits = b => b.units.filter(x => x.team === Game.match.pIdx && !x.struct).sort((p, q) => (Number(p.id.split('-')[1]) || 0) - (Number(q.id.split('-')[1]) || 0));
   const roleIcon = f => (CONFIG.roles[f.role] || {}).icon || '';
   function cmdBody(b) {
-    const O = CONFIG.orders, M = Game.match, us = myUnits(b), me = us[cmdTab], btn = (cmd, id, label, desc) => `<button class="cmd-btn" data-cmd="${cmd}" data-id="${id}" title="${desc || ''}">${label}${desc ? `<small>${desc}</small>` : ''}</button>`;
+    const O = CONFIG.orders, M = Game.match, us = myUnits(b), me = us[cmdTab], btn = (cmd, id, label, desc) => `<button class="cmd-btn" data-cmd="${cmd}" data-id="${id}" title="${desc || ''}">${label}</button>`;      // 설명은 툴팁(title)으로만 표시
     const tabs = `<button class="chip ${cmdTab === 'team' ? 'on' : ''}" data-cmd="tab:team">팀</button>` + us.map((x, i) => `<button class="chip ${cmdTab === i ? 'on' : ''}${x.alive ? '' : ' dead'}" data-cmd="tab:${i}">${roleIcon(x.f)} ${x.f.name}</button>`).join('');
     let grid;
     if (cmdTab === 'team') grid = O.team.map(o => btn('team:' + o.id, o.id, `${o.icon} ${o.name}`, o.desc)).join('');
@@ -974,17 +1003,32 @@ const UI = (() => {
   let lastRes = null;
   function showResult(info) {
     lastRes = info;
-    const { won, draw, res, M } = info;
-    const best = Battle.pickMvp(res.units);
-    const rows = res.units.map(u => `<tr class="${u === best ? 'mvp' : ''}"><td style="color:${CONFIG.ui.teamColors[u.team]}">${u.ch.name}${u === best ? ' ★' : ''}</td><td>${u.ch.icon}</td><td>${u.dmg}</td><td>${u.healed}</td><td>${u.kills}</td><td>${u.deliv || 0}회 (${u.dpts || 0}점)</td><td>${u.alive ? '생존' : '재출격 대기'}</td></tr>`).join('');
+    const { won, draw, res, M } = info, tc = CONFIG.ui.teamColors, me = M.pIdx, g = G();
+    const best = Battle.pickMvp(res.units), maxDmg = Math.max(1, ...res.units.map(u => u.dmg));
     const pct = i => Math.round(res.hp[i] * 100) + '%', dl = i => res.units.filter(u => u.team === i).reduce((q, u) => q + (u.deliv || 0), 0);
-    modal(`<div class="res-head ${won ? 'win' : draw ? 'draw' : 'lose'}"><h2>${won ? '승리' : draw ? '무승부' : '패배'}</h2>
-      <p>점수 ${M.teams[0].name} <b>${Math.floor(res.score[0])}</b> : <b>${Math.floor(res.score[1])}</b> ${M.teams[1].name} · ${(res.ticks * CONFIG.battle.tickMs / 1000).toFixed(1)}초${res.sudden ? ' · 서든데스 결정' : ' · 시간 종료 판정'}</p><p class="note">코어 제출 ${dl(0)}회 : ${dl(1)}회 · 보스 처치 ${(res.bossKills || [0, 0])[0]} : ${(res.bossKills || [0, 0])[1]} · 남은 체력 ${pct(0)} : ${pct(1)}</p></div>
-      ${G().streak >= 2 ? `<p class="note">${G().streak}연승 중!</p>` : ''}
-      ${info.fan ? `<p class="note">${info.fan.ticket ? `🎟 티켓 수입 +${Pros.money(info.fan.ticket.income)} · ` : ''}👥 ${info.fan.fans.d ? `팬 ${info.fan.fans.d > 0 ? '+' : ''}${info.fan.fans.d.toLocaleString('ko-KR')}명(${info.fan.fans.pct > 0 ? '+' : ''}${(info.fan.fans.pct * 100).toFixed(1)}%)` : '팬 변동 없음'}</p>` : ''}
-      ${info.notes && info.notes.length ? `<ul class="notes">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
-      <table class="tbl small"><thead><tr><th>파이터</th><th>타입</th><th>피해</th><th>치유</th><th>처치</th><th>코어 제출</th><th>상태</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="modal-actions"><button class="btn big" data-ui="reportLast">📊 이번 경기 상세 분석</button>${info.analysisId ? `<button class="btn big" data-ui="resOpen" data-id="${info.analysisId}">전투 분석 보기</button>` : ''}${typeof Feedback !== 'undefined' && G().club && G().club.lineup ? '<button class="btn big" data-act="fbOpen" data-from="result">💬 선수 피드백</button>' : ''}<button class="btn primary big" data-act="resultContinue">계속</button></div>`, 'result', false);
+    const sc = [Math.floor(res.score[0]), Math.floor(res.score[1])], bk = res.bossKills || [0, 0];
+    const cls = won ? 'win' : draw ? 'draw' : 'lose';
+    const unit = u => `<li class="rs-unit ${u === best ? 'mvp' : ''} ${u.alive ? '' : 'down'}"><i class="rs-ic">${u.ch.icon}</i>
+      <div class="rs-un"><b>${u.ch.name}${u === best ? '<em class="rs-mvp">MVP</em>' : ''}<span class="rs-state">${u.alive ? '생존' : '재출격 대기'}</span></b><i class="rs-dbar"><s style="width:${Math.round(u.dmg / maxDmg * 100)}%"></s></i></div>
+      <dl class="rs-st"><div><dt>피해</dt><dd>${u.dmg}</dd></div><div><dt>치유</dt><dd>${u.healed}</dd></div><div><dt>처치</dt><dd>${u.kills}</dd></div><div><dt>코어 제출</dt><dd>${u.deliv || 0}회<small>${u.dpts || 0}점</small></dd></div></dl></li>`;
+    const team = i => `<section class="rs-team ${me === i ? 'me' : ''}" style="--tc:${tc[i]}"><h3><span>${M.teams[i].name}${me === i ? '<em>내 팀</em>' : ''}</span><small>체력 ${pct(i)} · 제출 ${dl(i)}회</small></h3><ul>${res.units.filter(u => u.team === i).map(unit).join('')}</ul></section>`;
+    const side = i => `<div class="rs-side ${sc[i] < sc[1 - i] ? 'dim' : ''}" style="--tc:${tc[i]}"><small>${M.teams[i].name}</small><b>${sc[i]}</b></div>`;
+    const gain = [];
+    if (g.streak >= 2) gain.push(['🔥', '연승', `${g.streak}연승 중`, 'up']);
+    if (info.fan) {
+      if (info.fan.ticket) gain.push(['🎟', '티켓 수입', '+' + Pros.money(info.fan.ticket.income), 'up']);
+      const f = info.fan.fans, sg = f.d > 0 ? '+' : '';
+      gain.push(['👥', '팬 변동', f.d ? `${sg}${f.d.toLocaleString('ko-KR')}명 (${f.pct > 0 ? '+' : ''}${(f.pct * 100).toFixed(1)}%)` : '변동 없음', f.d > 0 ? 'up' : f.d < 0 ? 'down' : '']);
+    }
+    const gains = gain.length ? `<div class="rs-gains">${gain.map(([ic, l, v, k]) => `<div class="rs-gain ${k}"><i>${ic}</i><span><small>${l}</small><b>${v}</b></span></div>`).join('')}</div>` : '';
+    const notes = info.notes && info.notes.length ? `<ul class="rs-notes">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : '';
+    modal(`<div class="rs-scroll">
+      <header class="rs-hero ${cls}"><span class="rs-kicker">${won ? 'VICTORY' : draw ? 'DRAW' : 'DEFEAT'}</span><h2 class="rs-title">${won ? '승리' : draw ? '무승부' : '패배'}</h2>
+        <div class="rs-board">${side(0)}<span class="rs-colon">:</span>${side(1)}</div>
+        <div class="rs-chips"><span>⏱ <b>${(res.ticks * CONFIG.battle.tickMs / 1000).toFixed(1)}초</b></span><span>${res.sudden ? '서든데스 결정' : '시간 종료 판정'}</span><span>코어 제출 <b>${dl(0)} : ${dl(1)}</b></span><span>보스 처치 <b>${bk[0]} : ${bk[1]}</b></span></div></header>
+      ${gains}${notes}
+      <div class="rs-teams">${team(0)}${team(1)}</div></div>
+      <footer class="rs-foot"><button class="btn big" data-ui="reportLast">📊 상세 분석</button>${info.analysisId ? `<button class="btn big" data-ui="resOpen" data-id="${info.analysisId}">📰 전투 분석</button>` : ''}${typeof Feedback !== 'undefined' && g.club && g.club.lineup ? '<button class="btn big" data-act="fbOpen" data-from="result">💬 선수 피드백</button>' : ''}<button class="btn primary big" data-act="resultContinue">계속</button></footer>`, 'result rs', false);
   }
   /* 시즌 종료 스카웃 제안 영역: 제안 온 팀 또는 현재 팀 잔류만 선택 가능 */
   function scoutHTML(s) {
@@ -998,10 +1042,9 @@ const UI = (() => {
       const l = CONFIG.leagues.find(x => x.id === o.lg), chk = Club.moveCheck(g, o.lg), p = Scout.payPreview(o.lg, o.team), up = o.level > Scout.clubLevel(g.leagueId, g.baseTeam) + 2, down = o.level < Scout.clubLevel(g.leagueId, g.baseTeam) - 2;
       return `<div class="sc-card" style="--c:${l.color}"><div class="sc-top"><small>${l.short} · ${l.name} 리그 · 난이도 ${CONFIG.ai.levels[l.diff].name}</small><b>${o.team}</b><span class="sc-st">${Scout.stars(o.tier)} ${Scout.TIER_LABEL[o.tier - 1]}</span>${up ? '<span class="sc-tag up">▲ 현재보다 상위</span>' : down ? '<span class="sc-tag down">▼ 현재보다 하위</span>' : '<span class="sc-tag">● 비슷한 수준</span>'}</div>
         <p class="sc-pay">구단주 기본 지급 <b>${money(p.base)}</b> <em>(×${p.mul})</em></p><p class="sc-note">4위 기준 순위 보너스 +${money(p.rank4)} · 부임 시 자금 ${money(p.funds)}</p>
-        ${chk.kind === 'up' ? `<ul class="mv-list">${chk.rows.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${r.ok ? '✔' : '✖'} ${r.txt}</li>`).join('')}</ul>` : ''}
-        <button class="btn ${chk.ok ? 'primary' : ''} big" data-act="acceptOffer" data-lg="${o.lg}" data-i="${o.i}" ${chk.ok ? '' : 'disabled'}>${chk.ok ? '제안 수락 · 선수 승계 선택' : '승격 조건 미달'}</button></div>`;
+        <button class="btn primary big" data-act="acceptOffer" data-lg="${o.lg}" data-i="${o.i}">제안 수락 · 선수 승계 선택</button></div>`;
     }).join('');
-    return `<div class="sc-box"><h3>📨 스카웃 제안 ${sc.offers.length}건 <small>감독 평가 ${sc.merit}점 · 평판 ${sc.rep} · 정규시즌 ${sc.rank}위${sc.titles && sc.titles.length ? ' · 🏆 ' + sc.titles.join(' · ') : ''}</small></h3><p class="sc-lead">제안이 온 팀 중에서만 고를 수 있습니다. 이적하면 선수 최대 3명까지 승계할 수 있고(연봉 합이 새 리그 셀러리캡 이내), 나머지는 FA로 나갑니다. 상위 리그는 한 단계씩, 성적·선수단·재정 조건을 충족해야 갈 수 있습니다.</p>
+    return `<div class="sc-box"><h3>📨 스카웃 제안 ${sc.offers.length}건 <small>감독 평가 ${sc.merit}점 · 평판 ${sc.rep} · 정규시즌 ${sc.rank}위${sc.titles && sc.titles.length ? ' · 🏆 ' + sc.titles.join(' · ') : ''}</small></h3><p class="sc-lead">제안이 온 팀 중에서만 고를 수 있습니다. 이적하면 선수 최대 3명까지 승계할 수 있고(연봉 합이 새 리그 셀러리캡 이내), 나머지는 FA로 나갑니다. 제안이 온 팀이면 리그 단계와 상관없이 갈 수 있습니다.</p>
       <div class="sc-grid">${cards}${stay}</div></div>`;
   }
   function showSummary() {

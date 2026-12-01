@@ -10,7 +10,7 @@
   const FD = CONFIG.fighters;
 
   /* ---------- 도우미 ---------- */
-  const { foeIn, anyIn, lineEnd, cone, ring, dashTo, lock } = FKit;
+  const { foeIn, anyIn, lineEnd, cone, ring, dashTo, lock, sit, weakFoe } = FKit;
   const hit = (b, u, e, type, raw, via, extra) => b.deal(u, e, { type, raw, via, skill: true, pierce: u.st.some(s => s.pierce), ...(extra || {}) });
   const slash = (b, x1, y1, x2, y2, w, color) => b.emit({ type: 'beam', x1, y1, x2, y2, w, color });
   const meleeBasic = { type: 'phys', atk: 1, ap: 0, proj: 'melee' };
@@ -64,7 +64,7 @@
         } }
     ],
     ult: { id: 'cu_ult', name: '필살격', cd: 36, range: 30, move: true, sfx: 'dash', desc: '지정한 방향으로 돌진하며 경로의 적을 벱니다. 체력이 40% 이하인 적에게는 2배의 피해를 줍니다.',
-      plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 30)); return t ? { t } : null; },
+      plan: weakFoe(30),
       cast(b, u, pl) {
         const ox = u.x, oy = u.y, e = dashTo(b, u, pl.t, 34, -7); b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 5, '#ef4444');
         b.inLine(b.foes(u), ox, oy, u.x, u.y, 3.5).forEach(x => { const low = x.hp < x.maxHp * 0.4; hit(b, u, x, 'phys', b.raw(u, 90, 1.56) * (low ? 2 : 1), '필살격', { path: true, crit: low }); });
@@ -109,7 +109,7 @@
           b.inCone(b.foes(u), u, t.x, t.y, 11, 1.0).forEach(e => hit(b, u, e, 'phys', b.raw(u, 26, 1.02) * (1 + 0.9 * missing(e)), '브레이크크루', { splash: true, crit: missing(e) > 0.6 }));
         } },
       { id: 'vz_s2', name: '무자비', cost: 45, cd: 10, range: 28, move: true, sfx: 'dash', desc: '주변에서 체력 비율이 가장 낮은 적에게 도약해 피해를 줍니다(잃은 체력 비례 최대 +70%). 착지 지점 주변의 적도 피해를 입습니다.',
-        plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 28)); return t ? { t } : null; },
+        plan: weakFoe(28),
         cast(b, u, pl) {
           const t = pl.t, ox = u.x, oy = u.y, e = dashTo(b, u, t, 28, 2.5); b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 4, '#a3e635'); ring(b, u.x, u.y, 7, '#a3e635');
           hit(b, u, t, 'phys', b.raw(u, 48, 1.2) * (1 + 0.7 * missing(t)), '무자비');
@@ -305,7 +305,7 @@
           cast(b, u, pl) { const t = pl.t; cone(b, u, t, 18, 0.5, '#fbbf24'); b.inCone(b.foes(u), u, t.x, t.y, 18, 0.5).forEach(e => hit(b, u, e, 'phys', b.raw(u, 34, 1.08), '총격', { splash: true })); } } }
     ],
     ult: { id: 'rh_ult', tags: ['gapclose'], name: '의뢰완료', cd: 34, range: 26, move: true, sfx: 'dash', desc: '적을 지정해 순식간에 등 뒤로 이동합니다. 6초 안의 다음 기본 공격에 치명 피해가 더해집니다.',
-      plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 26)); return t ? { t } : null; },
+      plan: weakFoe(26),
       cast(b, u, pl) {
         const t = pl.t; b.blink(u, t.x - (t.facing || 1) * 3.5, t.y); ring(b, t.x, t.y, 6, '#e11d48'); u.target = t; u.cd = Math.max(u.cd, 1);
         u.bm.push({ until: b.t + b.sec(6), once: true, fn(bb, uu, tt) { hit(bb, uu, tt, 'phys', bb.raw(uu, 114, 1.56), '의뢰완료', { crit: true }); ring(bb, tt.x, tt.y, 5, '#e11d48'); } });
@@ -396,7 +396,7 @@
   FD.press = {
     id: 'press', name: '프레스', role: 'hunter', color: '#fde047', title: '빛의 포를 쓰는 천계전사',
     concept: '"신성한 빛! 어둠 척결!"',
-    stats: { hp: 710, mp: 300, aspd: 1.15, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 23, crit: 0.10, critDmg: 1.5 },
+    stats: { hp: 710, mp: 300, aspd: 0.95, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 22, crit: 0.10, critDmg: 1.5 },
     basic: { type: 'phys', atk: 0.8, ap: 0.4, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 0.9, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'near'] },
   look: { res: 2, pal: { w: '#f8fafc', W: '#cbd5e1', v: '#94a3b8', l: '#fef9c3', y: '#fde047', Y: '#f59e0b', G: '#b45309', g: '#fbbf24', h: '#fde68a', H: '#eab308', s: '#f2c9a0', S: '#c98f5f', a: '#fde1c4', c: '#67e8f9', C: '#0891b2', k: '#475569', b: '#92400e', K: '#1e293b' },
@@ -468,7 +468,7 @@
   FD.jade = {
     id: 'jade', name: '제이드', role: 'hunter', color: '#22d3ee', title: '사이버네틱 진압대',
     concept: '"제이드 진압기동 출격대기."',
-    stats: { hp: 690, mp: 200, aspd: 1.35, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 25, crit: 0.15, critDmg: 1.5 },
+    stats: { hp: 690, mp: 200, aspd: 1.15, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 22, crit: 0.15, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 0.95, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry'] },
     look: { res: 2,
@@ -540,7 +540,7 @@
   FD.dark = {
     id: 'dark', name: '다크', role: 'hunter', color: '#ef4444', title: '어둠의 리볼버 싸이코 범죄자',
     concept: '"결국 모든 진실을 밝혀질거야."',
-    stats: { hp: 700, mp: 180, aspd: 0.96, spd: 8.0, atk: 62, ap: 0, def: 17, res: 16, ten: 0, pen: 0.10, ls: 0, range: 23, crit: 0.30, critDmg: 1.5 },
+    stats: { hp: 700, mp: 180, aspd: 0.8, spd: 8.0, atk: 62, ap: 0, def: 17, res: 16, ten: 0, pen: 0.10, ls: 0, range: 24, crit: 0.30, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 13, threat: 1.0, style: { ult: 'save' } },
     tac: { act: ['basic', 'retreat'], fight: ['solo'], pos: ['cover', 'none'], aim: ['weak', 'carry'] },
         look: { res: 2,
@@ -618,7 +618,7 @@
   FD.biomachine = {
     id: 'biomachine', name: '바이오머신', role: 'hunter', color: '#f97316', title: '비밀기업 전투개체',
     concept: '"살상모드 가동."',
-    stats: { hp: 820, mp: 200, aspd: 1.16, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 18, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 820, mp: 200, aspd: 1.0, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 13, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { kite: 5, threat: 1.1, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['coop'], pos: ['front', 'none'] },
     look: { pal: { o: '#ea580c', O: '#9a3412', g: '#64748b', G: '#334155', r: '#ef4444', k: '#0f172a', y: '#facc15', w: '#e2e8f0' },
@@ -687,7 +687,7 @@
   FD.frost = {
     id: 'frost', name: '프로스트', role: 'hunter', color: '#67e8f9', title: '얼음 결정의 사수',
     concept: '"더이상 우리를 괴롭히지 마!!"',
-    stats: { hp: 740, mp: 260, aspd: 1.2, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 22, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 260, aspd: 1.0, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 18, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['near', 'weak'] },
     look: {
@@ -773,7 +773,7 @@
   FD.shining = {
     id: 'shining', name: '샤이닝', role: 'hunter', color: '#fde047', title: '빛을 다루는 천계의 고위천사',
     concept: '"감히 누가 이 위대한 힘에 대적하는가?"',
-    stats: { hp: 700, mp: 300, aspd: 1.4, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 28, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 13, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { pal: { g: '#fcd34d', G: '#f59e0b', w: '#f8fafc', W: '#cbd5e1', s: '#fde4d0', y: '#fef08a', e: '#38bdf8' },
@@ -832,7 +832,7 @@
   FD.steamman = {
     id: 'steamman', name: '스팀맨', role: 'hunter', color: '#fb923c', title: '기계팔의 방랑전사',
     concept: '"도시의 정의는 나야."',
-    stats: { hp: 820, mp: 220, aspd: 1.15, spd: 8.0, atk: 51, ap: 0, def: 28, res: 22, ten: 0.05, pen: 0.10, ls: 0.08, range: 21, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 820, mp: 220, aspd: 0.95, spd: 8.0, atk: 51, ap: 0, def: 28, res: 22, ten: 0.05, pen: 0.10, ls: 0.08, range: 18, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 10, threat: 1.05, style: {} }, form0: 'gun',
     tac: { act: ['basic', 'rush'], fight: ['coop', 'solo'], pos: ['none'], aim: ['carry', 'near'] },
     look: { res: 2,
@@ -930,7 +930,7 @@
         { id: 'sm_g1', name: '섬광포', cost: 35, cd: 7, range: 34, sfx: 'nuke', desc: '[건샷] 전방 멀리 포를 쏘아 직선상의 적 모두에게 피해를 줍니다.', plan: foeIn(34),
           cast(b, u, pl) { const e = lineEnd(b, u, pl.t, 36); beamU(b, u, e.x, e.y, 4, '#fb923c'); b.inLine(b.foes(u), u.x, u.y, e.x, e.y, 3.5).forEach(x => hit(b, u, x, 'phys', b.raw(u, 42, 0.9), '섬광포', { path: true })); } },
         { id: 'sm_g2', name: '스나이핑', cost: 40, cd: 10, range: 44, sfx: 'nuke', desc: '[건샷] 멀리 있는 적을 정밀 저격해 큰 피해를 줍니다. 치명타가 터질 수 있습니다.',
-          plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 44)); return t ? { t } : null; },
+          plan: weakFoe(44),
           cast(b, u, pl) { const t = pl.t; beamU(b, u, t.x, t.y, 2, '#fde047'); ring(b, t.x, t.y, 3, '#fde047'); hit(b, u, t, 'phys', b.raw(u, 64, 1.25), '스나이핑', { rollCrit: true }); } }
       ],
       punch: [
@@ -972,7 +972,7 @@
   FD.itrain = {
     id: 'itrain', name: '이트레인', role: 'hunter', color: '#22d3ee', title: '외계 전투구체',
     concept: '"공허가 부른다..."',
-    stats: { hp: 740, mp: 280, aspd: 1.38, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 25, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 280, aspd: 1.0, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 15, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.5, ap: 0.5, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['support', 'coop'], pos: ['cover'], aim: ['near', 'carry'] },
     look: { pal: { m: '#475569', M: '#1e293b', p: '#7c3aed', P: '#a78bfa', e: '#22d3ee', E: '#ecfeff', g: '#4ade80' },
@@ -1032,7 +1032,7 @@
   FD.grainger = {
     id: 'grainger', name: '그레인져', role: 'hunter', color: '#a855f7', title: '어둠에 잠식된 궁수',
     concept: '"모든것을 끝내고 돌아갈게..."',
-    stats: { hp: 730, mp: 230, aspd: 1.15, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 24, crit: 0.12, critDmg: 1.6 },
+    stats: { hp: 730, mp: 230, aspd: 1.05, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 24, crit: 0.12, critDmg: 1.6 },
     basic: rangedBasic, ai: { backline: true, kite: 14, threat: 1.05, style: { ult: 'finish' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'solo'], pos: ['cover'], aim: ['carry', 'weak'] },
     look: { pal: { h: '#1f1b2e', H: '#3b2a5a', s: '#cbd5e1', e: '#a855f7', b: '#4c1d95', B: '#7c3aed', t: '#e9d5ff', k: '#0a0612', c: '#2e1065', C: '#4c1d95' },
@@ -1568,7 +1568,7 @@
   FD.peg = {
     id: 'peg', name: '펙', role: 'hunter', color: '#f472b6', title: '펩맨의 자칭 사이드킥',
     concept: '\"펩맨 님! 제가 도와드릴게요!\"',
-    stats: { hp: 760, mp: 280, aspd: 1.22, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 23, crit: 0.08, critDmg: 1.5 },
+    stats: { hp: 760, mp: 280, aspd: 1.0, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 20, crit: 0.08, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 11, threat: 0.9, style: { peel: true, stick: 'carry', ult: 'save' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'support'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { res: 2, pal: { h: '#2a1a14', H: '#5b3a2e', s: '#f6d9bd', S: '#e0b896', M: '#dc2626', N: '#7f1d1d', e: '#f8fafc', m: '#e11d48', b: '#0f766e', B: '#14b8a6', w: '#f8fafc', W: '#99f6e4', p: '#f472b6', g: '#64748b', X: '#cbd5e1', y: '#fde047', k: '#111827' },
@@ -2100,7 +2100,7 @@
   FD.arcaina = {
     id: 'arcaina', name: '아르카이나', role: 'hunter', color: '#2dd4bf', title: '지옥의 인간사냥꾼',
     concept: '"도망쳐도 좋아. 사냥은 그래야 재미있으니까."',
-    stats: { hp: 780, mp: 280, aspd: 1.0, spd: 8.4, atk: 56, ap: 60, def: 20, res: 22, ten: 0.04, pen: 0.12, ls: 0, range: 20, crit: 0.1, critDmg: 1.5 },
+    stats: { hp: 780, mp: 280, aspd: 1.0, spd: 8.4, atk: 56, ap: 60, def: 20, res: 22, ten: 0.04, pen: 0.12, ls: 0, range: 17, crit: 0.1, critDmg: 1.5 },
     basic: { type: 'phys', atk: 0.5, ap: 0, proj: 'bolt' }, ai: { threat: 1.0, kite: 10, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['solo'], aim: ['back', 'weak'] },
     look: { res: 2, pal: { h: '#0d1b1e', H: '#23484d', n: '#0f2d2e', N: '#2f6f6b', T: '#cfe8e2', s: '#b9d3cf', S: '#7fa5a3', c: '#dff1ee', g: '#2dd4bf', G: '#e8fffa', m: '#5b2a47', k: '#070f12', a: '#12302f', A: '#1f5552', v: '#4aa097', y: '#c9b27a', p: '#0e2224', P: '#1b4545', x: '#2b3a3d', X: '#6b858a', B: '#8ff7e6' },
@@ -2223,7 +2223,7 @@
   FD.rumi = {
     id: 'rumi', name: '루미', role: 'hunter', color: '#5eead4', title: '씬시티의 정령 악동',
     concept: '"마르카느? 내가 먼저 주웠으니까 내 거야!"',
-    stats: { hp: 700, mp: 300, aspd: 1.31, spd: 8.2, atk: 32, ap: 62, def: 13, res: 18, ten: 0, pen: 0.08, ls: 0, range: 21, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.2, atk: 32, ap: 62, def: 13, res: 18, ten: 0, pen: 0.08, ls: 0, range: 18, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'weak'] },
     look: { res: 2,
@@ -2300,17 +2300,19 @@
             ruShot(bb, u, u.x + ux * L - uy * s, u.y + uy * L + ux * s, 3.6, bb.raw(u, 10, 0, 0.2), 1.2, seen);
           }));
         } },
-      { id: 'ru_s2', name: '제트 빙의', cost: 35, cd: 9, range: 16, move: true, sfx: 'dash', desc: '일반: 정령처럼 가벼워져 지정 방향으로 짧게 제트 대시하고, 도착 지점 주변 적에게 마법 피해와 경직을 줍니다. 정령화: 시전 즉시 체력을 회복하고 적에게 돌진해, 도착 지점 주변 적에게 마법 피해와 기절을 줍니다.',
+      { id: 'ru_s2', name: '제트 빙의', cost: 35, cd: 9, range: 16, move: true, sfx: 'dash', tags: ['escape', 'gapclose'], desc: '일반: 정령처럼 가벼워져 지정 방향으로 짧게 제트 대시하고, 도착 지점 주변 적에게 마법 피해와 경직을 줍니다. 정령화: 시전 즉시 체력을 회복하고 적에게 돌진해, 도착 지점 주변 적에게 마법 피해와 기절을 줍니다.',
         plan: (b, u, en) => {
-          const f = en.filter(e => !e.struct && !b.hidden(e)); if (!f.length) return null;
-          if (ruSp(u)) { const t = b.lowest(f.filter(e => b.dist(u, e) <= 16)); return t ? { t } : null; }
-          const n = b.nearest(u, f); return n && b.dist(u, n) <= 8 ? { t: n } : null;
+          const f = en.filter(e => !e.struct && !b.hidden(e) && b.dist(u, e) <= 24); if (!f.length) return null;
+          return { t: ruSp(u) ? (b.lowest(f.filter(e => b.dist(u, e) <= 18)) || b.nearest(u, f)) : b.nearest(u, f) };
         },
         cast(b, u, pl) {
-          const t = pl.t, sp = ruSp(u), ox = u.x, oy = u.y; let x, y;
-          if (sp) { const e = dashTo(b, u, t, 16, 5); x = e.x; y = e.y; b.heal(u, u, b.raw(u, 40, 0, 0.6), '정령 흡수'); }
-          else { const dx = u.x - t.x, dy = u.y - t.y, d = Math.hypot(dx, dy) || 1; x = u.x + dx / d * 10; y = u.y + dy / d * 10; }
-          b.slide(u, x, y); slash(b, ox, oy, u.x, u.y, 3, '#5eead4'); ring(b, u.x, u.y, 5.5, '#99f6e4');
+          const foes = sit.foes(b, u), t = pl.t, sp = ruSp(u), ox = u.x, oy = u.y, lean = sit.lean(b, u, foes, t) + (u.mem.dm || 0) * 0.15;
+          u.mem.dm = lean > 0 ? 1 : -1;
+          const w = { safe: 1.2 - lean, opp: (sp ? 1.4 : 0.5) + lean, coh: 0.3, rng: sp ? 0 : 0.6, rngD: (u.role.range || 18) - 3 };      // 위험하면 안전거리, 기회가 크면 도착 지점의 적 수를 더 중시
+          const d = sit.dash(b, u, foes, sp ? 14 : 10, 5.5, w, t);
+          if (sp) b.heal(u, u, b.raw(u, 40, 0, 0.6), '정령 흡수');
+          if (d) b.slide(u, d.x, d.y);
+          slash(b, ox, oy, u.x, u.y, 3, '#5eead4'); ring(b, u.x, u.y, 5.5, '#99f6e4');
           b.inCircle(b.foes(u), u.x, u.y, 5.5).forEach(e => {
             if (b.hidden(e)) return; hit(b, u, e, 'magic', sp ? b.raw(u, 36, 0, 0.7) : b.raw(u, 26, 0, 0.5), '제트 빙의', { splash: true });
             if (sp) b.cc(u, e, 'stun', 1.0); else b.cc(u, e, 'stagger', 0.5);
@@ -2318,7 +2320,10 @@
         } }
     ],
     ult: { id: 'ru_ult', name: '마르카느 대난동', cd: 50, range: 14, sfx: 'nuke', desc: '즉시 과부하를 가득 채워 정령화에 돌입하고(이미 정령화 중이면 게이지를 가득 채워 유지 시간을 늘리고 피해량 +25%, 체력 회복), 주변 넓은 범위에 강한 마법 피해를 줍니다. 가까운 적은 제트팩 분사로 밀어내고 먼 적은 둔화시킵니다. 첫 기본 공격의 기절도 다시 준비됩니다.',
-      plan: (b, u, en) => (ruSp(u) && (u.mem.ov || 0) > 55 ? null : anyIn(14)(b, u, en)),
+      plan: (b, u, en) => {
+        const p = anyIn(14)(b, u, en); if (!p || !ruSp(u)) return p;
+        return (100 - (u.mem.ov || 0)) / 100 + (1 - u.hp / u.maxHp) * 0.6 + sit.threat(b, u, sit.foes(b, u)) * 0.15 >= 0.55 ? p : null;      // 정령화 중 재사용: 연장 가치가 클 때
+      },
       cast(b, u) {
         const sp = ruSp(u), k = sp ? 1.25 : 1; lock(b, u, 0.35);
         ruEnter(b, u); ring(b, u.x, u.y, 12, '#5eead4'); ring(b, u.x, u.y, 7, '#d9fff8');
@@ -2330,7 +2335,337 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi'];
+  /* ================= 56. 베이르 ================= */
+  const VR = { max: 260, self: 16, selfUlt: 30, skill: 9, ult: 22, seeR: 30, absorb: 0.45, dim: 0.6, idle: 5, decay: 5, lowSp: 0.12, lowMin: 8, hiSp: 0.45, hiMin: 40, rng: 11, kiteHi: 20, kiteLo: 13 };      // 에너지: 최대치 · 스킬 사용 시 획득량(자신/주변 아군·적, 궁은 별도) · 감지 반경 · 보호막 저장률 · 절반 이상일 때 강화평타(소모 = 보유량×hiSp, 최소 hiMin) · 사거리 보너스
+  const vrHalf = u => (u.mem.q || 0) >= VR.max * 0.5;
+  const vrAdd = (b, u, v) => { if (!u.alive || !(v > 0)) return; const m = u.mem; m.q = Math.min(VR.max, (m.q || 0) + v); m.qT = b.t; };
+  const vrSeg = (ax, ay, bx, by, cx, cy, dx, dy) => {
+    const d1x = bx - ax, d1y = by - ay, d2x = dx - cx, d2y = dy - cy, den = d1x * d2y - d1y * d2x; if (Math.abs(den) < 1e-6) return false;
+    const t = ((cx - ax) * d2y - (cy - ay) * d2x) / den, s = ((cx - ax) * d1y - (cy - ay) * d1x) / den; return t >= 0 && t <= 1 && s >= 0 && s <= 1;
+  };
+  FD.veir = {
+    id: 'veir', name: '베이르', role: 'mage', color: '#a78bfa', title: '차원을 거니는 우주 방랑자',
+    concept: '"머무는 건 사치야. 나는 건너갈 뿐이니까."',
+    stats: { hp: 760, mp: 320, aspd: 0.85, spd: 7.6, atk: 22, ap: 70, def: 20, res: 26, ten: 0.05, pen: 0.06, ls: 0, range: 20, crit: 0.03, critDmg: 1.5 },
+    basic: { type: 'magic', atk: 0.2, ap: 0.55, proj: 'bolt' }, ai: { backline: true, kite: 13, threat: 0.9, style: { ult: 'open' } },
+    tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'weak'] },
+    look: { res: 2,
+      pal: { C: '#a5f3fc', D: '#0f0a1f', H: '#2e1065', M: '#94a3b8', N: '#475569', S: '#8d7bd6', a: '#7c3aed', b: '#d946ef', c: '#22d3ee', e: '#0c0a1f', h: '#4c1d95', m: '#e2e8f0', r: '#c026d3', s: '#c3b5f7', v: '#312e81', w: '#ffffff' },
+      rows: [
+        '........wDaHababbabaHaDw........',
+        '........DaHHHHHHHHHHHHaD........',
+        '........DHHHHHHHHHHHHHHD........',
+        '.......DDHvHvHHHHHHvHHHDD.......',
+        '......DhhvhvhhhhhhhvhhhhvD......',
+        '......DhhvhhhhhhhhhhhhhvhD......',
+        '..Cw..DhvhaaaaaccaaaaavhhD..wC..',
+        '......DvhvaaaasCCsaaaavhhD......',
+        '......DvaaaabssccssbaaaaaD......',
+        '.w...DvaaaaassssssssaavaaaD...w.',
+        '.....DvaaaaeeeesseeeeavaaaD.....',
+        '.....DavaasCwwCssCwwCsvvaaD.....',
+        '.....DaavaasSSssssSSsavavaD.....',
+        '..w.CDbbvbbSssssssssSvbbvbDC.w..',
+        '.....DbbbabbSssrrssSbabbbaD.....',
+        '.....DbbbbababSssSbbabbbbaD.....',
+        '......DwbbaabbSSSSbabbbbwD......',
+        '.......DMMMMMbSSSSbaMMMMD.......',
+        '......DNmbbbmssssssSmbbmND......',
+        '.w....DNmcCcMMMMMMMMMMMMD.....w.',
+        '....c..DMSsMmbvCCvbmcsSD...c....',
+        '......w.DSscMMMMMMMMasSD.w......',
+        '..C.....DSsDSssssssSDsSD.....C..',
+        '.....c..DSsDSssccssSDsSD..c.....',
+        '........cSsDSssCCssSDsSc........',
+        '...w...DbbbDSssccssSDbbbD...w...',
+        '.......DMmMmmmmccmmmmMmMD.......',
+        '.......CMcMMMMMMMMMMMMcMC.......',
+        '.......DMCMDMMMMMMMMDMCMcCc.....',
+        '.....cCDMmMDmmmccmmmDMmc..wc....',
+        '....cCwcNNNDSssMMssSDNNC.w.C....',
+        '.....cCcsssDmbmDDmbmDssc...c....',
+        '......cDsssDmmmDDmmmDssscCc.....',
+        '........DDDDmcmDDmcmDDDD........',
+        '...........DmMmDDmMmD...........',
+        '..........DNcCNDDNCcND..........'],
+      weapon: '' },
+    passive: { name: '퀘이사 출력포', desc: '자신과 주변(30) 아군·적이 스킬을 쓸 때마다(궁극기는 더 많이), 그리고 보호막과 스킬로 흡수한 피해의 일부를 에너지로 저장합니다. 기본 공격을 할 때 저장한 에너지를 소모해 소모한 만큼 추가 피해를 줍니다. 에너지가 절반 이상일 때 소모하는 기본 공격은 사거리가 크게 늘고 적의 저항을 무시하며, 보유량이 많을수록 한 번에 더 많이 소모합니다. 한동안 에너지를 얻지 못하면 서서히 사라집니다.',
+      init(b, u) { u.mem.q = 0; u.mem.qT = 0; },
+      dmgMul(b, u, t, o) { if (!o || !o.basic || !vrHalf(u)) return 1; return (100 + Math.max(0, b.eff(t, 'res')) * (1 - Math.min(0.9, b.eff(u, 'pen')))) / 100; },
+      onHurt(b, u, src, res, o) { vrAdd(b, u, (res.absorbed || 0) * VR.absorb); },
+      onSkill(b, u, sk, slot) { vrAdd(b, u, slot === 'ult' ? VR.selfUlt : VR.self); },
+      onBasic(b, u, t, r) {
+        const m = u.mem, q = m.q || 0; if (q <= 0 || !t.alive) return;
+        const enh = q >= VR.max * 0.5, sp = Math.min(q, enh ? Math.max(VR.hiMin, q * VR.hiSp) : Math.max(VR.lowMin, q * VR.lowSp));
+        m.q = q - sp; hit(b, u, t, enh ? 'true' : 'magic', sp, enh ? '퀘이사 출력포' : '에너지 방출', { noPassive: true });
+        if (enh) { slash(b, u.x, u.y, t.x, t.y, 3.5, '#c4b5fd'); ring(b, t.x, t.y, 3, '#a78bfa'); }
+      },
+      tick(b, u) {
+        const m = u.mem; if (!u.alive) return;
+        const seen = m.seen || (m.seen = {});
+        for (const v of b.friends(u).concat(b.foes(u))) {                                  // 주변 아군·적의 스킬/궁 사용 횟수 증가를 감지
+          if (v === u || v.struct) continue;
+          const n = v.skN || 0, k = v.ultN || 0, s0 = seen[v.id] || (seen[v.id] = { n, k });
+          if (v.alive && b.dist(u, v) <= VR.seeR) vrAdd(b, u, Math.max(0, n - s0.n) * VR.skill + Math.max(0, k - s0.k) * VR.ult);
+          s0.n = n; s0.k = k;
+        }
+        if ((m.q || 0) > 0 && b.t - (m.qT || 0) > b.sec(VR.idle)) m.q = Math.max(0, m.q - VR.decay / 20);
+        const enh = (m.q || 0) >= VR.max * 0.5;
+        u.role.range = u.f.stats.range + (enh ? VR.rng : 0); u.role.kite = VR.kiteLo + (VR.kiteHi - VR.kiteLo) * Math.min(1, (m.q || 0) / (VR.max * 0.5)) - (sit.pressed(b, u, sit.foes(b, u)) ? 2 : 0);
+        u.gauge = { label: enh ? '퀘이사 출력' : '에너지', val: Math.round(m.q || 0), max: VR.max, color: enh ? '#22d3ee' : '#a78bfa' };
+      } },
+    skills: [
+      { id: 'vr_s1', name: '차원유폐', cost: 40, cd: 13, range: 24, sfx: 'shield', tags: ['peel'], desc: '2.6초 동안 전방에 가로로 긴 차원의 틈을 열어, 틈을 가로지르는 적의 공격을 막고 막은 공격 수치의 60%를 에너지로 저장합니다. 아군의 공격은 통과하며, 일정량을 흡수하면 틈이 닫힙니다.',
+        plan: (b, u, en) => {
+          const f = en.filter(e => !e.struct && !b.hidden(e) && b.dist(u, e) <= 26); if (!f.length) return null;
+          const th = sit.threat(b, u, f) + sit.pressed(b, u, f) * 0.6 + (b.t - u.hitT < 40 ? 0.8 : 0) + sit.mates(b, u).filter(a => a.hp < a.maxHp * 0.6).length * 0.3;
+          return th >= 0.5 ? { t: b.nearest(u, f), f } : null;
+        },
+        cast(b, u, pl) {
+          const foes = pl.f && pl.f.length ? pl.f : sit.foes(b, u), mates = sit.mates(b, u), L = 10;
+          const wc = (arr, wf) => { let sx = 0, sy = 0, sw = 0; arr.forEach(e => { const w = wf(e); sx += e.x * w; sy += e.y * w; sw += w; }); return sw ? { x: sx / sw, y: sy / sw } : { x: u.x, y: u.y }; };
+          const T = wc(foes, e => Math.max(0.1, 1.2 - b.dist(u, e) / 30)), M = wc(mates, a => 1 + (1 - a.hp / a.maxHp) + (a === u ? 0.5 : 0));      // 위협 중심 → 지켜야 할 아군 중심 사이에 틈을 연다
+          let d = b.dir(M, T); if (!d.x && !d.y) d = b.dir(u, pl.t);
+          let cx = M.x + d.x * 6, cy = M.y + d.y * 6; const dd = Math.hypot(cx - u.x, cy - u.y); if (dd > 10) { cx = u.x + (cx - u.x) / dd * 10; cy = u.y + (cy - u.y) / dd * 10; }
+          const cp = b.clampPos(cx, cy); cx = cp.x; cy = cp.y;
+          const ax = cx + d.y * L, ay = cy - d.x * L, bx = cx - d.y * L, by = cy + d.x * L;
+          const z = b.zone({ x: cx, y: cy, r: L, dur: 2.6, owner: u, kind: 'vr_dim', color: '#22d3ee', every: 0.2, cap: b.raw(u, 120, 0, 1.0),
+            onTick(zz, bb) { slash(bb, ax, ay, bx, by, 2.2, '#22d3ee'); slash(bb, ax, ay, bx, by, 0.8, '#e0f2fe'); },
+            onEnd(zz, bb) { ring(bb, zz.x, zz.y, 5, '#a78bfa'); } });
+          z.guard = (bb, src, t, o) => {
+            if (!src || src.team === u.team || t.team !== u.team || z.cap <= 0 || !vrSeg(src.x, src.y, t.x, t.y, ax, ay, bx, by)) return false;
+            const amt = (o && o.raw) || 0; z.cap -= amt; vrAdd(bb, u, amt * VR.dim); ring(bb, t.x, t.y, 2.5, '#22d3ee'); if (z.cap <= 0) z.until = bb.t; return true;
+          };
+          ring(b, u.x, u.y, 4, '#22d3ee');
+        } },
+      { id: 'vr_s2', name: '퀀텀쇼크', cost: 45, cd: 8, range: 28, sfx: 'nuke', desc: '지정한 위치에 에너지 포를 쏘아 범위 마법 피해를 줍니다. 발사와 동시에 자신에게 2.5초짜리 보호막이 생기며, 보호막이 흡수한 피해도 에너지로 저장됩니다.',
+        plan: (b, u, en) => { const sp = sit.spot(b, u, en.filter(e => !e.struct && !b.hidden(e)), 28, 7, 0.6); return sp ? { t: sp.t, x: sp.x, y: sp.y } : null; },
+        cast(b, u, pl) {
+          const c = { x: pl.x != null ? pl.x : pl.t.x, y: pl.y != null ? pl.y : pl.t.y };
+          b.shield(u, u, b.raw(u, 55, 0, 0.45), 2.5, '퀀텀 장벽');
+          b.zone({ x: c.x, y: c.y, r: 7, dur: 0.35, owner: u, kind: 'warn', color: '#a78bfa' }); slash(b, u.x, u.y, c.x, c.y, 3, '#a78bfa');
+          b.later(0.35, bb => {
+            if (!u.alive || bb.gone(u)) return;
+            ring(bb, c.x, c.y, 7, '#c4b5fd'); slash(bb, c.x, c.y - 14, c.x, c.y, 4, '#e0f2fe');
+            bb.inCircle(bb.foes(u), c.x, c.y, 7).forEach(e => { if (!bb.hidden(e)) hit(bb, u, e, 'magic', bb.raw(u, 35, 0, 0.95), '퀀텀쇼크', { splash: true }); });
+          });
+        } }
+    ],
+    ult: { id: 'vr_ult', name: '공허붕괴', cd: 55, range: 26, sfx: 'nuke', desc: '지정한 위치에 4.5초 동안 블랙홀을 만듭니다. 블랙홀 안에서 오가는 모든 공격(아군·적군 구분 없이)을 흡수하고 안의 적을 둔화시키며, 사라질 때 넓게 에너지를 방출해 흡수한 공격 수치에 비례한 피해를 줍니다. 베이르는 흡수량의 일부를 에너지로 얻습니다.',
+      plan: (b, u, en) => {
+        const f = en.filter(e => !e.struct && !b.hidden(e)), sp = sit.spot(b, u, f, 26, 11, 0.7); if (!sp) return null;
+        const need = Math.max(0.9, Math.min(1.9, 1.9 - (1 - u.hp / u.maxHp) * 0.8 - sit.pressed(b, u, f) * 0.2));      // 많이 몰렸거나 내가 급할수록 쉽게 씀
+        return sp.s >= need ? { t: sp.t, x: sp.x, y: sp.y } : null;
+      },
+      cast(b, u, pl) {
+        const c = b.clampPos(pl.x != null ? pl.x : pl.t.x, pl.y != null ? pl.y : pl.t.y), R = 11, REL = 20;
+        const z = b.zone({ x: c.x, y: c.y, r: R, dur: 4.5, owner: u, kind: 'vr_hole', color: '#7c3aed', every: 0.5, abs: 0,
+          onTick(zz, bb) { ring(bb, zz.x, zz.y, zz.r, '#7c3aed'); ring(bb, zz.x, zz.y, zz.r * 0.55, '#22d3ee'); bb.inCircle(bb.foes(u), zz.x, zz.y, zz.r).forEach(e => { if (!bb.hidden(e)) bb.cc(u, e, 'slow', 0.8, { amt: 0.3 }); }); },
+          onEnd(zz, bb) {
+            if (!u.alive) return;
+            const dmg = bb.raw(u, 70, 0, 0.8) + zz.abs * 0.6;
+            ring(bb, zz.x, zz.y, REL, '#a78bfa'); ring(bb, zz.x, zz.y, REL * 0.6, '#e0f2fe'); ring(bb, zz.x, zz.y, R, '#22d3ee');
+            bb.inCircle(bb.foes(u), zz.x, zz.y, REL).forEach(e => { if (!bb.hidden(e)) hit(bb, u, e, 'magic', dmg, '공허붕괴', { splash: true }); });
+            vrAdd(bb, u, Math.min(70, zz.abs * 0.2));
+          } });
+        z.guard = (bb, src, t, o) => {
+          const inR = q => !!q && Math.hypot(q.x - z.x, q.y - z.y) <= z.r; if (!o || (!inR(t) && !inR(src))) return false;
+          z.abs = Math.min(500, z.abs + (o.raw || 0)); return true;
+        };
+        ring(b, c.x, c.y, R, '#7c3aed'); ring(b, u.x, u.y, 5, '#a78bfa');
+      } }
+  };
+
+  /* ================= 57. 유나 ================= */
+  const YU = { arm: 650, back: 0.25, regen: 0.025, idle: 4, heal: 0.5, brkT: 1.2, brkDR: 0.7, def: 0.6, spd: 1.18, dealt: 0.035, abs: 0.05 };      // 장갑 체력 · 재장착 문턱 · 초당 재생률 · 피격 없음 대기(초) · 치유→장갑 전환율 · 파열 직후 보호(시간/피해배율) · 탈갑 방어·저항/이속 배율 · 궁 충전(준 피해/흡수 피해)
+  const yuArm = u => u.st.find(s => s.key === 'shield_중장갑');
+  const yuArmV = u => { const s = yuArm(u); return s && s.shield > 0 ? s.shield : 0; };
+  const yuWear = (b, u, v, quiet) => { b.shield(u, u, v, 9999, '중장갑'); b.setForm(u, 'armor'); if (!quiet) ring(b, u.x, u.y, 6, '#22d3ee'); };
+  FD.yuna = {
+    id: 'yuna', name: '유나', role: 'guardian', color: '#f472b6', title: '중장갑 아이돌',
+    concept: '"무대는 내가 지켜줄게! 응원은 뒤에서 해줘!"',
+    stats: { hp: 480, mp: 240, aspd: 0.8, spd: 7.4, atk: 44, ap: 36, def: 38, res: 36, ten: 0.15, pen: 0.05, ls: 0, range: 7 },
+    basic: meleeBasic, ai: { front: true, threat: 1.1, style: { peel: true } }, form0: 'armor',
+    tac: { act: ['basic'], fight: ['coop'], pos: ['front'] },
+    look: { res: 2,
+      pal: { A: '#e2e8f0', C: '#a5f3fc', D: '#1b1030', E: '#22d3ee', H: '#c4b5fd', N: '#475569', P: '#ec4899', S: '#e9b7a4', W: '#f8fafc', Y: '#f472b6', a: '#94a3b8', c: '#22d3ee', e: '#1b1030', g: '#64748b', h: '#e9d5ff', i: '#f472b6', k: '#831843', m: '#334155', p: '#9d174d', r: '#fb7185', s: '#ffe3d6', w: '#ffffff', y: '#fbbf24' },
+      rows: [
+        '................................',
+        '................................',
+        '............DDDDDDDD............',
+        '..........DDhhhhhhhhDD..........',
+        '.........DHHHHHHHHHHHHD.........',
+        '.........DhhhhhhhhhhhhD.........',
+        '........DhhhhhhhhhhhhhhD........',
+        '........DhhhHhshhshHhhhD........',
+        '.......DhhhhsssssssshhhhD.......',
+        '.......DhhheesssssseehhhD.......',
+        '.......DhmhCwEEssCwEEhmhD.......',
+        '........DcsEeeCssEeeCscD........',
+        '........DmHssssssssssHmD........',
+        '.....DDDDhmrssssssssrHhDDDD.....',
+        '....DYYYYYHmcssPPsshhHYYYYYD....',
+        '...DgAAAAAahhhsssshhhaAAAAAgD...',
+        '...DgAcCcAahhSSSSSShhaAcCcAgD...',
+        '...DgAAAAAacaWPPPPWacaAAAAAgD...',
+        '....DAAAAAHhaWWyyWWahHAAAAAD....',
+        '....DaAAgicHaPPPPPPaHcigAAaD....',
+        '....DYYYYiHHaWWWWWWaHHiYYYYD....',
+        '....DaAAgiHHaWWccWWaHHigAAaD....',
+        '....DaAAgiiiaWWCCWWaiiigAAaD....',
+        '...DNNcCNNiiaWWccWWaiiNNCcNND...',
+        '..DaAAAAAgiiaPPPPPPaiigAAAAAaD..',
+        '..DYYYYYYYPPPPPyyPPPPPYYYYYYYD..',
+        '..DaAAAAAgkkkkkkkkkkkkgAAAAAaD..',
+        '..DaAcCcAgkkkkkkkkkkkkgAcCcAaD..',
+        '.DDaAAAAAgkpkpkpkpkpkpgAAAAAaDD.',
+        'DaaaaaaaaDDDSssDDssSDDDaaaaaaaaD',
+        'DaAcCcAAgD.DSssDDssSD.DgAAcCcAaD',
+        'DaaAaAaAgD.DaWWDDWWaD.DgAaAaAaaD',
+        'DaaAaAaAgD.DaWWDDWWaD.DgAaAaAaaD',
+        'DaYAYAYAYD.DacWDDWcaD.DYAYAYAYaD',
+        'DNNNNNNNNDDPPPPDDPPPPDDNNNNNNNND',
+        '.DDDDDDDD.DppcC..CcppD.DDDDDDDD.'],
+      weapon: '' },
+    looks: { bare: { res: 2,
+      pal: { A: '#e2e8f0', C: '#a5f3fc', D: '#1b1030', E: '#22d3ee', H: '#c4b5fd', N: '#475569', P: '#ec4899', S: '#e9b7a4', W: '#f8fafc', Y: '#f472b6', a: '#94a3b8', c: '#22d3ee', e: '#1b1030', g: '#64748b', h: '#e9d5ff', i: '#f472b6', k: '#831843', m: '#334155', p: '#9d174d', r: '#fb7185', s: '#ffe3d6', w: '#ffffff', y: '#fbbf24' },
+      rows: [
+        '................................',
+        '................................',
+        '............DDDDDDDD............',
+        '..........DDhhhhhhhhDD..........',
+        '.........DHHHHHHHHHHHHD.........',
+        '.........DhhhhhhhhhhhhD.........',
+        '........DhhhhhhhhhhhhhhD........',
+        '........DhhhHhshhshHhhhD........',
+        '.......DhhhhsssssssshhhhD.......',
+        '.......DhhheesssssseehhhD.......',
+        '.......DhmhCwEEssCwEEhmhD.......',
+        '........DcsEeeCssEeeCscD........',
+        '........DmHssssssssssHmD........',
+        '........DhmrssssssssrHhD........',
+        '........DhHmcssPPsshhHhD........',
+        '........DhHhhhsssshhhHhD........',
+        '........DhHhhSSSSSShhHhD........',
+        '.........DYcaWPPPPWacYD.........',
+        '........DSshaWWyyWWahsSD........',
+        '........DSsHaPPPPPPaHsSD........',
+        '........DSsHaWWWWWWaHsSD........',
+        '........DSsHaWWccWWaHsSD........',
+        '......C.DSsiaWWCCWWaisSD.C......',
+        '........DSsiaWWccWWaisSD........',
+        '........DmmiaPPPPPPaimmD........',
+        '.....C...cCPPPPyyPPPPCc...C.....',
+        '........DmmkkkkkkkkkkmmD........',
+        '.......DssskkkkkkkkkksssD.......',
+        '......CDssspkpkpkpkpksssDC......',
+        '........DcCDSssDDssSDCcD........',
+        '...........DSssDDssSD...........',
+        '...........DaWWDDWWaD...........',
+        '...........DaWWDDWWaD...........',
+        '...........DacWDDWcaD...........',
+        '..........DPPPPDDPPPPD..........',
+        '..........DppcC..CcppD..........'],
+      weapon: '' } },
+    passive: { name: '중갑소녀', desc: '체력이 본체와 장갑으로 나뉘어 있습니다. 피해는 보호막 → 장갑 → 본체 순으로 들어가고, 본체 체력은 낮습니다. 장갑이 모두 닳으면 장갑이 사라져 방어력·저항력이 크게 줄지만 이동속도가 오릅니다(탈갑). 피격이 없는 동안 장갑이 서서히 차고, 치유를 받으면 치유량의 일부가 장갑으로 들어갑니다. 장갑이 일정량 차면 다시 장착됩니다. 장갑이 받은 피해와 준 피해는 펄스 에너지로 쌓입니다.',
+      init(b, u) { u.mem.ch = 0; u.mem.pend = 0; u.mem.lastHp = u.hp; u.mem.born = 0; },
+      stat(b, u, k, v) { if (u.form === 'bare') { if (k === 'def' || k === 'res') return v * YU.def; if (k === 'spd') return v * YU.spd; } return v; },
+      onHurt(b, u, src, res) { if (u.form === 'armor') u.mem.ch = Math.min(100, (u.mem.ch || 0) + (res.absorbed || 0) * YU.abs); },
+      onDealt(b, u, t, res) { if (u.form === 'armor') u.mem.ch = Math.min(100, (u.mem.ch || 0) + (res.dealt || 0) * YU.dealt); },
+      tick(b, u) {
+        const m = u.mem; if (!u.alive) return;
+        if (!m.born) { m.born = 1; yuWear(b, u, YU.arm, true); }
+        const arm = yuArm(u), calm = b.t - (u.hitT || -9999) > b.sec(YU.idle);
+        if (m.lastHp != null && u.hp > m.lastHp + 0.01) m.heal = (m.heal || 0) + (u.hp - m.lastHp) * YU.heal;      // 치유량 일부를 장갑으로
+        m.lastHp = u.hp;
+        const add = (m.heal || 0) + (calm ? YU.arm * YU.regen / 20 : 0); m.heal = 0;
+        if (u.form === 'armor') {
+          if (!arm || arm.shield <= 0) { m.pend = 0; b.setForm(u, 'bare'); b.buff(u, 'yu_brk', YU.brkT, { name: '파열 충격', f: { dmgIn: YU.brkDR } }); ring(b, u.x, u.y, 8, '#f472b6'); }
+          else if (add) arm.shield = Math.min(YU.arm, arm.shield + add);
+        } else {
+          m.pend = (m.pend || 0) + add;
+          if (m.pend >= YU.arm * YU.back) { const v = m.pend; m.pend = 0; yuWear(b, u, v); }
+        }
+        /* 위치 성향: 장갑·체력·아군 전열 유무·주변 위협으로 연속 계산 (고정 전환 없음) */
+        const foes = sit.foes(b, u), armR = yuArmV(u) / YU.arm, hpR = u.hp / u.maxHp, others = sit.mates(b, u).filter(a => a !== u);
+        const stance = armR * 0.9 + hpR * 0.3 + (others.some(a => a.role && a.role.front) ? 0 : 0.35) - sit.threat(b, u, foes) * 0.12;
+        u.role.front = stance >= 0.5; u.role.backline = !u.role.front; u.role.kite = Math.max(0, Math.min(9, (0.65 - stance) * 14));
+        u.glow = u.form === 'armor' ? null : '#f472b6';
+        const armed = u.form === 'armor';
+        u.gauge = { label: armed ? `장갑 ${Math.round(armR * 100)}% · 펄스 ${Math.round(m.ch || 0)}%` : `탈갑 · 재생 ${Math.round(Math.min(1, (m.pend || 0) / (YU.arm * YU.back)) * 100)}%`, val: armed ? Math.round(yuArmV(u)) : Math.round(m.pend || 0), max: armed ? YU.arm : Math.round(YU.arm * YU.back), color: armed ? '#22d3ee' : '#f472b6' };
+      } },
+    forms: {
+      armor: [
+        { id: 'yu_a1', name: '타이탄 펀치', cost: 35, cd: 9, range: 13, sfx: 'nuke', tags: ['control'], desc: '[장갑] 장갑 주먹에 기를 모았다가 내리칩니다. 모으는 동안은 느려지지만 군중 제어에 면역이고, 오래 모을수록 피해와 사거리가 늘며 최대로 모으면 치명타와 기절이 강해집니다. 모으는 시간은 상황(거리·고립·내가 받는 압박)에 따라 달라집니다.',
+          plan: foeIn(13),
+          cast(b, u, pl) {
+            const foes = sit.foes(b, u), t = pl.t, d = b.dist(u, t);
+            const iso = foes.some(e => e !== t && b.dist(e, t) <= 8) ? 0 : 1, ccd = t.st.some(s => s.cc || s.stun || s.root) ? 1 : 0, press = Math.min(1, sit.threat(b, u, foes) / 2.5), armR = yuArmV(u) / YU.arm;
+            const T = Math.max(0.3, Math.min(1.0, 0.3 + 0.35 * Math.min(1, d / 10) + 0.2 * iso + 0.25 * ccd - 0.35 * press + 0.15 * (armR - 0.5)));      // 모으는 시간
+            b.buff(u, 'yu_charge', T, { name: '기 모으기', mul: { spd: 0.5 }, f: { ccImmune: true } }); ring(b, u.x, u.y, 3, '#22d3ee');
+            b.later(T, bb => {
+              if (!u.alive || bb.gone(u)) return;
+              const c = (T - 0.3) / 0.7, R = 6 + 6 * c, full = c >= 0.95;
+              let tg = t.alive && !bb.hidden(t) && bb.dist(u, t) <= R + 3 ? t : null;                                                                            // 표적이 빠졌으면 그 순간 가장 좋은 적으로 바꿈
+              if (!tg) tg = sit.foes(bb, u).filter(e => bb.dist(u, e) <= R + 3).sort((p, q) => sit.val(q) - sit.val(p) || bb.dist(u, p) - bb.dist(u, q))[0] || null;
+              if (!tg) { ring(bb, u.x, u.y, 4, '#a5f3fc'); return; }
+              const dd = bb.dist(u, tg); if (dd > R) { const k = Math.min(3, dd - R + 1) / dd; bb.slide(u, u.x + (tg.x - u.x) * k, u.y + (tg.y - u.y) * k); }
+              const raw = bb.raw(u, 30 + 40 * c, 0.7 + 0.4 * c) * (full ? 1.35 : 1);
+              slash(bb, u.x, u.y, tg.x, tg.y, 4 + 3 * c, full ? '#fde047' : '#22d3ee'); ring(bb, tg.x, tg.y, 3 + 2 * c, full ? '#fde047' : '#a5f3fc');
+              hit(bb, u, tg, 'phys', raw, full ? '타이탄 펀치 (치명)' : '타이탄 펀치', {}); bb.cc(u, tg, 'stun', 0.5 + 0.4 * c);
+              sit.foes(bb, u).forEach(e => { if (e !== tg && bb.dist(e, tg) <= 3) { hit(bb, u, e, 'phys', raw * 0.5, '타이탄 펀치', { splash: true }); bb.cc(u, e, 'stagger', 0.3); } });
+            });
+          } },
+        { id: 'yu_a2', name: '이지스 윙', cost: 40, cd: 14, range: 14, sfx: 'shield', sup: true, tags: ['peel', 'amp'], desc: '[장갑] 장갑의 날개를 펼쳐 자신과 주변 아군에게 보호막을 만들고 이동속도를 높입니다. 적에게 위협받는 아군은 더 두꺼운 보호막을 받습니다.',
+          plan: anyIn(20),
+          cast(b, u) {
+            const foes = sit.foes(b, u); ring(b, u.x, u.y, 14, '#f472b6');
+            sit.mates(b, u).filter(a => b.dist(u, a) <= 14).forEach(a => {
+              const thr = foes.some(e => b.dist(a, e) <= ((e.role && e.role.range) || 6) + 4);
+              b.shield(u, a, b.raw(u, 50, 0, 0.5) * (thr ? 1.3 : 1), 3, '이지스 윙'); b.buff(a, 'yu_wing', 2.5, { name: '이지스 윙', mul: { spd: 1.2 } });
+            });
+          } }
+      ],
+      bare: [
+        { id: 'yu_b1', name: '펄스 방출', cost: 30, cd: 7, range: 24, move: true, sfx: 'dash', tags: ['escape', 'gapclose'], desc: '[본체] 전방으로 에너지를 짧게 발사해 피해를 주고, 반동으로 반대쪽으로 밀려납니다. 적을 향해 쏘면 거리를 벌리고, 적 반대쪽으로 쏘면 돌진하며 도착 지점에 충격을 줍니다. 방향은 그때의 위험과 기회를 비교해 정합니다.',
+          plan: foeIn(24),
+          cast(b, u, pl) {
+            const foes = sit.foes(b, u), t = pl.t, lean = sit.lean(b, u, foes, t) + (u.mem.pm || 0) * 0.15, d0 = b.dir(u, t);
+            const gap = Math.min(7, Math.max(0, b.dist(u, t) - 2)), kite = { x: u.x - d0.x * 7, y: u.y - d0.y * 7 }, rush = { x: u.x + d0.x * gap, y: u.y + d0.y * gap };
+            const sK = -lean + (sit.open(b, kite.x, kite.y) ? 0.3 : -2), sR = lean + (gap >= 3 && sit.open(b, rush.x, rush.y) ? 0.3 : -2), go = sR > sK ? 'rush' : 'kite';
+            u.mem.pm = go === 'rush' ? 1 : -1;
+            const a = go === 'kite' ? d0 : { x: -d0.x, y: -d0.y }, to = go === 'kite' ? kite : rush, ex = u.x + a.x * 9, ey = u.y + a.y * 9, ox = u.x, oy = u.y;
+            cone(b, u, { x: ex, y: ey }, 9, 0.35, '#22d3ee');
+            b.inCone(b.foes(u), u, ex, ey, 9, 0.35).forEach(e => { if (!b.hidden(e)) hit(b, u, e, 'magic', b.raw(u, 28, 0, 0.9), '펄스 방출', { path: true }); });
+            b.slide(u, to.x, to.y); slash(b, ox, oy, u.x, u.y, 3, '#f472b6');
+            if (go === 'rush') { ring(b, u.x, u.y, 4, '#a5f3fc'); b.inCircle(b.foes(u), u.x, u.y, 4).forEach(e => { if (!b.hidden(e)) hit(b, u, e, 'magic', b.raw(u, 20, 0, 0.3), '펄스 충격', { splash: true }); }); }
+          } },
+        { id: 'yu_b2', name: '펄스 파동', cost: 40, cd: 12, range: 11, sfx: 'aoe', tags: ['control', 'peel'], desc: '[본체] 자신 주변으로 펄스를 방출해 맞은 적을 밀어내고 피해를 줍니다. 범위 안의 아군(자신 포함)은 잠시 받는 피해가 줄어듭니다.',
+          plan: (b, u, en) => { const f = en.filter(e => !e.struct && !b.hidden(e)); if (!f.length) return null; return f.some(e => b.dist(u, e) <= 11) || sit.pressed(b, u, f) ? { t: b.nearest(u, f) } : null; },
+          cast(b, u) {
+            ring(b, u.x, u.y, 9, '#22d3ee'); ring(b, u.x, u.y, 5, '#a5f3fc');
+            b.inCircle(b.foes(u), u.x, u.y, 9).forEach(e => { if (b.hidden(e)) return; hit(b, u, e, 'magic', b.raw(u, 22, 0, 0.5), '펄스 파동', { splash: true }); b.knock(u, e, 4); });
+            sit.mates(b, u).filter(a => b.dist(u, a) <= 9).forEach(a => b.buff(a, 'yu_pw', 2.5, { name: '펄스 파동', f: { dmgIn: 0.8 } }));
+          } }
+      ]
+    },
+    ult: { id: 'yu_ult', name: '펄스 버스터', cd: 20, range: 16, sfx: 'nuke', desc: '장갑 상태에서 펄스 에너지가 가득 찼을 때 쓸 수 있습니다. 전방 넓은 범위에 강한 펄스를 방출해 피해를 주고, 맞은 적의 이동속도와 공격속도를 낮춥니다. 사용하면 펄스 에너지가 0이 됩니다.',
+      avail: (b, u) => u.form === 'armor' && (u.mem.ch || 0) >= 100,
+      plan: (b, u, en) => {
+        const f = en.filter(e => !e.struct && !b.hidden(e) && b.dist(u, e) <= 19); let best = null;
+        f.forEach(e => { const s = b.inCone(f, u, e.x, e.y, 16, 0.87).reduce((q, x) => q + sit.val(x), 0); if (!best || s > best.s) best = { t: e, s }; });
+        return best;
+      },
+      cast(b, u, pl) {
+        const t = pl.t; u.mem.ch = 0; cone(b, u, t, 16, 0.87, '#22d3ee'); ring(b, u.x, u.y, 5, '#a5f3fc');
+        b.inCone(b.foes(u), u, t.x, t.y, 16, 0.87).forEach(e => {
+          if (b.hidden(e)) return; hit(b, u, e, 'magic', b.raw(u, 60, 0.9, 0.8), '펄스 버스터', { splash: true });
+          b.cc(u, e, 'slow', 3, { amt: 0.35 }); b.buff(e, 'yu_jam', 3, { name: '펄스 교란', good: false, mul: { aspd: 0.75 }, src: u });
+        });
+      } }
+  };
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();

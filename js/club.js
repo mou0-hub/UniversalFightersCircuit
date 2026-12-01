@@ -382,17 +382,7 @@ const Club = (() => {
     const P = C().promotion, cur = P.order.indexOf(G.leagueId), tgt = P.order.indexOf(lgId), lg = CONFIG.leagues.find(l => l.id === lgId);
     if (tgt < 0 || !lg) return { kind: 'same', ok: true, rows: [] };
     if (tgt <= cur) return { kind: tgt === cur ? 'same' : 'down', ok: true, rows: [] };
-    const req = P.req[lg.diff] || {}, ros = roster(G).slice().sort((a, b) => b.ovr - a.ovr), top = ros.slice(0, 3);
-    const avg = top.length ? Math.round(top.reduce((t, p) => t + p.ovr, 0) / top.length) : 0, rank = League.rankOf(G, 'player'), nA = ros.filter(p => p.grade === 'A' || p.grade === 'S').length;
-    const rows = [
-      { ok: tgt - cur <= P.maxStep, txt: `한 번에 ${P.maxStep}단계까지만 승격 가능` },
-      { ok: rank > 0 && rank <= P.rank, txt: `정규시즌 ${P.rank}위 이내 (현재 ${rank}위)` },
-      { ok: avg >= (req.avgOvr || 0), txt: `상위 3명 평균 능력 ${req.avgOvr || 0} 이상 (현재 ${avg})` }
-    ];
-    if (req.minA) rows.push({ ok: nA >= req.minA, txt: `A급 이상 ${req.minA}명 이상 (현재 ${nA}명)` });
-    rows.push({ ok: G.club.funds >= (req.funds || 0), txt: `구단 자금 ${Pros.money(req.funds || 0)} 이상 (현재 ${Pros.money(G.club.funds)})` });
-    rows.push({ ok: payroll(G) <= cap(G), txt: `셀러리캡 이내 (선발 연봉 ${Pros.money(payroll(G))} / ${Pros.money(cap(G))})` });
-    return { kind: 'up', ok: rows.every(r => r.ok), rows, lg };
+    return { kind: 'up', ok: true, rows: [], lg };                 // 승격 조건 없음: 순위·능력·자금·캡·단계 제한 모두 폐지 (스카웃 제안 팀이면 이동 가능)
   }
   function promoLines(G) {
     const P = C().promotion, nx = P.order[P.order.indexOf(G.leagueId) + 1]; if (!nx) return ['⬆ 최상위 리그입니다.'];

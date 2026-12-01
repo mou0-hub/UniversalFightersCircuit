@@ -17,6 +17,7 @@
 
 .pro-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--pc-gap);
 }
 
@@ -1066,5 +1067,401 @@ button.pc-main:focus-visible {
 
   .slot-empty:hover {
     color: var(--text);
+  }
+}
+
+/* ---------- 선수 카드 앞/뒷면 뒤집기 (proui.js 의 card() 가 만드는 .pro-flip 구조) ---------- */
+
+.pro-flip {
+  position: relative;
+  cursor: pointer;
+  perspective: 1100px;
+}
+
+.pro-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  transform-style: preserve-3d;
+  transition: transform .55s var(--ease, ease);
+}
+
+.pro-flip.flipped .pro-inner {
+  transform: rotateY(180deg);
+}
+
+.pro-inner > .pro-card {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.pro-inner > .pro-card.back {
+  transform: rotateY(180deg);
+}
+
+/* 앞면: 등급 · 이름/선호/태그 · 능력 · 연봉 · 버튼 */
+
+.pro-card.front {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  grid-template-areas:
+    "grade main"
+    "stat stat"
+    "money act";
+  align-items: center;
+  gap: var(--pc-gap) 12px;
+}
+
+.flip-ico {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  opacity: .7;
+  pointer-events: none;
+}
+
+.pro-grade {
+  display: grid;
+  grid-area: grade;
+  place-items: center;
+  align-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--gc);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gc) 22%, transparent);
+  line-height: 1;
+  text-align: center;
+}
+
+.pro-grade b {
+  font-family: var(--disp);
+  font-size: 20px;
+  color: var(--gc);
+}
+
+.pro-grade small {
+  margin-top: 2px;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.pro-grade.mini {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.pro-grade.mini b {
+  font-size: 15px;
+}
+
+.pro-main {
+  display: flex;
+  flex-direction: column;
+  grid-area: main;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 22px;
+}
+
+.pro-main h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.pro-main h4 small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.pro-pref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pro-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pro-tags:empty {
+  display: none;
+}
+
+.pro-stat {
+  display: grid;
+  grid-area: stat;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.pro-stat > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pro-stat small {
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.pro-stat > div:first-child > b {
+  font-family: var(--disp);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.pot-line {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.pot-line b {
+  font-size: 10.5px;
+  color: var(--acc);
+}
+
+.pro-money {
+  display: flex;
+  flex-direction: column;
+  grid-area: money;
+  min-width: 0;
+}
+
+.pro-money b {
+  font-size: 14px;
+  color: var(--gold);
+}
+
+.pro-money small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pro-card.front .pro-act {
+  grid-area: act;
+}
+
+/* 뒷면: 세부 능력치 */
+
+.pro-flip .pro-card.back {
+  display: flex;
+  flex-direction: column;
+  align-content: start;
+  gap: var(--pc-gap);
+  width: 100%;
+  min-width: 0;
+}
+
+.pro-card.back > * {
+  min-width: 0;
+  writing-mode: horizontal-tb;
+}
+
+.back-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.back-head h4 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+}
+
+.back-head h4 small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.back-head .flip-hint {
+  margin-left: auto;
+}
+
+.avg-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--pc-soft);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.avg-chip b {
+  color: var(--acc);
+}
+
+.back-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.back-info > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pc-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.back-info > span b {
+  color: var(--text);
+}
+
+.back-info > .good b {
+  color: var(--good);
+}
+
+.back-info > .bad b {
+  color: var(--bad);
+}
+
+@media (max-width: 480px) {
+  .pro-stat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 721px) {
+  .pro-card.front:not(.compact) {
+    grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-areas:
+      "grade main stat"
+      "money money act";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-inner {
+    transition: none;
+  }
+}
+
+/* 적 팀 정보 모달: 선수 카드를 앞면 그대로 한 줄씩 */
+
+.tm-box .pro-list .pro-card.front {
+  width: 100%;
+}
+
+.tm-box .tm-pick {
+  margin-top: 4px;
+}
+
+/* 탭 · 필터 전환 시 부드럽게 나타나기 (ui.js 의 go() 가 .swap 을 붙임) */
+
+.view.swap > * {
+  animation: swapIn .32s var(--ease, ease) both;
+}
+
+@keyframes swapIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view.swap > * {
+    animation: none;
+  }
+}
+
+/* ---------- 앞/뒷면 전환: 뒤집기 대신 크로스페이드 (위의 3D 규칙을 덮어씀) ---------- */
+
+.pro-flip {
+  perspective: none;
+}
+
+.pro-inner,
+.pro-flip.flipped .pro-inner {
+  transform: none;
+  transform-style: flat;
+  transition: none;
+}
+
+.pro-inner > .pro-card {
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  transition: opacity .35s ease, visibility .35s;
+}
+
+.pro-inner > .pro-card.back {
+  transform: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pro-flip.flipped .pro-inner > .pro-card.front {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pro-flip.flipped .pro-inner > .pro-card.back {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-inner > .pro-card {
+    transition: none;
+  }
+}
+
+/* ---------- 뒷면 높이 줄이기: 앞면이 뒷면 높이에 맞춰 늘어나는 문제 방지 ---------- */
+
+.pro-flip .pro-card.back {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.pro-card.back .back-head,
+.pro-card.back .back-info {
+  justify-content: flex-start;
+}
+
+.pro-card.back .sk-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .pro-card.back .sk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 400px) {
+  .pro-card.back .sk-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

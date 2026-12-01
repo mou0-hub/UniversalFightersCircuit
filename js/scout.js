@@ -31,52 +31,83 @@ const Scout = (() => {
     return { in: true, champ: false, depth: Math.min(0.95, (last + 1) / Math.max(1, t.rounds.length)) };
   }
 
+  /* 선수단 전력 점수(0~10): 주전 3명의 평균 능력치를 C급 하한 ~ S급 상한 구간에 대응 */
+  function squadPts(G) {
+    try {
+      const ovr = ((G.club && G.club.roster) || []).map(id => Pros.get(G, id)).filter(Boolean).map(p => p.ovr).sort((a, b) => b - a).slice(0, 3);
+      if (!ovr.length) return 0;
+      const g = CONFIG.pro.grades, lo = g.C.ovr[0], hi = g.S.ovr[1];
+      return clamp((ovr.reduce((a, b) => a + b, 0) / ovr.length - lo) / Math.max(1, hi - lo), 0, 1) * 10;
+    } catch (e) { return 0; }
+  }
+
   /* 감독 가치(0~100): 우승 실적이 가장 크게 반영됩니다.
      평판은 최대 25점, 정규시즌 순위 최대 20점이고, 리그(플레이오프) 우승 28 · MSI 우승 24 · 월드 우승 36점이 붙습니다. 성적 합계에는 0.9를 곱합니다.
      우승이 하나도 없으면 상한 62점(최대 2팀), 우승 1회는 상한 85점이라 3팀 제안은 우승을 여러 번 해야 나옵니다. */
   function merit(G) {
     const rank = League.rankOf(G, 'player'), rep = (G.rep && typeof G.rep.v === 'number') ? G.rep.v : 50;
-    const rankPts = [20, 17, 14, 11, 8, 6, 4, 3, 1.5, 1, 0, 0][Math.max(0, Math.min(11, rank - 1))];
+    const rankPts = [26, 22, 18, 14, 10, 7, 5, 3.5, 2, 1, 0, 0][Math.max(0, Math.min(11, rank - 1))];
     const po = tourResult(G.playoff), ms = tourResult(G.msi), wd = tourResult(G.worlds);
-    let perf = rankPts;
+    let perf = rankPts + squadPts(G);                              // 정규시즌 순위 + 선수단 전력(최대 10점)
     if (po.in) perf += po.champ ? 28 : Math.round(po.depth * 4);
     if (ms.in) perf += ms.champ ? 24 : 2 + Math.round(ms.depth * 3);
     if (wd.in) perf += wd.champ ? 36 : 4 + Math.round(wd.depth * 6);
     const titles = [po.champ ? '리그 우승' : null, ms.champ ? 'MSI 우승' : null, wd.champ ? '월드 챔피언십 우승' : null].filter(Boolean);
     let val = Math.round(rep * 0.25 + perf * 0.9);
-    val = Math.min(val, titles.length === 0 ? 62 : titles.length === 1 ? 85 : 100);
+    val = Math.min(val, titles.length === 0 ? (rank <= 2 ? 70 : 62) : titles.length === 1 ? 85 : 100);   // 우승이 없어도 상위권이면 상한을 조금 높임
     return { value: Math.max(0, Math.min(100, val)), rank, rep, perf, titles };
   }
 
   function offerCount(m, rank, rep) {
     if (rank >= 11 && rep < 40) return 0;                         // 최하위권 + 나쁜 평판은 제안 없음
-    const v = m.value, r = Math.random();
-    if (v < 18) return 0;
-    if (v < 40) return r < 0.5 ? 0 : 1;
-    if (v < 55) return 1;
-    if (v < 68) return r < 0.5 ? 1 : 2;
-    if (v < 80) return 2;
-    if (v < 90) return r < 0.6 ? 2 : 3;
-    return 3;
+    const v = m.value, two = (a, b) => a + (Math.random() < 0.5 ? 0 : b - a);
+    let n;
+    if (v < 18) n = 0;
+    else if (v < 40) n = two(2, 3);
+    else if (v < 55) n = two(3, 4);
+    else if (v < 68) n = two(4, 5);
+    else n = two(5, 6);                                           // 일반적으로 5~6팀이 제안
+    const floor = (m.titles.length >= 1 || rank <= 3) ? two(5, 6) : rank <= 5 ? 3 : 0;   // 우승·상위권은 5~6팀 보장
+    return Math.max(n, floor);
   }
 
-  /* 제안 생성: 감독 가치에 가까운 수준의 팀이 가중 추첨됩니다 (현재 팀은 제외) */
+  /* 제안 생성: 감독 가치에 가까운 수준의 팀이 가중 추첨됩니다 (현재 팀은 제외).
+     성적이 좋을수록 상위 구단까지 후보가 넓어지고, 상위권 감독은 더 높은 리그의 제안이 최소 1팀 포함됩니다.
+     승격 단계 제한은 없습니다 — 성적만 받쳐주면 몇 단계 위 리그의 팀이든 제안이 올 수 있습니다. */
   function generate(G) {
-    const m = merit(G), n = offerCount(m, m.rank, m.rep), pool = [];
+    const m = merit(G), n = offerCount(m, m.rank, m.rep), ord = CONFIG.club.promotion.order, curI = ord.indexOf(G.leagueId);
+    const elite = m.value >= 88 || m.titles.length >= 2 || (m.titles.length >= 1 && m.rank <= 2 && m.value >= 80);
+    const stretch = 12 + clamp((m.value - 50) * 0.5, 0, 25);
+    const pool = [], all = [];
     LG().forEach(l => l.teams.forEach((name, i) => {
       if (l.id === G.leagueId && name === G.baseTeam) return;
-      const ord = CONFIG.club.promotion.order; if (ord.indexOf(l.id) - ord.indexOf(G.leagueId) > CONFIG.club.promotion.maxStep) return;   // 한 번에 한 단계 초과 승격 제안은 오지 않음
-      const lv = clubLevel(l.id, name), d = lv - (m.value - 5);
-      if (lv > m.value + 12 || lv < m.value - 45) return;
-      pool.push({ lg: l.id, team: name, i, level: lv, w: Math.exp(-Math.pow(d / 18, 2)) + 0.02 });
+      const li = ord.indexOf(l.id);
+      const lv = clubLevel(l.id, name), up = li > curI, c = { lg: l.id, team: name, i, level: lv, up };
+      all.push(c);
+      if (lv > m.value + stretch || lv < m.value - 50) return;
+      // 상위 리그는 멀리 떨어질수록 조금씩 드물게
+      c.w = up ? (Math.exp(-Math.pow((lv - (m.value + 3)) / 22, 2)) + 0.03) * Math.pow(0.7, li - curI - 1) : Math.exp(-Math.pow((lv - (m.value - 5)) / 18, 2)) + 0.02;
+      pool.push(c);
     }));
-    const offers = [];
-    while (offers.length < n && pool.length) {
-      const sum = pool.reduce((s, x) => s + x.w, 0); let r = Math.random() * sum, k = 0;
-      for (; k < pool.length - 1; k++) { r -= pool[k].w; if (r <= 0) break; }
-      const c = pool.splice(k, 1)[0];
-      offers.push({ lg: c.lg, team: c.team, i: c.i, tier: teamTier(c.lg, c.team), level: Math.round(c.level) });
+    const draw = list => {
+      const sum = list.reduce((a, x) => a + x.w, 0); let r = Math.random() * sum, k = 0;
+      for (; k < list.length - 1; k++) { r -= list[k].w; if (r <= 0) break; }
+      const c = list.splice(k, 1)[0], pi = pool.indexOf(c); if (pi >= 0) pool.splice(pi, 1);
+      return c;
+    };
+    const picked = [];
+    const upPool = pool.filter(x => x.up);
+    const forceUp = n > 0 && upPool.length && (elite || (m.value >= 35 && m.rank <= 4 && Math.random() < clamp((m.value - 45) / 35 + (m.rank <= 2 ? 0.45 : 0), 0, 1)));
+    if (forceUp) {                                                   // 상위 리그 제안 슬롯 (정상급 감독·제안 4팀 이상이면 2팀)
+      picked.push(draw(upPool));
+      if ((elite || m.value >= 70) && n >= 4 && upPool.length) picked.push(draw(upPool));
     }
+    while (picked.length < n && pool.length) picked.push(draw(pool));
+    if (picked.length < n) {                                          // 후보가 모자라면 수준이 가장 가까운 팀으로 보충
+      all.filter(c => !picked.includes(c)).sort((a, b) => Math.abs(a.level - (m.value - 5)) - Math.abs(b.level - (m.value - 5)))
+        .slice(0, n - picked.length).forEach(c => picked.push(c));
+    }
+    const offers = picked.map(c => ({ lg: c.lg, team: c.team, i: c.i, tier: teamTier(c.lg, c.team), level: Math.round(c.level), up: !!c.up }));
     offers.sort((a, b) => b.level - a.level);
     G.scout = { season: G.season, merit: m.value, rank: m.rank, rep: m.rep, titles: m.titles, offers, done: false };
     return G.scout;

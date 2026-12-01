@@ -2,18 +2,19 @@
    R(기준값)와 CAUSE(원인 문구) 표만 고치면 판정이 바뀝니다. 기록은 G.report = { season, rows } 에 저장됩니다. */
 
 const Report = (() => {
-  const R = { keep: 300, min: 3, gapBad: -3, counterBad: 0.45, killGap: 3, dropGap: 3, depRatio: 0.8, deaths: 5, lead: 4, lowForm: 45, lowMental: 55, luckExp: 0.55 };
+  const R = { keep: 300, min: 3, gapBad: -3, counterBad: 0.45, killGap: 3, dropGap: 3, depRatio: 0.8, deaths: 5, solo: 3, lead: 4, lowForm: 45, lowMental: 55, luckExp: 0.55 };
   const KIND = { league: '정규', playoff: '플레이오프', msi: 'MSI', worlds: '월드' };
   const CAUSE = {
     power:   ['선수 전력 열세', '상대 선발의 능력치·폼이 더 높았습니다. 선수 영입·성장·컨디션 관리가 가장 직접적인 해법입니다.'],
     counter: ['상성 불리', '픽한 파이터들이 상대 조합에게 누적 승률이 낮았습니다. 밴과 픽 순서를 바꿔볼 만합니다.'],
     boss:    ['보스 경쟁 패배', '보스 처치 횟수에서 밀렸습니다. 보스 태도·궁 운용·합류 타이밍을 확인하세요.'],
-    kills:   ['교전 열세', '킬 수 차이가 크게 벌어졌습니다. 교전 성향·진형(분산 여부)을 점검하세요.'],
+    kills:   ['교전 열세', '킬 수 차이가 크게 벌어졌습니다. 교전 성향·진형을 점검하고, 위험할 땐 경기 중 \'뭉쳐 싸우기\'를 써 보세요.'],
+    solo:    ['단독 교전 데스', '아군과 떨어진 채 쓰러진 횟수가 많았습니다. 진형을 \'집결\'로 하거나 경기 중 \'뭉쳐 싸우기\'를 쓰고, 표적·거리 감각이 과감하지 않은지 점검하세요.'],
     carry:   ['코어 운반자 손실', '코어를 든 채 쓰러져 떨군 코어가 상대보다 많았습니다. 진형과 제출 리듬(가득/수시)을 점검하세요.'],
     deposit: ['제출 점수 부족', '제출로 쌓은 점수가 상대보다 적었습니다. 제출 리듬과 활동 영역을 점검하세요.'],
-    collapse:['앞서다 역전패', '리드를 잡고도 뒤집혔습니다. 리드 때의 제출·수비 운영이 흔들렸을 수 있습니다.'],
+    collapse:['앞서다 역전패', '리드를 잡고도 뒤집혔습니다. 앞서도 코어 수집과 보스 견제를 멈추지 말고, 큰 코어는 빨리 제출했는지 확인하세요. 경기 중 \'안전 수집\'이 도움이 됩니다.'],
     sudden:  ['서든데스 패배', '동점에서 서든데스에 갔다가 졌습니다. 마지막 교전 대응이 약했습니다.'],
-    deaths:  ['특정 선수 데스 과다', '한 선수가 너무 자주 쓰러졌습니다. 포지션·표적 성향·거리 감각을 조정해 보세요.'],
+    deaths:  ['특정 선수 데스 과다', '한 선수가 너무 자주 쓰러졌습니다. 포지션·표적 성향·거리 감각을 조정하거나, 그 선수에게 \'호위\' 지시를 줘 보세요.'],
     luck:    ['운(변동)', '전력·조합상 불리하지 않았는데 졌습니다. 표본이 쌓이면 평균으로 돌아오는 경우가 많습니다.'],
     unknown: ['원인 불분명', '뚜렷한 원인 신호가 잡히지 않았습니다.']
   };
@@ -60,7 +61,7 @@ const Report = (() => {
         row.g = {
           kd: [rec.kills.filter(k => k.kt === me).length, rec.kills.filter(k => k.kt === op).length], first: rec.first ? (rec.first.kt === me ? 1 : rec.first.kt === op ? -1 : 0) : 0,
           boss: [bk[me] || 0, bk[op] || 0], flips: rec.flips.length, lastFlipOpp: rec.flips.length ? rec.flips[rec.flips.length - 1].team === op : false, led,
-          drop: [teamSum(rec, me, 'drop'), teamSum(rec, op, 'drop')], dep: [teamSum(rec, me, 'deposit'), teamSum(rec, op, 'deposit')], maxDeaths: Math.max(0, ...deaths), sudden: !!res.sudden
+          drop: [teamSum(rec, me, 'drop'), teamSum(rec, op, 'drop')], dep: [teamSum(rec, me, 'deposit'), teamSum(rec, op, 'deposit')], maxDeaths: Math.max(0, ...deaths), solo: [rec.kills.filter(k => k.vt === me && k.iso).length, rec.kills.filter(k => k.vt === op && k.iso).length], sudden: !!res.sudden
         };
       }
       row.q = ++S.seq; S.rows.push(row);
@@ -87,6 +88,7 @@ const Report = (() => {
       if (g.led >= R.lead && g.lastFlipOpp) out.push('collapse');
       if (g.sudden) out.push('sudden');
       if (g.maxDeaths >= R.deaths) out.push('deaths');
+      if (g.solo && g.solo[0] >= R.solo && g.solo[0] > g.solo[1]) out.push('solo');
     }
     if (!out.length) out.push(r.fast && r.exp >= R.luckExp ? 'luck' : 'unknown');
     return out;
@@ -397,7 +399,7 @@ const Report = (() => {
       ${mu ? `<table class="tbl small"><thead><tr><th>내 파이터 → 상대 조합</th><th>상성</th><th>이유</th></tr></thead><tbody>${mu.mine.map(mrow).join('')}</tbody></table><table class="tbl small"><thead><tr><th>상대 파이터 → 내 조합</th><th>상성</th><th>이유</th></tr></thead><tbody>${mu.theirs.map(mrow).join('')}</tbody></table><ul class="lm-ul"><li class="${mu.mk >= mu.tk ? 'ok' : 'bad'}">조합 종합 상성: 내 ${r2(mu.mk)} vs 상대 ${r2(mu.tk)} — ${mu.mk >= mu.tk * 1.05 ? '밴픽 상성은 우리 쪽이 유리했습니다' : mu.mk * 1.05 <= mu.tk ? '밴픽 상성은 상대가 유리했습니다' : '상성은 비슷했습니다'}</li></ul>` : ''}`));
     const axes = (CONFIG.tactics.team || []).filter(c => CONFIG.tactics.pre.team.includes(c.id)), mineT = ((typeof MyData !== 'undefined' && MyData.get(G).tac) || {});
     if (L && L.tac && axes.length) {
-      const on = (c, id) => { const o = c.options.find(x => x.id === id); return o ? o.name : '-'; }, OC = CONFIG.orders || {}, oname = id => { const d = (OC.team || []).concat(OC.unit || []).find(x => x.id === id); return d ? d.name : id; };
+      const on = (c, id) => { const o = c.options.find(x => x.id === id); return o ? o.name : '-'; }, OC = CONFIG.orders || {}, oname = id => { const d = (OC.team || []).concat(OC.unit || []).find(x => x.id === id); return d ? d.name : '이전 지시'; };
       const od = L.od.filter(o => o[1] === 0), od1 = L.od.filter(o => o[1] === 1), cats = (CONFIG.tactics.categories || []).filter(c => CONFIG.tactics.pre.slot && CONFIG.tactics.pre.slot.includes(c.id));
       const slotTxt = i => (L.sl && L.sl[0][i] ? cats.map(c => { const id = L.sl[0][i][c.id], o = c.options.find(x => x.id === id); return id && id !== c.neutral && o ? `${c.name} ${o.name}` : ''; }).filter(Boolean).join(' · ') : '');
       P.push(H.panel('전술 · 지휘', '내 누적 승률은 이 경기까지 포함한 내 팀 기록', `<table class="tbl small"><thead><tr><th>축</th><th>내 설정</th><th>내 누적</th><th>상대 설정</th></tr></thead><tbody>${axes.map(c => { const mid = L.tac[0][c.id], rc = (mineT[c.id] || {})[mid], w = rc && rc[0] ? Math.round(rc[1] / rc[0] * 100) : null; return `<tr><td>${c.name}</td><td>${on(c, mid)}</td><td class="${rc && rc[0] >= 4 && w < 40 ? 'bad' : ''}">${rc && rc[0] ? `${rc[1]}/${rc[0]}경기 ${w}%` : '-'}</td><td>${on(c, L.tac[1][c.id])}</td></tr>`; }).join('')}</tbody></table>

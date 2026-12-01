@@ -3,7 +3,7 @@
 (() => {
   const FD = CONFIG.fighters;
 
-  const { foeIn, anyIn, clusterPick, hit, beam, lineEnd, cone, ring, dashTo, lock } = FKit;
+  const { foeIn, anyIn, clusterPick, weakFoe, hit, beam, lineEnd, cone, ring, dashTo, lock } = FKit;
   const air = (b, u, e, d) => { if (!e.alive || e.st.some(s => s.ccImmune || s.invuln)) return; b.buff(e, 'airborne', d, { name: '에어본', good: false, f: { stun: true }, src: u }); };
   const barrier = (b, u, x, y, r, hp, dur, color) => b.zone({ x, y, r, dur, owner: u, kind: 'barrier', color, hpS: hp });
   const hurtAlly = (b, u, al, r) => b.lowest(al.filter(a => a !== u && a.hp < a.maxHp * 0.6 && b.dist(u, a) <= r));
@@ -91,9 +91,9 @@
         } }
     ],
     ult: { id: 'sl_ult', name: '폭열', cd: 36, range: 45, move: true, sfx: 'dash', desc: '지정 위치로 불이 되어 날아가 피해를 줍니다. 적을 처치하면 한 번 더 사용할 수 있습니다.',
-      plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 45)); return t ? { t } : null; },
+      plan: weakFoe(45),
       cast(b, u, pl) { return boom(b, u, pl.t, 1); },
-      recast: { move: true, plan: (b, u, en) => { const t = b.lowest(en.filter(e => b.dist(u, e) <= 45)); return t ? { t } : null; }, cast(b, u, pl) { boom(b, u, pl.t, 0.9); } } }
+      recast: { move: true, plan: weakFoe(45), cast(b, u, pl) { boom(b, u, pl.t, 0.9); } } }
   };
   function boom(b, u, t, k) {
     b.blink(u, t.x, t.y + 3); ring(b, t.x, t.y, 9, '#fb923c'); let killed = false;
@@ -582,7 +582,7 @@
       onHurt(b, u, src, res) { if (res.type === 'magic') b.buff(u, 'battery', 3, { name: '배터리 충전', mul: { spd: 1.3 }, quiet: true }); } },
     skills: [
       { id: 'ac_s1', name: '홀로그램퍼즈', cost: 40, cd: 10, range: 30, sfx: 'debuff', desc: '지정한 적을 속박시킵니다.',
-        plan: (b, u, en) => { const l = en.filter(e => b.dist(u, e) <= 30 && !e.st.some(s => s.root)); const bl = l.filter(e => e.role.backline); const t = b.nearest(u, bl.length ? bl : l); return t ? { t } : null; },
+        plan: weakFoe(30, 0, e => !e.st.some(s => s.root)),
         cast(b, u, pl) { beam(b, u, pl.t.x, pl.t.y, 2, '#60a5fa'); b.cc(u, pl.t, 'root', 2.2); hit(b, u, pl.t, 'magic', b.raw(u, 20, 0, 0.3), '홀로그램퍼즈'); } },
       { id: 'ac_s2', name: '전기채찍', cost: 40, cd: 9, range: 14, sfx: 'aoe', desc: '전기를 휘둘러 피해를 주고, 그 자리에 전기를 잠시(6초) 남깁니다. 적이 밟으면 기절합니다.', plan: foeIn(14),
         cast(b, u, pl) {
