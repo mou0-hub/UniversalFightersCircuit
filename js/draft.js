@@ -240,7 +240,13 @@ const Draft = (() => {
         return likely * thr * metaK(G, i) * (ideal.includes(i) ? DEEP.own : 1);
       });
     }
-    return wpick(avail, score.map(x => Math.pow(Math.max(x, 1e-4), DEEP.sharp)));
+    return wpick(avail, score.map(x => Math.pow(Math.max(x, 1e-4), ctx.sharp || DEEP.sharp)));
+  }
+  /* 고도화 밴픽(AI 팀 공용): smartChoose 에 리그 난이도별 날카로움을 씌움. 조합·스킬셋·상대 조합을 읽되 hist(누적 통계)는 쓰지 않아 데이터가 스스로를 강화하지 않음 */
+  const DEEP_LV = { easy: 0.6, normal: 0.8, hard: 1, master: 1.1 };
+  function deepChoose(d, team, tm, usage, ctx) {
+    ctx = ctx || {};
+    return smartChoose(d, team, tm, usage, Object.assign({}, ctx, { sharp: DEEP.sharp * (DEEP_LV[tm && tm.level] || 1) }));
   }
   /* 슬롯 역할 추천 (내 조합 × 상대 조합) */
   const ROLES = ['vanguard', 'collector', 'hunter', 'guard', 'carry'];
@@ -316,7 +322,9 @@ const Draft = (() => {
       opp = {
         tags: oppTags(A),
         picks: opPicks.map(id => { const f = feat(id); return { id, notes: traits(f), weak: weakness(f), counters: rank(view(null, [id], []), 0.55, null, 2, id).filter(x => x.s > 1.08) }; }),
-        recs: rank(A, 1, myPicks.length < 3 ? f => comp(f, mineF, left) : null, 4).filter(x => x.s > 1.05)
+        recs: (typeof Analyst !== 'undefined'
+          ? avail.map(c => { const x = Analyst.fit(c, myPicks, opPicks); return { id: c, s: x.s, why: x.why.length ? x.why.slice(0, 3) : ['종합 상성이 유리'] }; }).sort((a, b) => b.s - a.s).slice(0, 4)
+          : rank(A, 1, myPicks.length < 3 ? f => comp(f, mineF, left) : null, 4)).filter(x => x.s > 1.05)
       };
     }
     let threat = null;
@@ -328,20 +336,29 @@ const Draft = (() => {
           return { id, state, threats: state === 'ok' ? rank(view(null, [id], []), 0.55, null, 2, id).filter(x => x.s > 1.1) : [] };
         })
       } : null).filter(Boolean);
-      threat = { rows, ban: rank(view(me, myPicks, tk), 1, null, 3).filter(x => x.s > 1.05) };
+      const ours = myPicks.length ? myPicks : me.slots.map(s => s && s.favs[0]).filter(Boolean), K = kitSum(ours, null, []);
+      threat = { rows, ban: rank(view(me, myPicks, tk), 1, null, 3).filter(x => x.s > 1.05).map(x => {
+        if (typeof Analyst === 'undefined') return x;
+        const kw = Analyst.kitWhy(x.id, null, K).map(t => t.replace(/상대/g, '우리'));
+        return { ...x, why: kw.concat(x.why).slice(0, 3) };
+      }) };
     }
     const mineTurn = cur.team === team;
     let say;
     if (mineTurn && cur.type === 'ban') say = threat && threat.ban.length ? `밴 차례예요. 우리 주력에게 가장 위협적인 파이터는 "${fname(threat.ban[0].id)}"입니다 — ${threat.ban[0].why[0]}.` : '밴 차례예요. 뚜렷한 위협은 없으니 상대가 아끼는 파이터를 노려 보세요.';
     else if (mineTurn) say = opp ? `상대는 ${opp.tags.join(', ')} 조합이에요.${opp.recs.length ? ` "${fname(opp.recs[0].id)}" 어떨까요? ${opp.recs[0].why[0]}.` : ''}` : '아직 상대 픽이 없어요. 전열·후열 균형부터 맞춰 보세요.';
     else say = threat ? '상대 차례예요. 우리 주력을 노릴 수 있는 파이터를 미리 확인해 두세요.' : '상대가 고르는 중이에요.';
-    return { say, opp, threat };
+    let combo = [];
+    if (typeof Analyst !== 'undefined' && myPicks.length >= 2 && opPicks.length) {
+      try { combo = Analyst.notes(myPicks, opPicks).filter(n => myPicks.length >= 3 || (n.k !== 'front' && n.k !== 'hp')).sort((a, b) => (a.t === 'bad' ? 0 : 1) - (b.t === 'bad' ? 0 : 1)).slice(0, 4); } catch (e) { combo = []; }
+    }
+    return { say, opp, threat, combo };
   }
 
   /* 전부 AI 인 경기를 즉시 결정 → [[ids],[ids]] (G 를 주면 선수 선호/메타까지 반영) */
   function auto(teamA, teamB, G) {
     const d = create(), tms = [teamA, teamB];
-    while (!d.done) { const c = current(d); apply(d, aiChoose(d, c.team, tms[c.team], null, { G, opp: tms[1 - c.team] })); }
+    while (!d.done) { const c = current(d); apply(d, deepChoose(d, c.team, tms[c.team], null, { G, opp: tms[1 - c.team] })); }
     return d.picks;
   }
 
@@ -362,5 +379,5 @@ const Draft = (() => {
   }
   const favorites = n => { const a = ids().slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 
-  return { create, current, taken, banned, apply, aiChoose, smartChoose, planRoles, kitOf, feat, auto, profile, learn, analyze, matchup, neutralTactic, presetTactic, aiTactic, favorites };
+  return { create, current, taken, banned, apply, aiChoose, smartChoose, deepChoose, planRoles, kitOf, kitSum, kitFit, counter, comp, view, skTags, feat, auto, profile, learn, analyze, matchup, neutralTactic, presetTactic, aiTactic, favorites };
 })();

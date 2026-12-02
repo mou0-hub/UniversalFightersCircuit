@@ -24,6 +24,7 @@ const Game = {
       G.slotTactics = prev.slotTactics || Draft.neutralSlots(); G.slotRole = prev.slotRole || ['auto', 'auto', 'auto']; G.slotPreset = prev.slotPreset || null;
       G.strategy = prev.strategy; G.usage = prev.usage; G.totals = prev.totals; G.bestStreak = prev.bestStreak; G.stats = prev.stats; G.mine = prev.mine; G.mgr = prev.mgr;
     }
+    if (!prev) Object.assign(G, this.keptData() || {});
     G.news = prev && prev.news ? prev.news : []; G.rep = (prev && prev.rep) || { v: 50, peak: 50, last: 0 }; this.G = G;
     let initOpts = {};
     if (prev && prev.club && carryIds && prev.phase === 'seasonEnd') {
@@ -47,6 +48,12 @@ const Game = {
     League.newSeason(G); News.seasonStart(G, League.when(G)); this.match = null; this.draft = null; this.battleOn = false; clearTimeout(this.aiTimer);
     this.save(); UI.closeModal(); UI.go('league'); UI.toast(`${lg.name} 리그 · ${teamName} 감독으로 부임했습니다.`, 'good');
   },
+  keepData() {
+    const G = this.G; if (!G) return;
+    const k = {}; CONFIG.game.keepOnReset.forEach(f => { if (G[f] != null) k[f] = G[f]; });
+    try { localStorage.setItem(CONFIG.game.keepKey, JSON.stringify(k)); } catch (e) { /* noop */ }
+  },
+  keptData() { try { return JSON.parse(localStorage.getItem(CONFIG.game.keepKey)); } catch (e) { return null; } },
   save() { try { localStorage.setItem(CONFIG.game.saveKey, JSON.stringify(this.G)); } catch (e) { /* 저장 불가 환경은 무시 */ } },
   /* 세이브에 저장된 파이터 id 중 현재 목록에 없는 것(파일 교체·삭제)을 정리 */
   fixFighterRefs(s) {
@@ -144,7 +151,7 @@ const Game = {
     this.aiTimer = setTimeout(() => {
       const c = Draft.current(d); if (!c || c.team === this.match.pIdx || this.draft !== d) return;
       const tid = this.match.teams[c.team].id, tm = League.team(this.G, tid);
-      Draft.apply(d, Draft.aiChoose(d, c.team, tm, this.G.usage, { G: this.G, opp: League.team(this.G, this.match.teams[1 - c.team].id) })); Sound.play('click');
+      Draft.apply(d, Draft.deepChoose(d, c.team, tm, this.G.usage, { G: this.G, opp: League.team(this.G, this.match.teams[1 - c.team].id) })); Sound.play('click');
       this.runAi();
     }, CONFIG.draft.aiDelayMs);
   },
@@ -348,11 +355,12 @@ const Game = {
     if (kind === 'season') { m = League.playerMatch(g); kind = 'league'; }
     else if (this.isTour(kind)) { t = g[kind]; m = League.tourPlayerMatch(t); rule = t.rule; }
     if (!m) throw new Error('진행할 경기를 찾지 못했습니다.');
-    const M = { kind, m, t, rule, label: '', pIdx: m.a === 'player' ? 0 : 1, teams: [m.a, m.b].map(id => ({ id, name: League.name(g, id) })) };
+    const label = `${League.fmtDate(League.when(g))} · ${kind === 'league' ? `정규시즌 ${g.league.round + 1}라운드` : `${t.name} ${League.roundName(t, t.roundIdx)}`}${t && m.bo > 1 ? ' · ' + League.seriesLabel(m, 'player') : ''}`;
+    const M = { kind, m, t, rule, label, pIdx: m.a === 'player' ? 0 : 1, teams: [m.a, m.b].map(id => ({ id, name: League.name(g, id) })) };
     const d = Draft.create(t ? League.fearlessOf(m) : null);
     while (!d.done) {
       const c = Draft.current(d), tid = M.teams[c.team].id, oid = M.teams[1 - c.team].id;
-      if (!(tid === 'player' && Draft.apply(d, this.skipPick(g, d, c.team, oid)))) Draft.apply(d, Draft.aiChoose(d, c.team, League.team(g, tid), g.usage, { G: g, opp: League.team(g, oid) }));
+      if (!(tid === 'player' && Draft.apply(d, this.skipPick(g, d, c.team, oid)))) Draft.apply(d, Draft.deepChoose(d, c.team, League.team(g, tid), g.usage, { G: g, opp: League.team(g, oid) }));
     }
     M.picks = d.picks; M.bans = d.bans; this.match = M; this.draft = d;
     M.picks[M.pIdx].forEach(f => { g.usage[f] = (g.usage[f] || 0) + 1; });
@@ -364,12 +372,29 @@ const Game = {
       }
       else { const ai = Draft.aiTeam(League.team(g, tm.id).level || g.difficulty, tm.fighters, d.picks[1 - i]); tm.tactics = ai.tactics; tm.strategy = ai.strategy; tm.cmd = League.team(g, tm.id).level || g.difficulty; }
     });
+    let info;
     if (League.isFast()) {                                                                    // 건너뛰기: AI 경기와 같은 전력 기반 확률로 처리
       const res = League.quickResult(g, M.m.a, M.m.b, d.picks), mo = M.teams[M.pIdx].moods || [];
       res.units.forEach(u => { if (u.team === M.pIdx && mo[u.slot] && mo[u.slot].nick) u.nick = mo[u.slot].nick; });      // 선수별 기록(내 데이터)에 경기 수가 잡히도록
-      this.finishMatch(res);
-    } else this.finishMatch(Battle.simulate(M.teams, rule));
+      info = this.finishMatch(res);
+    } else info = this.finishMatch(Battle.simulate(M.teams, rule));
     this.match = null; this.draft = null;
+    return info;
+  },
+  /* 한 경기 스킵: 다음 내 경기 하나만 실제 밴픽 → 실제 전투 시뮬(내 팀도 AI 운영)로 바로 진행하고 결과 창을 띄웁니다 */
+  skipOneMatch() {
+    const g = this.G;
+    if (!g || g.phase === 'seasonEnd' || this.battleOn || this.auto) return;
+    if (!Club.ready(g)) { UI.toast('프로게이머 3명을 라인업(1·2·3번)에 배치해야 합니다.', 'warn'); UI.go('club'); return; }
+    clearTimeout(this.aiTimer); this.draft = null; this.match = null;
+    UI.toast('경기를 시뮬레이션하는 중…');
+    setTimeout(() => {
+      const real = this.autoReal; let info = null;
+      this.autoReal = true; League.setFast(false);
+      try { info = this.autoMatch(); } catch (e) { console.error(e); UI.toast('경기 진행 중 오류: ' + e.message, 'warn'); }
+      this.autoReal = real; this.match = null; this.draft = null; this.save(); UI.status(); UI.go('league');
+      if (info) { UI.showResult(info); Sound.result(info); }
+    }, 60);
   },
   async autoSeason() {
     const g = this.G;
@@ -410,7 +435,8 @@ const Game = {
     },
     advance() { if (this.G.phase === 'seasonEnd') UI.showSummary(); else this.openMatch(); },
     skipSeason() { this.autoSeason(); },
-    skipCmdToggle() { Arena.setSkipCmd(!Arena.skipCmd()); const t = '건너뛰기 자동지시: ' + (Arena.skipCmd() ? '사용' : '안 함'); document.querySelectorAll('[data-act="skipCmdToggle"]').forEach(b => { b.textContent = t; }); },
+    skipOne() { this.skipOneMatch(); },
+    skipCmdToggle() { const on = !Arena.skipCmd(); Arena.setSkipCmd(on); document.querySelectorAll('[data-act="skipCmdToggle"]').forEach(b => { b.classList.toggle('on', on); b.textContent = '자동지시 ' + (on ? 'ON' : 'OFF'); }); },
     leagueTab(el) { UI.setLeagueTab(el.dataset.tab); },
     roleFilter(el) { UI.setRoleFilter(el.dataset.role); },
     closeModal() { UI.closeModal(); UI.refresh(); },
@@ -491,9 +517,18 @@ const Game = {
     nextSeason() { this.nextSeason(); },
     toSelect() { UI.closeModal(); UI.go('select'); },
     reset() {
-      if (!confirm('트로피를 포함한 모든 진행 상황이 삭제됩니다. 계속할까요?')) return;
+      UI.modal(`<div class="rs-pick"><h3>게임 초기화</h3>
+        <p>트로피·시즌 기록·팀 진행 상황이 삭제됩니다.</p>
+        <p class="note">통계를 남기면 캐릭터 승률·상성·팀/리그 선호도·밴픽률·전술 통계가 그대로 유지됩니다.</p>
+        <div class="modal-actions"><button class="btn primary" data-act="resetDo" data-keep="1">통계 남기고 초기화</button><button class="btn" data-act="resetDo" data-keep="0">전체 초기화</button><button class="btn ghost" data-act="closeModal">취소</button></div></div>`, 'tm-box', true);
+    },
+    resetDo(el) {
+      const keep = el.dataset.keep === '1';
+      if (!keep && !confirm('통계를 포함한 모든 데이터가 삭제됩니다. 계속할까요?')) return;
+      if (keep) this.keepData();
+      else { try { localStorage.removeItem(CONFIG.game.keepKey); } catch (e) { /* noop */ } }
       try { localStorage.removeItem(CONFIG.game.saveKey); } catch (e) { /* noop */ }
-      clearTimeout(this.aiTimer); this.G = null; this.match = null; this.draft = null; this.battleOn = false; UI.closeModal(); UI.go('select'); UI.toast('초기화했습니다. 리그를 선택하세요.', 'info');
+      clearTimeout(this.aiTimer); this.G = null; this.match = null; this.draft = null; this.battleOn = false; UI.closeModal(); UI.go('select'); UI.toast(keep ? '초기화했습니다. 통계는 유지됩니다. 리그를 선택하세요.' : '전체 초기화했습니다. 리그를 선택하세요.', 'info');
     }
   }
 };

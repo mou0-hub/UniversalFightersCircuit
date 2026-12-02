@@ -107,6 +107,16 @@ const Scout = (() => {
       all.filter(c => !picked.includes(c)).sort((a, b) => Math.abs(a.level - (m.value - 5)) - Math.abs(b.level - (m.value - 5)))
         .slice(0, n - picked.length).forEach(c => picked.push(c));
     }
+        /* 성적이 좋으면(감독 평가 55점↑ · 3위 이내 · 우승 경험) 모든 리그에서 최소 1팀은 제안 보장
+       — 하위 리그·하위 팀이어도 해당 리그에서 내 수준과 가장 가까운 팀이 온다 */
+    const good = m.value >= 55 || m.rank <= 3 || m.titles.length >= 1;
+    if (good) LG().forEach(l => {
+      if (picked.some(c => c.lg === l.id)) return;
+      const tgt = m.value - 5;
+      const c = all.filter(x => x.lg === l.id && !picked.includes(x))
+        .sort((a, b) => Math.abs(a.level - tgt) - Math.abs(b.level - tgt) || Math.random() - 0.5)[0];
+      if (c) picked.push(c);
+    });
     const offers = picked.map(c => ({ lg: c.lg, team: c.team, i: c.i, tier: teamTier(c.lg, c.team), level: Math.round(c.level), up: !!c.up }));
     offers.sort((a, b) => b.level - a.level);
     G.scout = { season: G.season, merit: m.value, rank: m.rank, rep: m.rep, titles: m.titles, offers, done: false };
@@ -199,11 +209,40 @@ const Scout = (() => {
     return { F, raw };
   }
 
+  /* 스킬 구성 보정: 돌진 성향·능력치 우위만으로 적극 운영을 고르지 않도록, 제어·탈출·체력·전열 같은 실제 구성으로 교전 적합도를 가감 */
+  const hpSum = ids => ids.reduce((a, i) => a + ((FDX(i) && FDX(i).stats && FDX(i).stats.hp) || 0), 0);
+  function kitCtx(my, opp) {
+    my = (my || []).filter(FDX); opp = (opp || []).filter(FDX); if (!my.length || !opp.length) return null;
+    const M = Draft.kitSum(my, null, []), O = Draft.kitSum(opp, null, []), fs = my.map(Draft.feat), hr = hpSum(my) / Math.max(1, hpSum(opp)), R = [], E = [];
+    const rk = (v, t) => R.push({ v, t }), ed = (v, t) => E.push({ v, t }), w = (ids, k) => Analyst.who(ids, k);
+    if (O.cc >= 2.5 && M.esc + M.shield < 1) rk(0.5, `상대 제어(${w(opp, 'cc')})에 맞설 탈출·보호막이 없어 먼저 붙으면 잡힙니다`);
+    if (O.gap >= 2 && fs.some(f => f.back && f.hp < 780) && M.peel + M.shield + M.cc < 1.5) rk(0.5, `상대 돌진(${w(opp, 'gap')})에 우리 후열이 약해, 앞으로 나가면 후열이 먼저 터집니다`);
+    if (hr < 0.9) rk(0.4, `총 체력이 상대의 ${Math.round(hr * 100)}%라 정면 교전이 길어지면 밀립니다`);
+    if (O.heal + O.shield >= 2.5 && M.fin + M.anti < 1) rk(0.35, `상대 회복·보호막(${w(opp, 'heal') || w(opp, 'shield')})이 두터운데 결정타·치유 감소가 없어 딜이 소모됩니다`);
+    if (!fs.some(f => f.front || f.tank)) rk(0.4, '우리 조합에 전열이 없어 교전 시작과 함께 후열이 노출됩니다');
+    if (M.cc < 1) rk(0.3, '우리 제어 스킬이 거의 없어 붙어도 상대를 묶지 못합니다');
+    if (M.cc >= 2.5 && O.esc + O.shield < 1) ed(0.5, `우리 제어(${w(my, 'cc')})에 비해 상대 탈출·보호막이 없어 잡으면 확실하게 잡힙니다`);
+    if (M.gap >= 1.5 && M.cc >= 1.5) ed(0.3, '돌진과 제어를 모두 갖춰 붙은 뒤 잡아낼 수 있습니다');
+    if (M.esc + M.shield >= 1.5 && O.cc >= 2.5) ed(0.3, `상대 제어를 우리 탈출·보호막(${w(my, 'esc') || w(my, 'shield')})으로 흘릴 수 있습니다`);
+    if (O.heal + O.shield >= 2.5 && M.fin + M.anti >= 1) ed(0.3, `상대 회복·보호막을 ${w(my, 'anti') || w(my, 'fin')}으로 끊을 수 있습니다`);
+    if (hr > 1.1) ed(0.35, `총 체력이 상대의 ${Math.round(hr * 100)}%로 높아 소모전·정면 교전에 유리합니다`);
+    const sum = l => l.reduce((a, x) => a + x.v, 0);
+    return { risk: sum(R), edge: sum(E), R, E };
+  }
+  const ENG = { avoid: -1, careful: -0.6, balanced: 0, aggressive: 0.7, allout: 1 }, ZN = { home: -1, center: 0, press: 1 };
+  function kitAdj(axis, opt, k) {
+    const s = axis === 'engage' ? ENG[opt] : axis === 'zone' ? ZN[opt] * 0.6 : null;
+    if (!k || s == null) return { d: 0, w: [] };
+    const dir = k.edge - k.risk; let d = s * dir;
+    if (s > 0 && k.edge < 0.5) d -= 0.35 * s;                       // 받쳐주는 구성이 없으면 적극 운영 감점
+    return { d, w: (dir >= 0 ? k.E : k.R).map(x => x.t) };
+  }
+
   /* 축마다 모든 옵션의 점수(상대 성향·조합·능력치 격차·컨디션·기록 승률)를 계산해, 현재 설정보다 뚜렷하게 나은 옵션만 근거와 함께 제안 */
   function recommend(F, cur, ctx) {
     const K = C(), M = K.model, data = ctx.data || {}, raw = ctx.raw || {}, cand = [];
     const term = (axis, opt) => { const r = data[axis] && data[axis][opt]; if (!r || !r[0]) return { v: 0 }; const wr = (r[1] + K.prior * 0.5) / (r[0] + K.prior); return { v: (wr - 0.5) * K.dataK, wr, n: r[0] }; };
-    const U = (axis, opt) => { const w = M[axis][opt] || {}; let u = (w._ || 0) + term(axis, opt).v; for (const k in w) if (k !== '_') u += w[k] * (F[k] || 0); return u; };
+    const U = (axis, opt) => { const w = M[axis][opt] || {}; let u = (w._ || 0) + term(axis, opt).v + kitAdj(axis, opt, ctx.kit).d; for (const k in w) if (k !== '_') u += w[k] * (F[k] || 0); return u; };
     CONFIG.tactics.team.filter(c => M[c.id]).forEach(c => {
       const now = cur && cur[c.id] ? cur[c.id][0] : c.neutral, nowOk = M[c.id][now] ? now : c.neutral, uNow = U(c.id, nowOk);
       let best = null;
@@ -221,11 +260,12 @@ const Scout = (() => {
       new Set([...Object.keys(wT), ...Object.keys(wN)]).forEach(k => { if (k === '_') return; const v = ((wT[k] || 0) - (wN[k] || 0)) * (F[k] || 0); if (v >= 0.1 && Math.abs(F[k] || 0) >= 0.25 && K.feat[k]) cs.push({ k, v }); });
       if (tT.v - tN.v >= 0.1 && tT.n) cs.push({ k: '_data', v: tT.v - tN.v });
       cs.sort((a, b) => b.v - a.v);
-      const why = cs.slice(0, 3).map(({ k }) => {
+      const kT = kitAdj(c.axis, c.to, ctx.kit), kN = kitAdj(c.axis, c.nowOk, ctx.kit), kw = kT.d - kN.d >= 0.1 ? kT.w.slice(0, 2) : [];
+      const why = kw.concat(cs.slice(0, 3).map(({ k }) => {
         if (k === '_data') return `전체 기록상 '${c.toName}' 승률 ${Math.round(tT.wr * 100)}% (${tT.n}경기)`;
         const p = K.feat[k][F[k] > 0 ? 0 : 1] || '';
         return p.replace('{v}', raw[k] != null ? Math.abs(raw[k]) : '');
-      }).filter(Boolean);
+      })).filter(Boolean).slice(0, 3);
       const conf = ctx.conf * clamp(0.55 + c.delta / 1.6, 0.55, 1), label = conf >= 0.75 ? '높음' : conf >= 0.5 ? '보통' : '참고용';
       const eff = (K.effect[c.axis] || {})[c.to] || '', rk = (K.risk[c.axis] || {})[c.to] || '';
       out.push({ axis: c.axis, to: c.to, cat: c.cat, fromName: optName(c.axis, c.now).name, toName: c.toName, delta: Math.round(c.delta * 100) / 100, conf: Math.round(conf * 100) / 100,
@@ -240,10 +280,10 @@ const Scout = (() => {
     const K = C(), M = K.model, t = League.team(G, oppId), level = t.level || League.lgOf(G).diff, S = Draft.aiTeam(level, oppIds, myIds).strategy;
     const sOpp = skillAvg(G, oppId), sMe = skillAvg(G, 'player'), pOpp = powerOf(G, oppId), pMe = powerOf(G, 'player');
     const { F } = features(G, t, S, { gap: pOpp != null && pMe != null ? pMe - pOpp : null, sOpp, sMe, cOpp: compOf(oppIds), cMe: compOf(myIds), mOpp: League.moodsOf(G, oppId), mMe: League.moodsOf(G, 'player'), level });
-    F.adv *= PLAN.advK;
+    F.adv *= PLAN.advK; const kit = kitCtx(myIds, oppIds);
     let data = {}; try { data = Stats.tactics(G).team || {}; } catch (e) { data = {}; }
     const term = (a, o) => { const r = data[a] && data[a][o]; return r && r[0] ? ((r[1] + K.prior * 0.5) / (r[0] + K.prior) - 0.5) * K.dataK : 0; };
-    const U = (a, o) => { const w = M[a][o] || {}; let u = (w._ || 0) + term(a, o); for (const k in w) if (k !== '_') u += w[k] * (F[k] || 0); return u; };
+    const U = (a, o) => { const w = M[a][o] || {}; let u = (w._ || 0) + term(a, o) + kitAdj(a, o, kit).d; for (const k in w) if (k !== '_') u += w[k] * (F[k] || 0); return u; };
     const st = {}; Object.keys(base || {}).forEach(k => { st[k] = base[k].slice(); });
     const cur = {}; PLAN.axes.forEach(a => { const c = CONFIG.tactics.team.find(x => x.id === a); cur[a] = st[a] ? st[a][0] : c.neutral; });
     const next = { ...cur }, cand = [];
@@ -271,7 +311,7 @@ const Scout = (() => {
     const t = League.team(G, id); if (!t || !t.name) return null;
     const lg = t.lg || G.leagueId, level = t.level || League.lgOf(G).diff;
     const tr = Stats.teamRates(G, lg, t.name), picks = tr.picks.g >= C().minGames ? tr.picks.list.slice(0, 3) : [];
-    const known = picks.map(x => x.id), bans = known.length >= 2 ? known.slice(0, 2) : favOf(t).slice(0, 2);
+    const known = picks.map(x => x.id), bans0 = known.length >= 2 ? known.slice(0, 2) : favOf(t).slice(0, 2);
     const oppIds = known.length >= 3 ? known : favOf(t);
     let myIds = [];
     try { myIds = ((G.club && G.club.roster) || []).map(pid => Pros.get(G, pid)).filter(Boolean).sort((a, b) => b.ovr - a.ovr).slice(0, 3).map(p => (p.favs || [])[0]).filter(Boolean); } catch (e) { myIds = []; }
@@ -284,10 +324,11 @@ const Scout = (() => {
     const { F, raw } = features(G, t, S, { gap, sOpp, sMe, cOpp, cMe, mOpp, mMe, level });
     let data = {}; try { data = Stats.tactics(G).team || {}; } catch (e) { data = {}; }
     const conf = clamp(1 - (gap == null ? 0.3 : 0) - (!sOpp || !sMe ? 0.2 : 0) - (known.length < 3 ? 0.15 : 0) - (!cMe ? 0.1 : 0), 0.2, 1);
-    const rec = recommend(F, G.strategy, { raw, data, conf });
+    const kit = kitCtx(myIds, oppIds), rec = recommend({ ...F, adv: F.adv * 0.45 }, G.strategy, { raw, data, conf, kit });
+    const banWhy = Analyst.bans(myIds, [...new Set([...oppIds, ...favOf(t), ...known])], 2), matchup = { notes: Analyst.notes(myIds, oppIds), swaps: Analyst.swaps(myIds, oppIds, 2), mine: myIds, theirs: oppIds };
     const all = League.sorted(G), ri = all.findIndex(x => x.id === id);
     const pros = (t.pros || []).map(pid => Pros.get(G, pid)).filter(Boolean).map(p => ({ p, grade: p.grade, role: Pros.roleName(p.role), style: Pros.styleName(p.style), engage: (Pros.engage(p) || {}).name || '' }));
-    return { id, name: t.name, comp: { opp: cOpp, me: cMe }, feat: F, tag: League.tag(G, id), level, lv: CONFIG.ai.levels[level], rank: ri >= 0 && (t.lg || G.leagueId) === G.leagueId ? ri + 1 : 0, strat, power: { opp: pOpp, me: pMe, gap }, skill: strengths(sOpp), mySkill: strengths(sMe), pros, notes: proNotes(G, t).concat(insightsOf(F)), bans, sample: tr.picks.g, rec };
+    return { id, name: t.name, comp: { opp: cOpp, me: cMe }, feat: F, tag: League.tag(G, id), level, lv: CONFIG.ai.levels[level], rank: ri >= 0 && (t.lg || G.leagueId) === G.leagueId ? ri + 1 : 0, strat, power: { opp: pOpp, me: pMe, gap }, skill: strengths(sOpp), mySkill: strengths(sMe), pros, notes: proNotes(G, t).concat(insightsOf(F)), bans: banWhy.length ? banWhy.map(x => x.id) : bans0, banWhy, matchup, sample: tr.picks.g, rec };
   }
 
 

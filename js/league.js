@@ -46,9 +46,9 @@ const League = (() => {
     const w = m.wins || [0, 0], my = m.b === me ? [w[1], w[0]] : w;
     return `BO${m.bo} ${my[0]}:${my[1]} · ${(m.games || []).length + 1}세트`;
   }
-  function autoDraft(G, tA, tB, fear) {                            // Draft.auto 와 같은 AI 밴픽이지만 밴 목록도 돌려줍니다
+  function autoDraft(G, tA, tB, fear) {                            // Draft.auto 와 같은 고도화 밴픽(deepChoose)이지만 밴 목록도 돌려줍니다
     const d = Draft.create(fear), tms = [tA, tB];
-    while (!d.done) { const c = Draft.current(d); Draft.apply(d, Draft.aiChoose(d, c.team, tms[c.team], null, { G, opp: tms[1 - c.team] })); }
+    while (!d.done) { const c = Draft.current(d); Draft.apply(d, Draft.deepChoose(d, c.team, tms[c.team], null, { G, opp: tms[1 - c.team] })); }
     return d;
   }
   /* 빠른 모드(시즌 건너뛰기): AI 대 AI 경기는 전투 시뮬 대신 팀 전력 기반 확률로 즉시 결정 */
@@ -98,7 +98,7 @@ const League = (() => {
     return res;
   }
 
-  /* ---------- 일정 (서클 메서드 더블 라운드로빈 + 부족한 라운드는 앞 라운드를 홈/원정 바꿔 반복) ---------- */
+  /* ---------- 일정 (서클 메서드 라운드로빈을 홈/원정 바꿔가며 rounds 라운드가 될 때까지 반복 — 8팀·21라운드면 모든 팀이 서로 딱 3번) ---------- */
   function makeSchedule(ids, rounds) {
     const n = ids.length, arr = ids.slice(), base = [];
     for (let r = 0; r < n - 1; r++) {
@@ -108,8 +108,7 @@ const League = (() => {
       arr.splice(1, 0, arr.pop());
     }
     const out = [];
-    for (let l = 0; l < 2; l++) base.forEach(rd => out.push(rd.map(m => l ? { a: m.b, b: m.a, played: false } : { a: m.a, b: m.b, played: false })));
-    for (let k = 0; out.length < rounds; k++) out.push(base[k % base.length].map(m => ({ a: m.a, b: m.b, played: false })));
+    for (let l = 0; out.length < rounds; l++) base.forEach(rd => out.push(rd.map(m => (l % 2 ? { a: m.b, b: m.a, played: false } : { a: m.a, b: m.b, played: false }))));
     return out.slice(0, rounds);
   }
 
@@ -268,7 +267,11 @@ const League = (() => {
     for (let i = 0; i < w.length; i += 2) next.push({ a: w[i], b: w[i + 1], winner: null, res: null, bo: boOf(t.kind, w.length), wins: [0, 0], games: [], used: [] });
     t.rounds.push(next); t.roundIdx++;
   }
-  function tourSimAll(G, t) { while (!t.champion) { tourSimCurrent(G, t); tourAdvance(t); } }
+  /* 내 팀이 탈락/진출 실패한 뒤 남은 경기: 전투 시뮬 없이 빠른 모드(전력 기반 확률)로 한 번에 처리 */
+  function tourSimAll(G, t) {
+    const prev = fastMode; fastMode = true;
+    try { while (!t.champion) { tourSimCurrent(G, t); tourAdvance(t); } } finally { fastMode = prev; }
+  }
   /* 내 팀이 1라운드 부전승이면 나머지 경기를 진행해 내 경기가 있는 라운드까지 넘깁니다 */
   function tourStart(G, t) { if (t.seeds.includes('player')) while (!t.champion && !tourPlayerMatch(t)) { tourSimCurrent(G, t); tourAdvance(t); } }
 

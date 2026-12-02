@@ -350,6 +350,7 @@ const Report = (() => {
       if (D.cs[0].eff != null && D.cs[1].eff != null && D.cs[0].eff + 15 <= D.cs[1].eff) act.push(['bad', `제출 효율 ${D.cs[0].eff}% vs ${D.cs[1].eff}% — 주운 코어의 ${100 - D.cs[0].eff}%를 제출 전에 잃었습니다.`]);
     }
     if (row.fm && (row.fm[0] < R.lowForm || row.fm[1] < R.lowMental)) act.push(['bad', `폼 ${row.fm[0]} · 멘탈 ${row.fm[1]} — 컨디션이 낮은 상태로 출전했습니다. 휴식·시설·피드백으로 먼저 끌어올리세요.`]);
+    if (typeof Analyst !== 'undefined') { try { Analyst.forRow(row, { win, loss, favs: [...favOf(G)] }).forEach(a => act.push(a)); } catch (e) { console.warn('Analyst.forRow', e); } }
     if (!act.length) act.push(['ok', win ? '뚜렷한 약점 신호가 없습니다. 상대 전력이 낮았던 건 아닌지 전력차도 함께 보세요.' : '뚜렷한 원인 신호가 없습니다. 표본이 더 쌓여야 판단할 수 있습니다.']);
     const P = [], row2 = (label, a, b, c, extra) => `<div class="lm-fr"><span>${label}</span><div>${bar(a, b)}<small class="lm-fv">${a} : ${b}${extra || ''}</small></div><em class="lm-vd ${c}">${vd(c)}</em></div>`;
     P.push(H.panel('핵심 결론 · 다음 액션', loss ? `패인 ${causes.length}개` : win ? '이긴 경기의 위험 신호' : '무승부', `<ul class="lm-ul">${act.map(a => `<li class="${a[0]}">${a[1]}</li>`).join('')}</ul>`));
@@ -414,18 +415,19 @@ const Report = (() => {
   function room(G, st, H) {
     const S = store(G), O = (CONFIG.report && CONFIG.report.officer) || { name: '분석 담당관', dir: '', prefix: '', ext: 'png', count: 1, lines: [], empty: '' };
     const seasons = [...new Set(S.rows.map(r => r.s))].sort((a, b) => b - a);
-    let scope = st.rsel == null ? (seasons.includes(G.season) ? G.season : 'all') : (st.rsel === 'all' || st.rsel === 'last' ? st.rsel : +st.rsel);
-    if (scope !== 'all' && scope !== 'last' && !seasons.includes(scope)) scope = 'all';
-    const m = build(G, rowsOf(G, scope)), idx = (G.season || 1) % Math.max(1, O.count) + 1;
+    let scope = st.rsel == null ? (seasons.includes(G.season) ? G.season : 'all') : (['all', 'last', 'scout'].includes(st.rsel) ? st.rsel : +st.rsel);
+    if (scope !== 'all' && scope !== 'last' && scope !== 'scout' && !seasons.includes(scope)) scope = 'all';
+    const m = build(G, rowsOf(G, scope === 'scout' ? 'all' : scope)), idx = (G.season || 1) % Math.max(1, O.count) + 1;
     const greet = (O.lines && O.lines.length) ? O.lines[(G.season || 1) % O.lines.length] : '';
-    const verdict = m ? `${scope === 'all' ? '전체' : scope + '시즌'} ${m.n}경기 기준으로 ${m.w}승 ${m.l}패입니다. ${m.causes[0] ? `가장 많은 패인은 '${CAUSE[m.causes[0].id][0]}'(${m.causes[0].n}패)입니다.` : '뚜렷한 패인은 없습니다.'}` : O.empty;
+    const verdict = scope === 'scout' ? '다음 상대의 스킬 구성·능력치 상성과 전술·밴픽 제안입니다. 승률 숫자가 아니라 구성으로 봅니다.' : m ? `${scope === 'all' ? '전체' : scope + '시즌'} ${m.n}경기 기준으로 ${m.w}승 ${m.l}패입니다. ${m.causes[0] ? `가장 많은 패인은 '${CAUSE[m.causes[0].id][0]}'(${m.causes[0].n}패)입니다.` : '뚜렷한 패인은 없습니다.'}` : O.empty;
     const photo = `<div class="rp-photo"><span>🕵️</span><img src="${O.dir}${O.prefix}${idx}.${O.ext}" alt="${O.name}" onerror="this.remove()"></div>`;
     const officer = `<div class="glass panel rp-officer">${photo}<div class="rp-say"><b>${O.name}</b><p>${greet}</p><p>${verdict}</p></div></div>`;
-    const chips = [['last', '최근 경기'], ['all', '전체 합계'], ...seasons.map(x => [x, x + '시즌'])].map(([k, n]) => `<button class="chip ${String(scope) === String(k) ? 'on' : ''}" data-act="dcReport" data-s="${k}">${n}</button>`).join('');
+    const chips = [['last', '최근 경기'], ['scout', '다음 상대'], ['all', '전체 합계'], ...seasons.map(x => [x, x + '시즌'])].map(([k, n]) => `<button class="chip ${String(scope) === String(k) ? 'on' : ''}" data-act="dcReport" data-s="${k}">${n}</button>`).join('');
     let cmp = '';
     if (scope === 'all' && seasons.length) {
       cmp = H.panel('시즌별 비교', '시즌을 누르면 그 시즌 분석으로 이동', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>경기</th><th>전적</th><th>승률</th><th>주요 패인</th></tr></thead><tbody>${seasons.map(x => { const t = build(G, rowsOf(G, x)); return `<tr class="rp-row" data-act="dcReport" data-s="${x}"><td class="tn">${x}시즌</td><td>${t.n}</td><td>${t.w}승 ${t.d ? t.d + '무 ' : ''}${t.l}패</td><td>${pct(t.w, t.n)}%</td><td>${topCause(t)}</td></tr>`; }).join('')}</tbody></table>`);
     }
+    if (scope === 'scout') return `${officer}<div class="rp-scope">${chips}</div><div class="glass panel rp-scout">${typeof UI !== 'undefined' && UI.scoutHTML ? UI.scoutHTML() : ''}</div>`;
     if (scope === 'last') return `<div class="rp-scope">${chips}</div>${lastMatch(G, H)}`;
     const main = m ? `${cmp}${H.panel(scope === 'all' ? '전체 종합 분석' : scope + '시즌 분석', `실제 전투 ${m.realN} · 빠른 진행 ${m.fastN}`, body(G, m))}` : '<p class="empty">아직 기록된 경기가 없습니다. 경기를 치르면(시즌 건너뛰기 도중 중단해도) 여기에 쌓입니다.</p>';
     const A = G.adapt, adj = A && A.log && A.log.length ? H.panel('🤖 AI 전술 보정 기록', '패인 분석으로 자동 전술을 조정한 내역 (직접 설정한 전술에는 적용되지 않음)', `<ul class="notes">${A.log.slice(-8).reverse().map(x => `<li><b>${x.s}시즌</b> · ${x.games}경기 중 ${x.losses}패 분석 — ${x.changes.join(' / ')}</li>`).join('')}</ul>`) : '';

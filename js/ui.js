@@ -56,8 +56,8 @@ const UI = (() => {
   /* ===== 파이터 출신 / 상세 스토리: 여기에 직접 작성하세요 (이미지 파일: img/파이터id.png) =====
      origin = 출신(짧게), story = 상세 스토리(줄바꿈은 \n) */
   const LORE = {
-    deathkaiser: { origin: '지옥', story: '지옥의 하급 악마였으나, 자신의 안개를 흡수하며 강해지는 방식을 알아낸 후 동료 악마들까지 먹이로 삼았다. 지금은 “흡혈”이라는 이름으로 힘을 키우지만, 사실 그는 자신이 삼킨 자들의 원한을 온몸으로 짊어지고 있다. 강해질수록 목소리가 늘어나는 이유다.' },
-    alien: { origin: '외계', story: '인간의 유전자를 비효율적이라 평가하며 진화하는 존재. 슈퍼 형태로 변할수록 인간에 가까워지는 역설을 겪고 있다. 자신이 경멸하던 “감정”이 점점 스며드는 것을 두려워한다.' },
+    deathkaiser: { origin: '지옥', story: '' },
+    alien: { origin: '외계', story: '' },
     crow: { origin: '아실레인', story: '' },
     swordsaint: { origin: '아실레인', story: '' },
     sarcoza: { origin: '마르카느', story: '' },
@@ -68,14 +68,14 @@ const UI = (() => {
     magnum: { origin: '씬시티', story: '' },
     aria: { origin: '씬시티', story: '' },
     fabman: { origin: '씬시티', story: '' },
-    kain: { origin: '마르카느', story: '' },
-    hyer: { origin: '외계', story: '외계에서 온 고위 마법사. 아군을 보호하는 척하지만, 사실 보호막 뒤에 숨은 이들의 “가능성”을 관찰하고 있다. 언젠가 그 가능성을 회수하러 올지도 모른다.' },
+    kain: { origin: '마르카느', story: '지옥습격때 가족을 잃고 북쪽 마르카느로 도망간 소녀, 설원지대 해매던 도중 정령에게 빙의되어 얼음원소를 다룰 수 있게 되었다. 잃어버린 남동생을 애타게 찾고있다.' },
+    hyer: { origin: '외계', story: '아르카디아 침공함대 제1함대 최고위사령관. 고지능 외계인가운데에서도 초지능을 가진 사령관 전장의 모든 상황을 파악하여 집도한다.' },
     salamander: { origin: '마르카느', story: '' },
     plasma: { origin: '마르카느', story: '' },
-    necro: { origin: '지옥', story: '방사능에 잠식된 영혼. 원래는 죽은 자를 위로하던 사제였으나, 지옥의 독기에 잠긴 뒤 “모두 가루로 만들어야 평화롭다”는 신념을 갖게 되었다. 그가 부식시키는 것은 적의 육체만이 아니다.' },
-    rusellaster: { origin: '지옥', story: '저주불꽃을 다루는 악령. 저주를 걸수록 자신의 존재도 조금씩 타들어 간다. 그는 저주가 “이유 없는 것”이라고 말하지만, 사실 가장 먼저 저주받은 것은 자기 자신이다.' },
-    aozu: { origin: '아실레인', story: '' },
-    harvest: { origin: '지옥', story: '영혼을 수확하는 자. 죽은 자의 기억을 모아 자신의 것으로 만들지만, 수확할수록 자신의 원래 기억이 지워진다. 지금은 자신이 누구였는지조차 모른다.' },
+    necro: { origin: '지옥', story: '지옥악령남매 중 셋째, 주변의모든것을 부식시키는 방사능 악령. 조심성 없고 다혈질이라 주변 지옥도 다 부식시켜버려서 항상 첫째 하비스트에게 혼난다. 누님 하비스트에게는 극도로 충성한다.' },
+    rusellaster: { origin: '지옥', story: '지옥악령남매 중 둘째, 저주를 내리는 악질 악령 지옥에서는 그나마 전술을 쓰는 브레인이다. 누님 하비스트의 총애를 받으려 최선을 다한다. ' },
+    aozu: { origin: '씬시티', story: '과거 유명 빌런이었던 미친과학자. 이제는 조용히 은퇴하고 살려했는데 딸 루미가 균열로 들어가는 바람에 어쩔 수 없이 장비를 장착하고 균열 원정대로 지원한다.' },
+    harvest: { origin: '지옥', story: '지옥악령남매 중 첫째이자 고위악마. 적들을 구속시켜 저주하는 매우 아름다운 악마이다. 실제로 외모에 반해 천계의 많은 천사들이 타락했다. 막내 네크로를 가장 아낀다. (러스엘러스터에게는 비밀이다.) ' },
     minotaur: { origin: '마르카느', story: '' },
     rescue: { origin: '씬시티', story: '' },
     zombie: { origin: '씬시티', story: '' },
@@ -83,31 +83,41 @@ const UI = (() => {
     ananta: { origin: '마르카느', story: '' },
     giant: { origin: '마르카느', story: '' },
     etech: { origin: '씬시티', story: '' },
-    dt: { origin: '외계', story: '외계에서 온 존재. 러스터 캐논으로 적을 끌어당기지만, 사실 그 힘의 근원은 자신이 버린 “감정”의 잔해다.' },
-    kum: { origin: '마르카느', story: '' },
-    gaia: { origin: '마르카느', story: '' },
-    crush: { origin: '지옥', story: '뼈톱으로 영혼을 베어내는 악마. 집념이 강해 한번 원한 상대는 끝까지 쫓는다. 하지만 그 집념의 근원은, 과거에 자신이 먼저 배신당했던 기억이다.' },
-    viser: { origin: '외계', story: '가시를 두른 괴생명체. 주변에 적이 적을수록 강해지는 본능을 가졌다. 고독이 곧 힘인 존재라, 동료가 생기면 오히려 약해진다.' },
+    dt: { origin: '외계', story: '' },
+    kum: { origin: '마르카느', story: '아르카디아 대륙 북동쪽 신비한 유적을 지키는 고대 수호석상. 마르카느고대유물을 탈취하러 오는 이들을 막아선다.' },
+    gaia: { origin: '마르카느', story: '마르카느 정령 장로. 최근 아르카디아 대륙의 위기에 오랜잠을 깨고 일어났다. ' },
+    crush: { origin: '지옥', story: '' },
+    viser: { origin: '외계', story: '' },
     darkknight: { origin: '아실레인', story: '' },
     shadow: { origin: '아실레인', story: '' },
     redhood: { origin: '아실레인', story: '' },
-    reaper: { origin: '지옥', story: '지옥의 사신. 마법의 낫으로 목숨을 거두지만, 거둔 목숨의 무게가 자신의 등에 쌓인다. 언젠가 그 무게에 짓눌려 스스로 쓰러질 것을 알고 있다.' },
+    reaper: { origin: '지옥', story: '.' },
     press: { origin: '천계', story: '' },
     jade: { origin: '씬시티', story: '' },
     dark: { origin: '씬시티', story: '' },
     biomachine: { origin: '씬시티', story: '' },
-    frost: { origin: '마르카느', story: '' },
+    frost: { origin: '마르카느', story: '지옥습격때 가족을 잃고 북쪽 마르카느로 도망간 소년, 설원지대 해매던 도중 정령에게 빙의되어 얼음원소를 다룰 수 있게 되었다. 잃어버린 누나를 애타게 찾고있다.' },
     shining: { origin: '천계', story: '' },
     steamman: { origin: '아실레인', story: '' },
-    itrain: { origin: '외계', story: '외계 병기. 전투 외의 목적을 잃어버린 지 오래다. 가끔 전투 중 알 수 없는 노래를 흥얼거리는 이유는, 누구의 기억인지조차 모르는 잔재 때문이다.' },
-    grainger: { origin: '아실레인', story: '아실레인 출신. 방랑하는 전사로, 어디에도 정착하지 못한다. 정착하면 과거에 자신이 파괴한 것들과 마주쳐야 하기 때문이다.' },
+    itrain: { origin: '외계', story: '' },
+    grainger: { origin: '아실레인', story: '지옥기류에 잠식당한 사냥꾼. 잠식된기운의 영향으로 정신없이 흉터 지역을 방황하지만 가끔씩 스치는 고향과 사랑하는 사람의얼굴이 떠오를때마다 고통에 몸부림친다. ' },
     angel: { origin: '천계', story: '' },
     oba: { origin: '씬시티', story: '' },
     stardust: { origin: '외계', story: '' },
     renegade: { origin: '천계', story: '' },
-    carcer: { origin: '외계', story: '' },
+    carcer: { origin: '외계', story: '아르카디아 침공 함대 제 5함대 우주범죄자 노예 부대로 징집되어 아르카디아 침공작전투입된 우주악질범죄자 언제든지 탈출할 각을 보고 간간히 같은 외계 부대원들도 죽인다.' },
     peg: { origin: '씬시티', story: '펩맨의 사이드킥을 자처하는 존재. 힐팩을 난사하며 아군을 회복시키지만, 회복시킬수록 자신의 존재감은 희미해진다. “도움이 된다”는 착각만이 그를 움직인다.' },
-    breaker: { origin: '씬시티', story: '평소에는 씬시티의 멀쩡한 평범한 회사원이지만 밤이되면 비밀스러운 사냥을 하는 싸이코 하지만 그는 악인만을 처단하는 안티히어로' },
+    breaker: { origin: '씬시티', story: '평소에는 씬시티의 멀쩡한 평범한 회사원이지만 밤이되면 비밀스러운 사냥을 하는 싸이코 하지만 그는 악인만을 처단하는 안티히어로.' },
+    astra: { origin: '외계', story: '아르카디아 침공 함대 제3함대 함포장, 외계함대 [레비아탄] 을 운용하며 전투가 생각보다 길어지자 직접 전장으로 내려와 엄청난 화력을 보여준다. ' },
+    leon: { origin: '아실레인', story: ' 음모세력에 의해 배신당한 왕실 근위병, 지하감옥에서 탈출 감행할때 비밀창고에 있는 수호맹약서 를 읽어 저주에 걸린다. 배신당했지만 맹약에 의해서 아실레인 왕실을 무조건적으로 수호해야하는 저주에 걸린것이다. 그럼에도 그는 계속 언젠간 올 복수의 날을 위해 위험한 서쪽으로 간다' },
+    arcaina: { origin: '지옥', story: ' 수백년전 지옥습격사건때 지옥에 끌려가버린 인간여성. 그녀는 지옥의 힘을 받아들여 무차별적으로 인간들을 사냥한다. 과거에 그녀가 어떤 인간인지는 이제 아무도 모른다,' },
+    rumi: { origin: '씬시티', story: '씬시티균열로 무작정 아빠의 기계를 훔쳐서 날아 들어온 악동소녀, 그녀는 아르카디아 대륙을 방황하다 마르카느 정령하나를 훔쳐 자신 기계에 넣어서 동력으로 사용해버린다. ' },
+    veir: { origin: '외계', story: '아르카디아 침공을 반대하는 중립 외계 방랑자, 평소에 외계정복세력을 좋게 생각하지 않아 이번 아르카디아 침공을 저지하기위해 아실레인에게 힘을 얹어준다. ' },
+    yuna: { origin: '씬시티', story: '인기 아이돌이지만 씬시티 균열의 에너지를 흡수해버렸다. 때문에 연구시설로 강제 이송되어 실험체가되어 아르카디아침공저지요원으로 발탁된다. 균열에너지로 거대한 건틀릿을 조종한다. ' },
+    perihelion: { origin: '천계', story: '지옥습격때 직접 강림한 천계 군단장. 그 최후의 전투 이후 모습을 보이지 않다가 아르카디아 침공 및 지옥의 움직임이 수상하자 다시 강림할 시기를 보고 있다. ' },
+    ordo: { origin: '아실레인', story: ' 아실레인 현재 영토 서쪽 끝에 살고 있는 무녀사냥꾼, 지옥의 흉터에서 발산해오는 지옥기류에 사랑하는 사람이 잠식당하고 마을이 멸망하자 본인 혼자 남아 끝까지 터전을 지킨다.' },
+    
+
   };
 
   /* ---------- 파이터 도감: 꽉 찬 카드 + 슬라이드 상세 ---------- */
@@ -120,7 +130,7 @@ const UI = (() => {
   function cxHTML(f) {
     const R = CONFIG.roles[f.role], L = LORE[f.id] || {}, i = cx.list.indexOf(f.id);
     return `<div class="cxd" style="--ec:${f.color}">
-        <div class="cxd-left"><div class="cxd-img" data-ui="cxZoom" title="크게 보기">${imgTag(f)}</div>
+      <div class="cxd-left"><div class="cxd-img" data-ui="cxZoom" title="크게 보기">${imgTag(f)}</div>
         <div class="cxd-meta"><span class="tag" style="--c:${R.color}">${R.icon} ${R.name}</span><span class="cxd-origin">출신 · ${L.origin || '미정'}</span></div></div>
       <div class="cxd-right">
         <div class="cxd-head"><h2>${f.name}</h2><p>${f.title}</p></div>
@@ -157,7 +167,7 @@ const UI = (() => {
     const f = FD(cx.id); if (f.forms && !codexForm[cx.id]) codexForm[cx.id] = Object.keys(f.forms)[0];
     cxRender();
   }
-    function cxZoom() {
+  function cxZoom() {
     const im = $('.cxd-img > img'); if (!im) return;
     const ov = document.createElement('div');
     ov.className = 'cx-zoom';
@@ -195,6 +205,7 @@ const UI = (() => {
     match: '<path d="M8 5.5v13l10.5-6.5z"/>',
     data: '<path d="M4 4v16h16"/><path d="M8 15l3-4 3 2 5-6"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 3 3m9-4h4v1a3 3 0 0 1-3 3M12 13v4m-4 3h8"/>',
+    story: '<circle cx="12" cy="12" r="8"/><path d="M12 4c-3 3-3 13 0 16M12 4c3 3 3 13 0 16M4 12h16"/>',
     more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
   };
   const navIco = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${NAV_SVG[k] || NAV_SVG.more}</svg>`;
@@ -275,13 +286,16 @@ const UI = (() => {
       const k = el.dataset.ui;
       if (k === 'cxNav') cxNav(+el.dataset.d);
       else if (k === 'cxSlide') cxGoSlide(+el.dataset.i, true);
-      else if (k === 'cxZoom') cxZoom();   
+      else if (k === 'cxZoom') cxZoom();
+      else if (k === 'lgSheet') leagueSheet(el.dataset.tab);
       else if (k === 'strPresetAll') { const g = G(); g.strategy = Draft.normalizeStrategy(Draft.presetStrategy(el.dataset.p)); g.slotRole = ['auto', 'auto', 'auto']; g.slotPreset = el.dataset.p; Game.save(); refresh(); }
       else if (k === 'scout') showScout(el.dataset.id);
       else if (k === 'report') showReport();
       else if (k === 'reportRoom') { closeModal(); Object.assign(dcS, { tab: 'report', rsel: null }); go('data'); }
+      else if (k === 'reportScout') { closeModal(); Object.assign(dcS, { tab: 'report', rsel: 'scout' }); go('data'); }
       else if (k === 'reportLast') { closeModal(); Object.assign(dcS, { tab: 'report', rsel: 'last' }); go('data'); }
       else if (k === 'summary') showSummary();
+      else if (k === 'lgMode') { LeagueHome.setMode(el.dataset.m); refresh(); }
       else if (k === 'tourEnter') { const g = G(); (g.tourSeen = g.tourSeen || {})[tourKey(g, el.dataset.k)] = 1; Game.save(); refresh(); }
       else if (k === 'scoutApply') { const g = G(), ax = el.dataset.axis, c = CONFIG.tactics.team.find(x => x.id === ax); if (c && c.options.some(o => o.id === el.dataset.to)) { g.strategy[ax] = [el.dataset.to, CONFIG.tactics.pre.level]; Draft.normalizeStrategy(g.strategy); Game.save(); closeModal(); refresh(); toast('제안을 적용했습니다'); } }
       else if (k === 'tacTab') { tacTab = el.dataset.t === 'slot' ? 'slot' : 'team'; tacPage = 0; refresh(); }
@@ -432,17 +446,20 @@ const UI = (() => {
       <div class="opp-line">${o.fav.map(id => mini(FD(id))).join('')}</div>
       <p class="ob-hint">🔍 눌러서 분석 · 추천 전술 보기</p></div>`;
   }
-  function showScout(id) {
-    const g = G(), a = Scout.analyze(g, id); if (!a) return;
+  function scoutBody(id, inModal) {
+    const g = G(), a = Scout.analyze(g, id); if (!a) return '';
     const gp = a.power.gap, cls = gp == null || gp === 0 ? '' : gp > 0 ? 'up' : 'dn';
     const gapTxt = gp == null ? '비교 정보 없음' : gp > 0 ? `우리가 평균 ${gp} 앞섬` : gp < 0 ? `우리가 평균 ${-gp} 뒤짐` : '비슷함';
     const share = gp == null ? 50 : Math.max(8, Math.min(92, Math.round(a.power.me / (a.power.me + a.power.opp) * 100)));
     const st = k => a.strat.find(x => x.key === k), chips = (l, c) => l.length ? l.map(x => `<span class="ob-chip ${c}">${x.icon} ${x.name}</span>`).join('') : '<span class="ob-chip">뚜렷하지 않음</span>';
     const prosHtml = a.pros.length ? a.pros.map(r => `<li><em class="ob-gr" data-g="${r.grade}">${r.grade}</em><div><b>${r.p.nick}</b><span>${r.role} · ${r.style}${r.engage ? ' · ' + r.engage : ''}</span></div></li>`).join('') : '<li class="ob-none">선수 정보가 없습니다.</li>';
     const recHtml = a.rec.length ? a.rec.map((r, i) => `<article class="ob-rec ${i === 0 ? 'top' : ''}"><header><div>${i === 0 ? '<span class="ob-badge">제안</span>' : ''}<b>${r.cat}: ${r.fromName} → ${r.toName}</b></div><button class="btn small ${i === 0 ? 'primary' : 'ghost'}" data-ui="scoutApply" data-axis="${r.axis}" data-to="${r.to}">적용</button></header><p>${r.why}</p></article>`).join('') : '<p class="ob-none">지금 설정을 그대로 유지해도 좋습니다.</p>';
-    const AN = CONFIG.scout.analyst, anImg = `${AN.dir}${AN.prefix}${1 + Math.floor(Math.random() * AN.count)}.${AN.ext}`, anLine = AN.lines[Math.floor(Math.random() * AN.lines.length)];
-    const anHtml = `<aside class="ob-an"><p class="ob-an-say">${anLine}</p><img src="${anImg}" alt="전력분석관" onerror="this.remove()"></aside>`;
-    modal(`<div class="ob-wrap">${anHtml}<div class="ob-main"><header class="ob-head">${teamLogo(a.name, 56)}<div><h3>${a.name}</h3><div class="ob-meta"><span>${a.tag}</span>${a.lv ? `<span>난이도 ${a.lv.name}</span>` : ''}${a.rank ? `<span>리그 ${a.rank}위</span>` : ''}</div></div></header>
+    const AN = Object.assign({}, CONFIG.scout.analyst, (CONFIG.report && CONFIG.report.officer) || {}), anImg = `${AN.dir}${AN.prefix}${1 + Math.floor(Math.random() * AN.count)}.${AN.ext}`, anLine = AN.lines[Math.floor(Math.random() * AN.lines.length)];
+    const anHtml = inModal ? `<aside class="ob-an"><p class="ob-an-say">${anLine}</p><img src="${anImg}" alt="${AN.name || '분석 담당관'}" onerror="this.remove()"></aside>` : '';
+    const mu = a.matchup, nm = ids => ids.map(i => FD(i).name).join('·');
+    const muHtml = mu.notes.length || mu.swaps.length ? `<section class="ob-sec"><h4>조합·스킬 상성</h4><p class="note">우리 주력(${nm(mu.mine)}) 대 상대 주력(${nm(mu.theirs)}) 기준</p><ul class="ob-note">${mu.notes.slice().sort((x, y) => (x.t === 'bad' ? 0 : 1) - (y.t === 'bad' ? 0 : 1)).slice(0, 5).map(n => `<li>${n.t === 'bad' ? '⚠ ' : '✔ '}${n.text}</li>`).join('')}</ul>${mu.swaps.map(s => `<p class="ob-hint">픽 제안 — ${FD(s.out).name} 대신 <b>${FD(s.in).name}</b>: ${s.why.join(' · ')}</p>`).join('')}</section>` : '';
+    const banHtml = a.banWhy.length ? a.banWhy.map(x => `<div class="ob-ban">${mini(FD(x.id))}<p>${x.why.slice(0, 2).join(' · ')}</p></div>`).join('') : `<div class="ob-ban">${a.bans.map(id => mini(FD(id))).join('')}<p>${a.sample >= 3 ? `최근 ${a.sample}경기에서 자주 고른 파이터 기준` : '주력 파이터 기준입니다. 경기 기록이 쌓이면 더 정확해집니다.'}</p></div>`;
+    return `<div class="ob-wrap">${anHtml}<div class="ob-main"><header class="ob-head">${teamLogo(a.name, 56)}<div><h3>${a.name}</h3><div class="ob-meta"><span>${a.tag}</span>${a.lv ? `<span>난이도 ${a.lv.name}</span>` : ''}${a.rank ? `<span>리그 ${a.rank}위</span>` : ''}</div></div></header>
       <div class="ob-sum">
         <div><small>전력 차이</small><b class="${cls}">${gp == null ? '-' : (gp > 0 ? '+' : '') + gp}</b><em>${gapTxt}</em></div>
         <div><small>예상 성향</small><b>${st('engage') ? st('engage').name : '-'}</b><em>${st('zone') ? st('zone').name : '-'} · 보스 ${st('boss') ? st('boss').name : '-'}</em></div>
@@ -452,10 +469,12 @@ const UI = (() => {
       ${a.notes.length ? `<ul class="ob-note">${a.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
       <section class="ob-sec"><h4>예상 운영 방식</h4><ul class="ob-strat">${a.strat.map(x => `<li title="${x.desc}"><small>${x.cat}</small><b>${x.name}</b></li>`).join('')}</ul></section>
       <section class="ob-sec"><h4>선수단</h4><ul class="ob-pros">${prosHtml}</ul><div class="ob-skill"><span>강점</span>${chips(a.skill.strong, 'good')}</div><div class="ob-skill"><span>약점</span>${chips(a.skill.weak, 'bad')}</div></section>
-      <section class="ob-sec"><h4>밴 추천</h4><div class="ob-ban">${a.bans.map(id => mini(FD(id))).join('')}<p>${a.sample >= 3 ? `최근 ${a.sample}경기에서 자주 고른 파이터 기준` : '주력 파이터 기준입니다. 경기 기록이 쌓이면 더 정확해집니다.'}</p></div></section>
+      ${muHtml}
+      <section class="ob-sec"><h4>밴 추천</h4>${banHtml}</section>
       <section class="ob-sec"><h4>추천 전술</h4>${recHtml}</section>
-      <div class="modal-actions"><button class="btn" data-act="closeModal">닫기</button></div></div></div>`, 'tm-box ob-box');
+      ${inModal ? '<div class="modal-actions"><button class="btn ghost" data-ui="reportScout">리포트 룸에서 보기</button><button class="btn" data-act="closeModal">닫기</button></div>' : ''}</div></div>`;
   }
+  function showScout(id) { const h = scoutBody(id, true); if (h) modal(h, 'tm-box ob-box'); }
   function showTeam(id) {
     const g = G(), t = League.team(g, id); if (!t || !t.name) return;
     const all = League.sorted(g), ri = all.findIndex(x => x.id === id), s = all[ri], lv = CONFIG.ai.levels[t.level || League.lgOf(g).diff];
@@ -505,23 +524,17 @@ const UI = (() => {
     const g = G(), h = Game.hero();
     if (TOUR_KINDS.includes(g.phase) && g[g.phase] && !tourSeen(g, g.phase) && introAuto !== tourKey(g, g.phase)) { leagueTab = g.phase; introAuto = tourKey(g, g.phase); }
     if (leagueTab !== 'season' && g[leagueTab] && !tourSeen(g, leagueTab)) return `<section class="ti-stage">${tourIntroHTML(leagueTab)}</section>`;
-    const heroLogo = teamLogo(g.baseTeam, 68);
-    const tabs = [['season', '정규시즌'], ['msi', 'MSI'], ['playoff', CONFIG.league.playoffName], ['worlds', '월드 챔피언십']];
-    const body = leagueTab === 'season' ? standingsHTML() : (g[leagueTab] && !tourSeen(g, leagueTab) ? tourIntroHTML(leagueTab) : bracketHTML(g[leagueTab]));
-    const log = g.league.playerLog.slice(-8).reverse().map(r => `<li class="${r.won ? 'w' : r.draw ? 'd' : 'l'}"><span>${r.tag}</span><b>${r.won ? '승' : r.draw ? '무' : '패'}</b><em>${r.opp}</em><small>${r.reward ? '+' + r.reward : ''}</small></li>`).join('');
-    return `<section class="league-grid">
-      <div class="col">
-        <div class="glass hero"><div class="hero-main">${heroLogo}<div><span class="hero-sub">${h.sub}</span><h2>${h.title}</h2>
-          <div class="prog"><i style="width:${h.pct}%"></i></div></div></div>
-          <button class="btn primary big" data-act="advance" ${h.disabled ? 'disabled' : ''}>${h.label}</button>${g.phase !== 'seasonEnd' ? '<button class="btn big" data-act="skipSeason">시즌 건너뛰기</button><button class="btn ghost" data-act="skipCmdToggle">건너뛰기 자동지시: ' + (Arena.skipCmd() ? '사용' : '안 함') + '</button>' : ''}</div>
-        <div class="glass panel">${calBarHTML(g)}</div>
-        <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${leagueTab === k ? 'on' : ''}" data-act="leagueTab" data-tab="${k}">${n}</button>`).join('')}</div>
-        <div class="glass panel">${body}</div>
-      </div>
-      <aside class="col"><div class="glass panel">${opponentHTML()}</div>
-        ${newsPanelHTML()}
-        <div class="glass panel"><h3>최근 경기</h3>${log ? `<ul class="results">${log}</ul>` : '<p class="empty">아직 경기 기록이 없습니다.</p>'}</div></aside></section>`;
+    return LeagueHome.html(g, h, { teamLogo, unseen: unseenNews, bracket: bracketHTML, path: tourPath });
   };
+
+  /* 순위·기록 시트 (리그 메인의 바로가기에서 열림) */
+  function leagueSheet(tab) {
+    const g = G(), tabs = [['season', '정규시즌'], ['msi', 'MSI'], ['playoff', CONFIG.league.playoffName], ['worlds', '월드 챔피언십'], ['log', '최근 경기']];
+    const log = g.league.playerLog.slice(-20).reverse().map(r => `<li class="${r.won ? 'w' : r.draw ? 'd' : 'l'}"><span>${r.tag}</span><b>${r.won ? '승' : r.draw ? '무' : '패'}</b><em>${r.opp}</em><small>${r.reward ? '+' + r.reward : ''}</small></li>`).join('');
+    const body = tab === 'season' ? standingsHTML() : tab === 'log' ? (log ? `<ul class="results">${log}</ul>` : '<p class="empty">아직 경기 기록이 없습니다.</p>') : bracketHTML(g[tab]);
+    const html = `<div class="lgs"><div class="lgs-tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-ui="lgSheet" data-tab="${k}">${n}</button>`).join('')}</div><div class="lgs-body">${body}</div></div>`;
+    if ($('.lgs')) $('.lgs').outerHTML = html; else modal(html, 'lg-sheet');
+  }
 
   /* ---------- 데이터 센터 (화면은 datacenter.js) ---------- */
   const dcS = { tab: 'overview', role: 'all', sort: 'wr', min: '0', fid: '', ms: 'league', lg: null, team: null, tv: 'tac' };
@@ -586,6 +599,7 @@ const UI = (() => {
   };
 
   /* ---------- 트로피 전시관 ---------- */
+  views.story = () => Story.html();
   views.trophy = () => {
     const g = G(), T = CONFIG.trophies, kinds = ['league', 'msi', 'worlds'], cnt = k => g.trophies.filter(t => t.k === k).length;
     const img = (k, sc, own) => { const z = TrophyArt.size(k); return `<img class="px ${own ? '' : 'lockd'}" src="${TrophyArt.url(k)}" alt="" style="width:${z.w * sc}px;height:${z.h * sc}px">`; };
@@ -741,7 +755,7 @@ const UI = (() => {
     try { a = Draft.analyze(g, d, M.pIdx, League.team(g, M.teams[M.pIdx].id), League.team(g, M.teams[1 - M.pIdx].id)); } catch (e) { a = null; }
     if (!a) { box.innerHTML = ''; return; }
     const nm = id => (FD(id) || {}).name || id, sp = id => `<img class="px" src="${Sprites.url(FD(id))}" alt="">`;
-    const hit = c => `<div class="dr-adv-hit" data-act="draftSel" data-id="${c.id}" title="${c.why.join(' / ')}">${sp(c.id)}<div class="dr-adv-txt"><b>${nm(c.id)}</b>${c.why[0]}</div></div>`;
+    const hit = c => `<div class="dr-adv-hit" data-act="draftSel" data-id="${c.id}" title="${c.why.join(' / ')}">${sp(c.id)}<div class="dr-adv-txt"><b>${nm(c.id)}</b>${c.why.slice(0, 2).join(' · ')}</div></div>`;
     const chip = c => `<span class="dr-adv-ch" data-act="draftSel" data-id="${c.id}" title="${c.why.join(' / ')}">${sp(c.id)}${nm(c.id)}</span>`;
     const stTxt = { banned: '이미 밴됨', mine: '내가 픽함', used: '사용 불가' };
     const oppHtml = a.opp ? `<section class="dr-adv-sec"><h4>상대 픽 상성</h4><div class="dr-adv-tags">${a.opp.tags.map(t => `<span class="dr-adv-tag">${t}</span>`).join('')}</div>
@@ -750,7 +764,8 @@ const UI = (() => {
     const thHtml = a.threat ? `<section class="dr-adv-sec"><h4>내 선수 주력 파이터 위협 (밴 참고)</h4>
       ${a.threat.rows.map(r => { const pr = draftProOf(M.pIdx, r.slot); return `<div class="dr-adv-pk"><p class="dr-adv-nick">${pr ? pr.nick : '선수 ' + (r.slot + 1)}</p>${r.favs.map(f => `<div class="dr-adv-fav ${f.state}"><b>${nm(f.id)}</b>${f.state !== 'ok' ? `<span>${stTxt[f.state]}</span>` : f.threats.length ? `<span>← 상성 불리</span>${f.threats.map(chip).join('')}` : '<span>뚜렷한 카운터 없음</span>'}</div>`).join('')}</div>`; }).join('')}
       ${a.threat.ban.length ? `<h4>종합 밴 추천</h4>${a.threat.ban.map(hit).join('')}` : ''}</section>` : '';
-    box.innerHTML = `<p class="dr-adv-say">${a.say}</p>${oppHtml || thHtml ? `<div class="dr-adv-cols">${thHtml}${oppHtml}</div>` : ''}`;
+    const cbHtml = a.combo && a.combo.length ? `<section class="dr-adv-sec"><h4>현재 조합 상성</h4>${a.combo.map(n => `<div class="dr-adv-txt">${n.t === 'bad' ? '⚠ ' : '✔ '}${n.text}</div>`).join('')}</section>` : '';
+    box.innerHTML = `<p class="dr-adv-say">${a.say}</p>${oppHtml || thHtml || cbHtml ? `<div class="dr-adv-cols">${thHtml}${cbHtml}${oppHtml}</div>` : ''}`;
   }
 
   views.draft = () => {
@@ -1009,7 +1024,7 @@ const UI = (() => {
   }
   function showReport() { modal(Report.html(G()), 'result scout-modal', true); }
 
-  return { teamLogo, addView: (n, f) => { views[n] = f; }, onStatus: f => statusHooks.push(f), init, go, refresh, status, toast, modal, closeModal, showFighter, setCodexForm, showResult, reShowResult: () => { if (lastRes) showResult(lastRes); }, showSummary, showReport, showTeam, draftSelect, draftSelected, draftUpdate, setDraftFilter,
+  return { teamLogo, scoutHTML: () => { const o = Game.opponent(); return o ? scoutBody(o.id, false) : '<p class="empty">예정된 경기가 없습니다.</p>'; }, addView: (n, f) => { views[n] = f; }, onStatus: f => statusHooks.push(f), init, go, refresh, status, toast, modal, closeModal, showFighter, setCodexForm, showResult, reShowResult: () => { if (lastRes) showResult(lastRes); }, showSummary, showReport, showTeam, draftSelect, draftSelected, draftUpdate, setDraftFilter,
     toggleLegend: () => { legendOpen = !legendOpen; refresh(); }, battleStarted, setPauseLabel, setSpeedUI, setAutoLabel, toggleLogFilter,
     setTacSlot: s => { tacSlot = +s; refresh(); }, setLeagueTab: t => { leagueTab = t; refresh(); }, setSelLeague: id => openLeague(id), dc: p => { Object.assign(dcS, p); refresh(); }, selLeague: () => selLg, setRoleFilter: r => { roleFilter = r; refresh(); }, get view() { return view; } };
 })();
