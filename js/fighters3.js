@@ -3377,7 +3377,173 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna', 'perihelion', 'ordo','nihir', 'maraknae'];
+
+  /* ================= 61. 브라크 ================= */
+  /* 수치(피해·빙결·폭풍)는 키트 데이터이고, 언제·누구에게·어디로의 판단은 전부 상황 점수입니다.
+     - 평타로 혹한을 쌓아 빙결 → 서리폭풍으로 빙결된 적을 벱니다(빙결은 표적 우선순위·치명 보너스일 뿐, 쓰는 조건이 아님). 가까운 적은 폭풍을 몸에 두고 싸우고, 먼 적은 폭풍을 보내 둔화시킨 뒤 접근합니다.
+     - 표적을 고르는 정확도는 선수 능력치(u.sq.pick/ult)가 정합니다. 값이 낮을수록 점수에 오판이 섞입니다.
+     - 스킬을 '지금' 쓸지는 엔진(battle.js worth/intentVerdict/stack)이 정합니다. 캐릭터 코드는 그 판단을 우회하지 않고, 기존 AI 의도(u.mind.it)를 따릅니다. */
+  const BK = { stk: 4, stkT: 4, frzT: 1.0, crit: 1.6, stR: 9, stDur: 5, stSend: 4.5, stSpd: 0.6, stTick: 0.5, penUp: 0.22, atkUp: 1.14, keep: 1.5, slam: 6, blast: 15, ultFrz: 1.3 };      // 혹한 최대 · 유지(초) · 빙결(초) · 치명 배율 · 폭풍 반경/지속/발사 지속/발사 속도(0.1초당)/피해 간격 · 방관+·피해+ · 발사 뒤 버프 유지 · 아발란체 충격/폭발 반경/빙결
+  const bkFrz = t => t.st.some(s => s.key === 'freeze');
+  const bkStk = t => { const s = t.st.find(x => x.key === 'br_frost'); return s ? s.stacks : 0; };
+  const bkIce = t => (bkFrz(t) ? BK.stk : bkStk(t));                                             // 서리폭풍 대기 기준: 빙결이면 가득, 아니면 쌓인 혹한
+  const bkThaw = (b, t) => { t.st.filter(s => s.key === 'freeze').forEach(s => { if (s.onEnd) s.onEnd(b, t, s); }); t.st = t.st.filter(s => s.key !== 'freeze'); };
+  const bkClearFrost = t => { t.st = t.st.filter(s => s.key !== 'br_frost'); };
+  const bkStormBuff = (b, u, sec) => b.buff(u, 'br_storm', sec, { name: '극한속으로', add: { pen: BK.penUp }, mul: { atk: BK.atkUp } });
+  const bkStormOn = (b, u) => !!(u.mem.storm && !u.mem.storm.sent && (u.mem.stormEnd || 0) > b.t);
+  /* 표적 점수: 가치(체력 낮음·후열) + 혹한/빙결 진행 + 아군을 위협하는 정도 − 거리. 조준 품질(pick)이 낮으면 점수 폭만큼 흔들림 */
+  const bkPick = (b, u, en, range, min, extra) => {
+    const c = en.filter(e => { const d = b.dist(u, e); return d <= range && d >= (min || 0) && !b.hidden(e); }), pool = c.filter(e => !e.struct), L = pool.length ? pool : c; if (!L.length) return null;
+    const R = L.map(e => {
+      const rg = (e.role && e.role.range) || 6, peel = b.friends(u).filter(a => a !== u && b.dist(a, e) <= rg + 3).length;
+      return { e, s: sit.val(e) + (bkFrz(e) ? 1.6 : bkStk(e) * 0.35) + 0.3 * peel - b.dist(u, e) / (range * 2) + (extra ? extra(e) : 0) };
+    }), sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    R.forEach(r => { r.s += nz(u, 'pick') * sp; });
+    return { t: R.reduce((a, r) => (r.s > a.s ? r : a)).e };
+  };
+  const bkTick = (b, o, z, k) => {
+    ring(b, z.x, z.y, z.r, '#7dd3fc');
+    b.inCircle(b.foes(o), z.x, z.y, z.r).forEach(e => {
+      if (b.hidden(e)) return;
+      hit(b, o, e, 'magic', b.raw(o, 8, 0.12, 0.14) * k, '극한속으로', { splash: true, dot: true });
+      if (e.alive) b.cc(o, e, 'slow', 0.8, { amt: 0.3, quiet: true });
+    });
+  };
+
+  FD.brak = {
+    id: 'brak', name: '브라크', role: 'warrior', color: '#7dd3fc', title: '만년설을 지키는 설산의 전사장',
+    concept: '\"눈보라는 길을 잃지 않는다. 길을 잃는 건 언제나 너희지.\"',
+    stats: { hp: 980, mp: 240, aspd: 0.92, spd: 8.4, atk: 62, ap: 22, def: 32, res: 26, ten: 0.1, pen: 0.06, ls: 0.08, range: 7, crit: 0.05, critDmg: 1.5 },
+    basic: meleeBasic, ai: { front: true, threat: 1.0, style: { engage: true, ult: 'open' } },
+    tac: { act: ['rush', 'basic'], fight: ['solo', 'coop'], pos: ['front'], aim: ['near', 'weak'] },
+    look: { res: 2, pal: { h: '#e2e8f0', H: '#94a3b8', s: '#f1d9cc', S: '#cfae9f', r: '#e8a1a1', x: '#b46a6a', e: '#7dd3fc', E: '#0c4a6e', k: '#0b1220', n: '#1e293b', N: '#334155', g: '#475569', i: '#bae6fd', I: '#38bdf8', W: '#f8fafc', w: '#cbd5e1', y: '#64748b', M: '#94a3b8', o: '#e7e5e4', t: '#2b1d12', T: '#4a3320', c: '#2dd4bf', C: '#99f6e4', a: '#7dd3fc', A: '#e0f7ff', d: '#0ea5e9', u: '#0369a1', l: '#3f2e22' },
+      rows: [
+        '.........................AA.....',
+        '.........hhhhhhhh........AA.....',
+        '........hHhhhhHhhh.....AuaauA...',
+        '.......hhhhhHhhhhhh..Aaau..uaaA.',
+        '.......hHhhhhhhhhHh.Aaadu..udaaA',
+        '.......hhhhHhHhhhhh.AaAdu..udAaA',
+        '.......MhSssssssshMAaAdduTtuddAa',
+        '.......ohSkksskkshoiaaAduttudAai',
+        '.....A.MhSeEsseExhM.AaaduTtudaaA',
+        '.hhA.A.hhSssrrsxshhhAddAucCuAddA',
+        '.hhi.i.i.Srrssxss..h.AdduTtuddA.',
+        '.HH.ii.ii.SsSSsSs..h..AduttudA..',
+        '.HH.iAAiwWsssssswW.h...AuTtuA...',
+        '.hhIiiAiiWWWWWWWWWnHs....cC...i.',
+        '.hhIAiiiiiAAiiInnNScs....Tt.....',
+        '.HHiiAiiiAiiAiInnNNss....tt.....',
+        '.HHIIIIIIiAciiInnNysss...Tt.....',
+        '.hhWWWWWWWiACiInnNySss...cC.....',
+        '.hhwWwWwWwiciiInnNwscs...Tt.....',
+        '.HHwwwwwwIIIIIInnNysssssMggM....',
+        '.HH..yyyNnnnnnnnnNyywSCsgggg....',
+        '.hh..yywNnnnNNnnnNywysssgggg....',
+        '.hh..ywygMggMggMggwyy...llll....',
+        '.HH..wyyggggMgggggyyy...llll....',
+        '.HH..yyyNnnnwynnnNyyw....lg.....',
+        '.hh..yywNnnnyynnnNywy....gl.....',
+        '.hh..w.wiAii..iAiiw.w....Tt.....',
+        '.HH...i.MMMM..MMMM.......tt.....',
+        '.MM.....IIII..IIII.......Tt.....',
+        '.hH....wWWWw..wWWWw......tt.....',
+        '.......WWWWW..WWWWW......Tt.....',
+        '.......WwWwW..wWwWw......MM.....',
+        '.......wWwWw..WwWwW......MM.....',
+        '.......lllll..lllll......MM.....'
+      ],
+      weapon: '' },
+    passive: { name: '혹한의서릿발', desc: '기본 공격이 적에게 혹한을 1중첩 쌓습니다(4초 동안 기본 공격이 없으면 모두 사라짐). 4중첩이 되면 적은 잠시 빙결됩니다.',
+      onDealt(b, u, t, res, o) {
+        if (!o || !o.basic || o.noPassive || !t || !t.alive || t.struct || bkFrz(t)) return;
+        const n = bkStk(t) + 1;
+        if (n >= BK.stk) { bkClearFrost(t); b.cc(u, t, 'freeze', BK.frzT); ring(b, t.x, t.y, 4, '#bae6fd'); return; }
+        b.buff(t, 'br_frost', BK.stkT, { name: '혹한 ' + n, good: false, src: u, quiet: n < BK.stk - 1, f: { stacks: n } });
+      },
+      tick(b, u) {
+        const t = u.target && u.target.alive ? u.target : null, n = t ? bkIce(t) : 0;
+        u.gauge = { label: t && bkFrz(t) ? '빙결' : '혹한 ' + n, val: n, max: BK.stk, color: n >= BK.stk ? '#e0f2fe' : '#38bdf8' };
+        if (u.mem.storm && (u.mem.stormEnd || 0) <= b.t) u.mem.storm = null;
+      } },
+    skills: [
+      { id: 'bk_s1', tags: ['gapclose', 'finisher'], name: '서리폭풍', cost: 35, cd: 8, range: 12, move: true, sfx: 'dash',
+        desc: '전방으로 짧게 돌진한 뒤 도끼를 휘둘러 전방 범위에 피해를 줍니다. 빙결 상태인 적은 치명 피해를 받고 빙결이 해제됩니다. 빙결·혹한이 쌓인 적을 우선 노리지만, 빙결이 없어도 돌진·견제·마무리가 필요하면 상황 판단으로 씁니다.',
+        plan: (b, u, en) => bkPick(b, u, en, 12, 0),
+        cast(b, u, pl) {
+          const t = pl.t, ox = u.x, oy = u.y, e = dashTo(b, u, t, 6, 2.5);
+          b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 4, '#7dd3fc');
+          cone(b, u, t, 11, 1.1, '#bae6fd');
+          b.inCone(b.foes(u), u, t.x, t.y, 11, 1.1).forEach(x => {
+            const fz = bkFrz(x);
+            hit(b, u, x, 'phys', b.raw(u, 34, 1.0) * (fz ? BK.crit : 1), '서리폭풍', { splash: true, crit: fz });
+            if (fz && x.alive) { bkThaw(b, x); ring(b, x.x, x.y, 4, '#e0f2fe'); }
+          });
+        } },
+      { id: 'bk_s2', name: '극한속으로', tags: ['control', 'zone'], cost: 40, cd: 14, range: 24, sfx: 'aoe',
+        desc: '5초 동안 자신 주변에 얼음 폭풍을 소환해 범위 안의 적에게 지속 피해와 둔화를 주고, 그 동안 방어관통력과 피해가 상승합니다. 지속시간 안에 다시 시전하면 폭풍을 지정 방향으로 느리게 보냅니다(보내면 상승 효과는 곧 사라집니다). 가까운 적에게는 몸에 두고, 먼 적에게는 보내 둔화시킨 뒤 접근합니다.',
+        plan: (b, u, en) => bkPick(b, u, en, 24, 0),
+        cast(b, u) {
+          const R = BK.stR; ring(b, u.x, u.y, R, '#7dd3fc'); ring(b, u.x, u.y, R * 0.55, '#e0f2fe');
+          bkStormBuff(b, u, BK.stDur); u.mem.stormEnd = b.t + b.sec(BK.stDur);
+          const z = b.zone({ x: u.x, y: u.y, r: R, dur: BK.stDur, owner: u, kind: 'fog', color: '#7dd3fc', every: 0.1,
+            onTick(zz, bb) {
+              const o = zz.owner; if (!o.alive || zz.sent) { if (!o.alive) zz.until = bb.t; return; }
+              zz.x = o.x; zz.y = o.y; zz.n = (zz.n || 0) + 1;
+              if (zz.n % Math.round(BK.stTick * 10) === 0) bkTick(bb, o, zz, 1);
+            } });
+          u.mem.storm = z; return { recast: BK.stDur };
+        },
+        recast: {
+          plan: (b, u, en) => {
+            if (!bkStormOn(b, u)) return null;
+            const foes = en.filter(e => !e.struct && !b.hidden(e)); if (!foes.length) return null;
+            const flee = nIntent(b, u) === 'survive', R = BK.stR;
+            if (flee) return { t: nearest(b, u, foes) };                                                                // 위험하면 쫓아오는 적 쪽으로 보내 둔화시킴
+            const far = bkPick(b, u, foes, 36, R + 2); if (!far) return null;
+            const keep = foes.filter(e => b.dist(u, e) <= R + 1).reduce((s, e) => s + sit.val(e), 0);                    // 몸에 둔 폭풍이 지금 벌고 있는 가치
+            const send = sit.val(far.t) * Math.min(2, b.dist(u, far.t) / (R * 1.5)) + 0.4 * sit.pressed(b, u, foes);       // 멀수록·아군이 눌릴수록 보낼 가치 ↑
+            return send * (1 + nz(u, 'pick') * 0.5) > keep ? far : null;
+          },
+          cast(b, u, pl) {
+            const z0 = u.mem.storm, d = b.dir(u, pl.t); u.mem.storm = null;
+            if (z0) { z0.sent = true; z0.off = true; z0.until = b.t; }
+            u.st = u.st.filter(s => s.key !== 'br_storm'); bkStormBuff(b, u, BK.keep);
+            ring(b, u.x, u.y, BK.stR, '#e0f2fe'); slash(b, u.x, u.y, u.x + d.x * 12, u.y + d.y * 12, 3, '#bae6fd');
+            b.zone({ x: u.x, y: u.y, r: BK.stR, dur: BK.stSend, owner: u, kind: 'fog', color: '#38bdf8', every: 0.1,
+              onTick(zz, bb) {
+                const o = zz.owner; if (!o.alive) { zz.until = bb.t; return; }
+                const p = bb.clampPos(zz.x + d.x * BK.stSpd, zz.y + d.y * BK.stSpd); zz.x = p.x; zz.y = p.y; zz.n = (zz.n || 0) + 1;
+                if (zz.n % Math.round(BK.stTick * 10) === 0) bkTick(bb, o, zz, 1);
+              } });
+          } } }
+    ],
+    ult: { id: 'bk_ult', name: '아발란체', tags: ['gapclose', 'control'], cd: 46, range: 28, move: true, sfx: 'nuke',
+      desc: '지정한 위치로 도약해 도끼를 찍어 작은 범위에 피해를 주고, 잠시 뒤 주변 넓은 범위에 얼음 기운을 폭파시켜 피해를 주고 빙결시킵니다. 적이 많이 모인 곳일수록, 아군이 눌리거나 내가 위급할수록 쓸 가치가 커지고, 도약지의 위협이 크면 망설입니다.',
+      plan: (b, u, en) => {
+        const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
+        const sp = sit.spot(b, u, foes, 28, BK.blast - 3, 0, false); if (!sp) return null;
+        const hpR = u.hp / u.maxHp, gain = sp.s * (1 + nz(u, 'ult')) + 0.4 * sit.pressed(b, u, foes), risk = sit.threat(b, { x: sp.x, y: sp.y }, foes) * (0.5 + (1 - hpR));
+        return gain > risk ? { t: sp.t || sp.c, x: sp.x, y: sp.y } : null;
+      },
+      cast(b, u, pl) {
+        const c = b.clampPos(pl.x, pl.y), ox = u.x, oy = u.y;
+        ring(b, c.x, c.y, BK.slam, '#e0f2fe'); ring(b, c.x, c.y, BK.blast, '#38bdf8');
+        b.slide(u, c.x, c.y); lock(b, u, 0.6); slash(b, ox, oy, u.x, u.y, 5, '#7dd3fc'); ring(b, u.x, u.y, BK.slam, '#ffffff');
+        b.inCircle(b.foes(u), u.x, u.y, BK.slam).forEach(e => { if (!b.hidden(e)) hit(b, u, e, 'phys', b.raw(u, 58, 1.2), '아발란체', { splash: true }); });
+        b.later(0.5, bb => {
+          if (!u.alive || bb.gone(u)) return;
+          ring(bb, c.x, c.y, BK.blast, '#38bdf8'); ring(bb, c.x, c.y, BK.blast * 0.6, '#bae6fd'); ring(bb, c.x, c.y, BK.slam, '#ffffff');
+          bb.inCircle(bb.foes(u), c.x, c.y, BK.blast).forEach(e => {
+            if (bb.hidden(e)) return;
+            hit(bb, u, e, 'magic', bb.raw(u, 46, 0.2, 0.7), '아발란체 · 한기', { splash: true });
+            if (e.alive && !e.struct) { bkClearFrost(e); bb.cc(u, e, 'freeze', BK.ultFrz); }
+          });
+        });
+      } }
+  };
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna', 'perihelion', 'ordo','nihir', 'maraknae', 'brak'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();
