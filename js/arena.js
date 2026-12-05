@@ -696,33 +696,36 @@ const Arena = (() => {
 
   /* ---------- 2대2 투기장: 빈 맵 + 따라다니는 카메라 ---------- */
   const STARS = Array.from({ length: 70 }, (_, i) => { const h = k => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }; return { x: h(1), y: h(2), r: 0.6 + h(3) * 1.6, p: 0.15 + h(4) * 0.5, tw: h(5) * 6 }; });
+  /* 원형 경기장: 반지름은 현재 맵의 짧은 변 기준 · 시간이 지나면 ring 설정대로 줄어듦 */
+  const ringR0 = () => battle.ringR0();      // 원형 경기장 반지름은 battle.js 가 관리
+  const ringR = t => battle.ringR(t);
+  const spawnX = team => AR().w / 2 + (team ? 1 : -1) * ringR0() * 0.82;
   function buildDuelFloor() {
-    const A = AR(), W = A.w * SC, H = A.h * SC, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d'), R = 34;
-    g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, R) : g.rect(0, 0, W, H); g.clip();
-    const bg = g.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.62); bg.addColorStop(0, '#16224a'); bg.addColorStop(0.55, '#0c1330'); bg.addColorStop(1, '#070a1c');
+    const A = AR(), W = A.w * SC, H = A.h * SC, R = ringR0() * SC, cx = W / 2, cy = H / 2, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
+    const bg = g.createRadialGradient(cx, cy, 40, cx, cy, R); bg.addColorStop(0, '#16224a'); bg.addColorStop(0.55, '#0c1330'); bg.addColorStop(1, '#070a1c');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const tl = g.createLinearGradient(0, 0, W, 0); tl.addColorStop(0, 'rgba(94,231,255,.16)'); tl.addColorStop(0.5, 'rgba(0,0,0,0)'); tl.addColorStop(1, 'rgba(255,110,199,.16)');
+    const tl = g.createLinearGradient(cx - R, 0, cx + R, 0); tl.addColorStop(0, 'rgba(94,231,255,.16)'); tl.addColorStop(0.5, 'rgba(0,0,0,0)'); tl.addColorStop(1, 'rgba(255,110,199,.16)');
     g.fillStyle = tl; g.fillRect(0, 0, W, H);
     g.strokeStyle = 'rgba(150,180,255,.07)'; g.lineWidth = 1; const gs = 60;
     for (let x = gs; x < W; x += gs) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
     for (let y = gs; y < H; y += gs) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-    g.strokeStyle = 'rgba(150,180,255,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2, 40); g.lineTo(W / 2, H - 40); g.stroke();
+    g.strokeStyle = 'rgba(150,180,255,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - R * 0.9); g.lineTo(cx, cy + R * 0.9); g.stroke();
     [[0, '#5ee7ff'], [1, '#ff6ec7']].forEach(([team, col]) => {
-      const x = W / 2 + (team ? 1 : -1) * (((battle && battle.rule && battle.rule.gap) || 30) * A.w / CONFIG.battle.arena.w) * SC; g.strokeStyle = col; g.globalAlpha = 0.28; g.lineWidth = 3;
-      for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(x, H / 2, k * 20, 0, 7); g.stroke(); }
+      g.strokeStyle = col; g.globalAlpha = 0.28; g.lineWidth = 3;
+      for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(spawnX(team) * SC, cy, k * 20, 0, 7); g.stroke(); }
       g.globalAlpha = 1;
     });
-    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const o = c2.getContext('2d');
-    o.drawImage(c, 0, 0);
-    const eg = o.createLinearGradient(0, 0, W, 0); eg.addColorStop(0, '#5ee7ff'); eg.addColorStop(0.5, '#a78bfa'); eg.addColorStop(1, '#ff6ec7');
-    o.strokeStyle = eg; o.lineWidth = 8; o.shadowColor = '#a78bfa'; o.shadowBlur = 24;
-    o.beginPath(); o.roundRect ? o.roundRect(4, 4, W - 8, H - 8, R) : o.rect(4, 4, W - 8, H - 8); o.stroke();
-    return c2;
+    g.restore();
+    const eg = g.createLinearGradient(cx - R, 0, cx + R, 0); eg.addColorStop(0, '#5ee7ff'); eg.addColorStop(0.5, '#a78bfa'); eg.addColorStop(1, '#ff6ec7');
+    g.strokeStyle = eg; g.lineWidth = 8; g.shadowColor = '#a78bfa'; g.shadowBlur = 24;
+    g.beginPath(); g.arc(cx, cy, R - 4, 0, 7); g.stroke();
+    return c;
   }
   function drawDuelRune(t) {
     const A = AR(), cx = A.w * SC / 2, cy = A.h * SC / 2, a = t * 0.00035;
-    ctx.save(); ctx.translate(cx, cy); ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(cx, cy); const rf = Math.min(1, ringR0() * SC / 230); ctx.scale(rf, rf); ctx.lineWidth = 2;
     [[150, '#a78bfa', 0.22, 1], [210, '#5ee7ff', 0.14, -0.7], [90, '#ff6ec7', 0.16, 1.6]].forEach(([r, col, al, sp]) => {
       ctx.save(); ctx.rotate(a * sp * 3); ctx.strokeStyle = col; ctx.globalAlpha = al + 0.05 * Math.sin(t * 0.0016 + r); ctx.setLineDash([r * 0.5, r * 0.25, 6, r * 0.2]);
       ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); ctx.restore();
@@ -754,6 +757,12 @@ const Arena = (() => {
     ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x * SC, -cam.y * SC);
     ctx.drawImage(floorCv, 0, 0); drawDuelRune(t);
+    const r0 = ringR0() * SC, r1 = ringR(battle.t) * SC, ox = A.w * SC / 2, oy = A.h * SC / 2;
+    if (r1 < r0 - 1) {
+      ctx.save(); ctx.beginPath(); ctx.arc(ox, oy, r0 - 4, 0, 7); ctx.arc(ox, oy, r1, 0, 7); ctx.fillStyle = 'rgba(90,8,40,.6)'; ctx.fill('evenodd');
+      ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 4; ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 14; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -t * 0.03;
+      ctx.beginPath(); ctx.arc(ox, oy, r1, 0, 7); ctx.stroke(); ctx.restore();
+    }
     battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) })).sort((a, b) => a.y - b.y).forEach(i => i.draw());
     drawFx(t);
     ctx.restore();

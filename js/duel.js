@@ -8,12 +8,13 @@
 
 CONFIG.duel = {
   key: 'cosmic_duel_2v2_v1',
-  rule: { duel: true, pure: true, arenaScale: [0.5, 0.6], maxTicks: 2400, gap: 30, spread: 13, protect: 2.5, ultMul: 1.8, ultStart: 0.4 },     // pure = true 면 전술·선수 성향·폼/멘탈 영향 없이 캐릭터 스킬·스탯만으로 전투(false 로 두면 AI 전술을 적용) · arenaScale = 맵 크기 비율 [가로, 세로] (1이면 리그와 같은 크기 · 작을수록 좁은 맵, 시작 간격 gap/spread 도 같은 비율로 줄어듦) · maxTicks 2400 = 120초(시간 종료 시 남은 체력 비율로 승패) · ultMul 궁극기 충전 배율(1=리그와 동일) · ultStart 시작 게이지 비율
+  rule: { duel: true, pure: true, arenaScale: [0.7, 0.8], maxTicks: 2400, gap: 30, spread: 13, protect: 2.5, ultMul: 1.8, ultStart: 0.4 },     // pure = true 면 전술·선수 성향·폼/멘탈 영향 없이 캐릭터 스킬·스탯만으로 전투(false 로 두면 AI 전술을 적용) · arenaScale = 맵 크기 비율 [가로, 세로] (1이면 리그와 같은 크기 · 작을수록 좁은 맵, 시작 간격 gap/spread 도 같은 비율로 줄어듦) · maxTicks 2400 = 120초(시간 종료 시 남은 체력 비율로 승패) · ultMul 궁극기 충전 배율(1=리그와 동일) · ultStart 시작 게이지 비율
+  ring: { start: 600, end: 2200, min: 0.35 },                              // 경기장 축소: start 틱부터 줄어들어 end 틱에 처음 반지름의 min 배가 됨 (20틱 = 1초)
   aiLevel: 'hard',                                                          // 양 팀 전술 생성 수준(easy/normal/hard/master) — 양쪽 동일
-  cand: 10,                                                                 // 대전 후보 수 (이 중 2명 선택 · 상대는 후보 밖에서 랜덤)
+  cand: 7,                                                                 // 대전 후보 수 (이 중 2명 선택 · 상대는 후보 밖에서 랜덤)
   /* ▼ 증강: at 1200 = 전투 1분(틱 기준)에 2번째 선택 · offers 제시 개수 · rerolls 판당 리롤 횟수 · weights 선택 순서별 [실버, 골드, 프리즘] 등장 가중치. 증강 목록·수치는 augment.js */
   aug: { at: 1200, picks: 2, offers: 3, rerolls: 1, weights: [[56, 34, 10], [24, 50, 26]] },
-  point: { win: 20, streakBonus: 2, streakMax: 5, lose: -12, draw: 3 },
+  point: { win: 10, streakBonus: 1, streakMax: 5, lose: -5, draw: 3 },
   tiers: [ [0, '견습 투사'], [100, '숙련 투사'], [250, '정예 투사'], [450, '챔피언'], [700, '전설'], [1000, '신화'], [1300, '초월자'], [1600, '불멸'], [2000, '영원'] ],
   /* ▼ 균열침공: 지하 100층. 층마다 적 조합이 미리 공개되고, 그에 맞춰 내 듀오를 짭니다. 수치는 여기서 조절 */
   rift: {
@@ -32,6 +33,24 @@ CONFIG.duel = {
     /* ▼ 터치 영역: [왼쪽, 위, 너비, 높이] (사진 대비 %) · 영역 이름이 곧 대사 키(face → lines.face) · 사진 어디든 누르면 body · 같은 곳을 연속으로 누르면 '이름+Many'(faceMany) 대사 · 사진마다 다르게 하려면 zones 에 사진 번호로 지정 (예: zones: { 3: { face: [30, 8, 40, 16] } }) · debug true 면 영역 테두리 표시 */
     zone: { face: [32, 6, 36, 17] }, zones: {}, debug: false,
     chatterMs: [28000, 52000],          // 가만히 있을 때 혼잣말(idle) 간격(ms)
+    /* ▼ 특전 GIF: 미션을 깬 번호의 사진을 누르면 같은 번호의 gif(img/officer/duelN.gif)가 ms 동안 재생되고 png 로 돌아옵니다 · 파일이 없는 번호는 조용히 건너뜀 · gif: null 이면 기능 끔 */
+    gif: { ms: 3500 },
+    fastSec: 60,          // 'fast' 미션: 이 시간(초) 안에 이긴 판 수
+    /* ▼ GIF 미션: 사진 N번 ↔ missions N번째. conds 를 모두 만족하면 달성(한 번 달성하면 계속 유지) · 아래 숫자만 고치면 난이도가 바뀝니다
+       종류(t): wins 누적 승리 · streak 최고 연승 · flaw 두 명 모두 생존한 승리 횟수 · fast fastSec 초 안의 승리 횟수 · prism 프리즘 증강을 가진 승리 횟수
+               fighters 서로 다른 파이터로 이긴 수 · augs 서로 다른 증강으로 이긴 수 · rift 균열침공 최고 층 · ap 최고 AP */
+    missions: [
+      { name: '첫 발걸음', conds: [{ t: 'wins', n: 8 }] },
+      { name: '연승 가도', conds: [{ t: 'streak', n: 3 }, { t: 'wins', n: 15 }] },
+      { name: '무결점 승부', conds: [{ t: 'flaw', n: 5 }] },
+      { name: '번개 같은 한 방', conds: [{ t: 'fast', n: 3 }] },
+      { name: '프리즘의 선택', conds: [{ t: 'prism', n: 5 }, { t: 'streak', n: 4 }] },
+      { name: '만능 투사', conds: [{ t: 'fighters', n: 15 }, { t: 'wins', n: 40 }] },
+      { name: '불패의 기세', conds: [{ t: 'streak', n: 6 }, { t: 'flaw', n: 15 }] },
+      { name: '균열의 개척자', conds: [{ t: 'rift', n: 30 }] },
+      { name: '증강 연구가', conds: [{ t: 'augs', n: 20 }, { t: 'prism', n: 15 }] },
+      { name: '전설의 증명', conds: [{ t: 'streak', n: 10 }, { t: 'flaw', n: 30 }, { t: 'fast', n: 10 }, { t: 'rift', n: 60 }] }
+    ],
     /* ▼ 대사 풀: 1단계(직장 동료)의 기본 대사이자, 단계 대사에 없는 종류(data·draft·aug·rift… )의 공통 대사 */
     lines: {
       data: ['쌓인 기록을 살펴볼까요? 상성표에 힌트가 숨어 있어요.', '조합 승률부터 보면 흐름이 보여요. 표본이 많을수록 믿을 만해요.', '증강 탭에서 어떤 증강이 잘 먹히는지도 확인해 보세요.'],
@@ -41,7 +60,7 @@ CONFIG.duel = {
       slump: ['잠깐 정비하고 가시죠. 조합을 바꿔보는 것도 방법이에요.', '상성표를 한번 확인해 보세요. 힌트가 있을 수도 있어요.'],
       pickOne: ['한 명 더 골라주세요. 짝이 있어야 듀오죠.'],
       ready: ['좋은 조합이네요. 준비되시면 말씀해 주세요.', '이 두 명이라면 해볼 만하겠어요.'],
-      draft: ['후보 10명이 나왔어요. 상대는 이 안에 없는 파이터로 나와요.', '열 명 중 두 명만 고르면 돼요. 서로의 빈틈을 메워 줄 짝이면 좋겠죠?', '후보가 마음에 안 들어도 어쩔 수 없어요. 주어진 패로 최선을 찾는 게 2대2예요.'],
+      draft: ['후보 7명이 나왔어요. 상대는 이 안에 없는 파이터로 나와요.', '일곱 명 중 두 명만 고르면 돼요. 서로의 빈틈을 메워 줄 짝이면 좋겠죠?', '후보가 마음에 안 들어도 어쩔 수 없어요. 주어진 패로 최선을 찾는 게 2대2예요.'],
       aug: ['증강은 한 번 고르면 끝까지 가요. 등급이 높다고 늘 정답은 아니에요.', '상대도 같은 등급의 증강을 받아요. 어떻게 쓰느냐의 싸움이에요.', '조합과 맞는 증강인지 먼저 보세요. 화려한 것보다 맞는 게 강해요.'],
       win: ['승리 기록했습니다. 수고하셨어요.', '깔끔한 승리였어요. 보고서에 잘 적어둘게요.'],
       lose: ['아쉽네요. 기록은 다음 승리의 재료가 돼요.', '상성이 안 맞았을 뿐이에요. 너무 신경 쓰지 마세요.'],
@@ -198,7 +217,7 @@ const Duel = (() => {
   const roleOf = id => CONFIG.roles[FD(id).role] || { name: '', icon: '', color: '#94a3b8' };
 
   /* ---------- 저장 ---------- */
-  const blank = () => ({ v: 1, me: { g: 0, w: 0, l: 0, d: 0, streak: 0, best: 0, ap: 0, peak: 0 }, f: {}, p: {}, fv: {}, pv: {}, h: [], auto: true, meta: 0, rift: { best: 0, runs: 0, clears: 0, boss: 0, cur: null, last: null }, aug: {}, ou: { seen: 0 } });
+  const blank = () => ({ v: 1, me: { g: 0, w: 0, l: 0, d: 0, streak: 0, best: 0, ap: 0, peak: 0 }, f: {}, p: {}, fv: {}, pv: {}, h: [], auto: true, meta: 0, rift: { best: 0, runs: 0, clears: 0, boss: 0, cur: null, last: null }, aug: {}, ou: { seen: 0 }, mis: { flaw: 0, fast: 0, prism: 0, fw: {}, aw: {} } });
   let D = (() => { try { const s = JSON.parse(localStorage.getItem(C.key)); return s && s.v === 1 ? Object.assign(blank(), s) : blank(); } catch (e) { return blank(); } })();
   const save = () => { try { localStorage.setItem(C.key, JSON.stringify(D)); } catch (e) { /* 저장 불가 환경은 무시 */ } };
 
@@ -235,6 +254,14 @@ const Duel = (() => {
       const before = m.ap; m.ap = Math.max(0, m.ap + delta); delta = m.ap - before; m.peak = Math.max(m.peak, m.ap);
       D.h.unshift({ t: Date.now(), a: duos[0], b: duos[1], w: win, s: sec, mvp: res.mvpFighter, mt: res.mvpTeam });
       if (D.h.length > 40) D.h.length = 40;
+      if (win === 0) {          // 특전 GIF 미션 집계 (내가 이긴 판만)
+        const M = D.mis = D.mis || blank().mis, mu = res.units.filter(x => x.team === 0), my = (augs && augs[0]) || [];
+        M.fw = M.fw || {}; M.aw = M.aw || {};
+        if (mu.length && mu.every(x => x.alive)) M.flaw++;
+        if (sec <= (C.officer.fastSec || 60)) M.fast++;
+        if (my.some(id => Aug.get(id) && Aug.get(id).tier === 'prism')) M.prism++;
+        duos[0].forEach(id => { M.fw[id] = 1; }); my.forEach(id => { M.aw[id] = 1; });
+      }
     }
     save(); return delta;
   }
@@ -297,9 +324,11 @@ const Duel = (() => {
       run.lives--; info.lives = run.lives;
       if (run.lives <= 0) { info.over = 'dead'; riftEnd('dead', run); }
     }
+    S.gifNew = checkMis(); S.unlocked = [];
     save(); S.res = res; S.info = info; S.stage = 'result';
     S.say = officerLine(info.over === 'dead' ? 'riftEnd' : win ? 'riftWin' : 'riftFail');
     bgm(null); try { Sound.result({ won: win }); } catch (e) { /* 소리 없음 */ }
+    if (S.gifNew.length) setTimeout(() => snd('unlock'), 900);
     UI.go('duel'); window.scrollTo(0, 0);
   }
 
@@ -336,6 +365,72 @@ const Duel = (() => {
   function armChat() {
     clearTimeout(chatT); const r = C.officer.chatterMs || [28000, 52000];
     chatT = setTimeout(() => { if (!$('#dlSay')) return; if (!document.hidden) sayTo(officerLine('idle', D.me.streak)); armChat(); }, r[0] + Math.random() * (r[1] - r[0]));
+  }
+  /* ---------- 특전 GIF 미션 ---------- */
+  const MT = {
+    wins: { v: () => D.me.w, t: n => `누적 승리 ${n}회` },
+    streak: { v: () => D.me.best, t: n => `${n}연승 달성 (최고 기록)` },
+    flaw: { v: () => (D.mis || {}).flaw || 0, t: n => `두 명 모두 살아남아 승리 ${n}회` },
+    fast: { v: () => (D.mis || {}).fast || 0, t: n => `${C.officer.fastSec || 60}초 안에 승리 ${n}회` },
+    prism: { v: () => (D.mis || {}).prism || 0, t: n => `프리즘 증강을 가진 채 승리 ${n}회` },
+    fighters: { v: () => Object.keys((D.mis || {}).fw || {}).length, t: n => `서로 다른 파이터로 승리 ${n}명` },
+    augs: { v: () => Object.keys((D.mis || {}).aw || {}).length, t: n => `서로 다른 증강으로 승리 ${n}종` },
+    rift: { v: () => D.rift.best, t: n => `균열침공 ${n}층 도달` },
+    ap: { v: () => D.me.peak, t: n => `최고 AP ${n} 달성` }
+  };
+  const MS = () => C.officer.missions || [];
+  const GF = () => (D.ou.gifs = D.ou.gifs || {});
+  const gifOn = i => !!GF()[i + 1];
+  const misProg = i => ((MS()[i] || {}).conds || []).map(c => ({ c, v: Math.min(c.n, MT[c.t].v()), text: MT[c.t].t(c.n) }));
+  const misDone = i => { const p = misProg(i); return p.length > 0 && p.every(x => x.v >= x.c.n); };
+  function checkMis() {          // 새로 달성한 미션 번호(0부터) 목록 — 한 번 달성하면 계속 유지
+    const out = []; if (!C.officer.gif) return out;
+    MS().forEach((m, i) => { if (!gifOn(i) && misDone(i)) { GF()[i + 1] = 1; out.push(i); } });
+    if (out.length) save(); return out;
+  }
+  const gifBadge = () => { const i = picCur(); if (!C.officer.gif || !MS()[i]) return ''; const on = gifOn(i); return `<button type="button" class="dh-gifb ${on ? 'on' : ''}" data-duel="gifInfo">${on ? '🎞 GIF' : '🔒 GIF'}</button>`; };
+  /* 이전 저장 기록(승리·연승·균열 등)으로 이미 조건을 채운 미션은 열 때마다 자동으로 달성 처리 */
+  function syncMis() { const n = checkMis(); if (n.length) snd('unlock'); return n; }
+  function missionsHTML() {
+    if (!C.officer.gif || !MS().length) return '';
+    const n = MS().filter((m, i) => gifOn(i)).length;
+    return `<section class="dl-ms glass"><header><h3>🎞 특전 GIF 미션</h3><small>${n} / ${MS().length} 달성 · 미션을 깬 번호의 사진을 누르면 GIF가 재생돼요</small></header>
+      <div class="dl-ms-list">${MS().map((m, i) => { const on = gifOn(i); return `<article class="dl-ms-card ${on ? 'on' : ''}"><header><i>${on ? '🎞' : '🔒'}</i><b>${i + 1}번 · ${esc(m.name)}</b><small>${on ? '달성' : picOn(i) ? '진행 중' : '사진 미해금'}</small></header>
+        <ul>${misProg(i).map(p => `<li class="${p.v >= p.c.n ? 'ok' : ''}"><span>${esc(p.text)}</span><em>${p.v} / ${p.c.n}</em><span class="dl-meter"><i style="width:${Math.round(p.v / p.c.n * 100)}%"></i></span></li>`).join('')}</ul></article>`; }).join('')}</div></section>`;
+  }
+  function gifNewHTML() {
+    const g = S.gifNew || []; if (!g.length) return '';
+    return `<div class="dl-unlock gif glass"><i>🎞</i><div><small>특전 GIF 해금</small><b>${g.map(i => `${i + 1}번 · ${esc(MS()[i].name)}`).join(' / ')}</b><p>해당 번호의 담당관 사진을 누르면 GIF가 재생돼요.</p></div><button class="btn" data-duel="toOfficer">미션 보기</button></div>`;
+  }
+
+  /* ---------- 특전 GIF: 사진을 누르면 같은 번호의 gif 가 잠깐 재생되고 png 로 복귀 ---------- */
+  const gifPath = i => picPath(i).replace(/\.\w+$/, '.gif');
+  const gifBlob = {}, gifBad = {};          // 번호별 gif 데이터(메모리 보관) · 파일 없는 번호 표시
+  let gifT = 0, gifUrl = '', gifBusy = false;
+  const gifOk = i => !!C.officer.gif && gifOn(i) && !gifBad[i];          // 미션을 깬 번호만
+  /* 한 번 받아 둔 gif 를 매번 새 주소로 만들어 항상 첫 프레임부터 재생 (다시 내려받지 않음). file:// 처럼 fetch 가 막히면 주소만 바꿔 대체 */
+  async function gifSrc(i) {
+    const url = gifPath(i);
+    try {
+      if (!gifBlob[i]) { const r = await fetch(url); if (!r.ok) { gifBad[i] = 1; return null; } gifBlob[i] = await r.blob(); }
+      if (gifUrl) URL.revokeObjectURL(gifUrl);
+      return (gifUrl = URL.createObjectURL(gifBlob[i]));
+    } catch (e) { return url + '?r=' + Date.now(); }
+  }
+  function preGif() {          // 지금 사진의 gif 를 미리 받아 둠(첫 터치 지연 방지)
+    const i = picCur(); if (!gifOk(i) || gifBlob[i]) return;
+    fetch(gifPath(i)).then(r => (r.ok ? r.blob() : (gifBad[i] = 1, null))).then(b => { if (b) gifBlob[i] = b; }).catch(() => { /* 미리받기 실패는 무시 */ });
+  }
+  async function playGif() {
+    const i = picCur(); if (!gifOk(i) || gifBusy) return;
+    const img = $('.dh-fig img'); if (!img) return;
+    gifBusy = true;
+    const png = img.getAttribute('src'), fig = img.parentNode, src = await gifSrc(i);
+    if (!src) { gifBusy = false; return; }
+    const back = () => { clearTimeout(gifT); gifBusy = false; img.onload = img.onerror = null; fig.classList.remove('gif'); if (img.isConnected) img.src = png; };
+    img.onerror = () => { gifBad[i] = 1; back(); };
+    img.onload = () => { clearTimeout(gifT); fig.classList.add('gif'); gifT = setTimeout(back, C.officer.gif.ms || 3500); };
+    img.src = src;
   }
   const OZ = () => (C.officer.zones || {})[picCur() + 1] || C.officer.zone || {};
   const hitsHTML = () => Object.entries(OZ()).map(([k, r]) => `<button type="button" class="dh-hit" data-duel="hit" data-z="${esc(k)}" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%" aria-label="${esc(k)}"></button>`).join('');
@@ -382,7 +477,7 @@ const Duel = (() => {
   }
   function analystHTML(extra) {
     const O = C.officer, pic = officerPic();
-    return `<aside class="dh-analyst"><figure class="dh-fig ${O.debug ? 'debug' : ''}" data-duel="hit" data-z="body"><img src="${esc(pic)}" alt="${esc(O.name)}" onerror="this.parentNode.classList.add('empty');this.remove()"><span class="dh-ph"><b>PHOTO</b><small>${esc(pic)}</small></span>${hitsHTML()}<i class="dl-corner c1"></i><i class="dl-corner c2"></i><i class="dl-corner c3"></i><i class="dl-corner c4"></i></figure>
+    return `<aside class="dh-analyst"><figure class="dh-fig ${O.debug ? 'debug' : ''}" data-duel="hit" data-z="body"><img src="${esc(pic)}" alt="${esc(O.name)}" onerror="this.parentNode.classList.add('empty');this.remove()"><span class="dh-ph"><b>PHOTO</b><small>${esc(pic)}</small></span>${hitsHTML()}${gifBadge()}<i class="dl-corner c1"></i><i class="dl-corner c2"></i><i class="dl-corner c3"></i><i class="dl-corner c4"></i></figure>
       <button class="dh-say" data-duel="poke"><b>${esc(O.name)} <small>${esc(O.title)}</small></b><span id="dlSay">${esc(S.say)}</span></button>${extra || ''}</aside>`;
   }
   const items = (arr, cur, act, key) => `<nav class="dh-items">${arr.map(([k, ico, n, d]) => `<button class="dh-item ${cur === k ? 'on' : ''}" data-duel="${act}" data-${key}="${k}"><i>${ico}</i><span><b>${n}</b><small>${d}</small></span></button>`).join('')}</nav>`;
@@ -532,11 +627,12 @@ const Duel = (() => {
     return `<section class="dl dl-fight">
       <div class="dl-bar glass"><div class="dl-bt t0">${duos[0].map(i => sprite(i)).join('')}<b>내 듀오</b></div><div class="dl-clock"><b id="dlClock">2:00</b><small>제한시간 · 전멸 시 패배</small></div><div class="dl-bt t1"><b>${foeName}</b>${duos[1].map(i => sprite(i)).join('')}</div></div>
       ${S.game === 'versus' ? `<div class="dl-augrow" id="dlAugs">${augRowHTML()}</div>` : ''}
+      <div class="dl-arena">
       <div class="dl-stage glass" style="aspect-ratio:${w}/${h}"><canvas id="duelCv"></canvas>
         <div class="dl-ticker" id="dlTick"></div>
         <div class="dl-intro ${S.intro ? '' : 'off'}" id="dlIntro"><div class="dl-intro-in"><div class="dl-vs-row">${vsCard(duos[0], 0)}<div class="dl-vsmark">VS</div>${vsCard(duos[1], 1)}</div><p class="dl-note">${note}</p><button class="btn primary big" data-duel="begin">전투 개시</button></div></div></div>
+        <div class="dl-cards"><div class="dl-side t0">${card(0, 0)}${card(0, 1)}</div><div class="dl-side t1">${card(1, 0)}${card(1, 1)}</div></div></div>
       <div class="dl-ctrl glass"><button class="btn" data-duel="pause" id="dlPause" disabled>일시정지</button>${[1, 2, 4].map((s, i) => `<button class="btn dl-spd ${i === 0 ? 'on' : ''}" data-duel="speed" data-s="${s}">${s}x</button>`).join('')}<button class="btn" data-duel="auto" id="dlAuto">궁극기 ${D.auto ? '자동' : '수동'}</button></div>
-      <div class="dl-cards"><div class="dl-side t0">${card(0, 0)}${card(0, 1)}</div><div class="dl-side t1">${card(1, 0)}${card(1, 1)}</div></div>
       <p class="dl-hint">${D.auto ? '궁극기는 AI가 알아서 씁니다. 수동으로 바꾸면 내 파이터 카드를 눌러 직접 발동해요.' : '궁극기가 준비되면 내 파이터 카드를 눌러 발동하세요.'}</p></section>`;
   }
   function hud(b) {
@@ -617,7 +713,7 @@ const Duel = (() => {
         ${w !== -1 ? '' : ''}<div class="dl-end-duos">${duos[0].map(i => sprite(i, 'mid')).join('')}<em>VS</em>${duos[1].map(i => sprite(i, 'mid')).join('')}</div></div>
       <div class="dh-data">${analystHTML()}<div class="dh-datamain">
       <div class="dl-units glass"><h3>전투 결과</h3><div class="dl-ut t0">${res.units.filter(u => u.team === 0).map(row).join('')}</div><div class="dl-ut t1">${res.units.filter(u => u.team === 1).map(row).join('')}</div></div>
-      ${rift ? '' : augResHTML() + unlockHTML()}
+      ${rift ? '' : augResHTML() + unlockHTML()}${gifNewHTML()}
       ${p && !rift ? `<div class="dl-pair glass"><b>${duos[0].map(nm).join(' · ')}</b> 조합 누적 <em>${p.g}전 ${p.w}승 ${p.l}패${p.d ? ` ${p.d}무` : ''}</em> <span>${pct(p.w, p.g)}%</span></div>` : ''}
       <div class="dl-actions">${rift ? `<button class="btn primary big" data-duel="rnext">${info.over ? '균열침공 화면으로' : w === 0 ? '다음 층 준비' : '재도전 준비'}</button><button class="btn ghost big" data-duel="toData">데이터 보기</button>` : `<button class="btn primary big" data-duel="newpick">조합 새로 고르기</button><button class="btn ghost big" data-duel="toData">데이터 보기</button>`}</div></div></div></section>`;
   }
@@ -627,16 +723,17 @@ const Duel = (() => {
     closeAug();
     S.vs = null;
     const pk = D.me.peak, delta = record(S.duos, res, true, S.augs), sec = Math.round(res.ticks * CONFIG.battle.tickMs / 1000);
-    S.unlocked = UL().filter(u => u.ap > pk && u.ap <= D.me.peak);
+    S.unlocked = UL().filter(u => u.ap > pk && u.ap <= D.me.peak); S.gifNew = checkMis();
     S.res = res; S.info = { delta, sec, augs: [S.augs[0].slice(), S.augs[1].slice()] }; S.stage = 'result';
     S.say = S.unlocked.length ? S.unlocked[S.unlocked.length - 1].note : officerLine(res.winner === 0 ? 'win' : res.winner === 1 ? 'lose' : 'draw');
     bgm(null); try { Sound.result({ won: res.winner === 0, draw: res.winner === -1 }); } catch (e) { /* 소리 없음 */ }
-    if (S.unlocked.length) setTimeout(() => snd('unlock'), 900);
+    if (S.unlocked.length || S.gifNew.length) setTimeout(() => snd('unlock'), 900);
     UI.go('duel'); window.scrollTo(0, 0);
   }
 
   /* ---------- 담당관 해금 목록 (구단 관리에서도 Duel.officerBookHTML() 로 그대로 붙일 수 있음) ---------- */
   function officerBookHTML(mark, side) {
+    syncMis();
     const O = C.officer, ul = UL(), peak = D.me.peak, got = unlockedUL().length, next = ul.find(u => u.ap > peak), seen = Math.max(1, D.ou.seen || 0);
     const pa = PICS(), pg = pa.filter((a, i) => picOn(i)).length, pn = pa.find(a => a > peak);
     const fig = side ? '' : `<figure class="dl-ob-fig"><img src="${esc(officerPic())}" alt="${esc(O.name)}" onerror="this.parentNode.classList.add('empty');this.remove()"><span>🎖</span></figure>`;
@@ -650,11 +747,12 @@ const Duel = (() => {
         <p class="dl-ob-note">${on ? `“${esc(u.note)}”` : `${u.ap} AP에 도달하면 해금돼요.`}</p></article>`;
     }).join('');
     if (mark) { D.ou.seen = got; save(); }          // 구단 관리에서 열면 NEW 표시를 확인한 것으로 처리
-    return `<div class="dl-ob ${side ? 'side' : ''}">${head}<div class="dl-ob-list">${cards}</div></div>`;
+    return `<div class="dl-ob ${side ? 'side' : ''}">${head}${missionsHTML()}<div class="dl-ob-list">${cards}</div></div>`;
   }
 
   /* ---------- 진입점 ---------- */
   function view() {
+    const gn = syncMis(); if (gn.length) UI.toast(`🎞 특전 GIF 해금: ${gn.map(i => `${i + 1}번 ${MS()[i].name}`).join(', ')}`);
     if (!S.say) S.say = officerLine(greetKind(), D.me.streak);
     if (S.stage === 'fight') return fightHTML();
     if (S.stage === 'result') return resultHTML();
@@ -670,6 +768,7 @@ const Duel = (() => {
   function after() {
     if (S.stage !== 'fight') closeAug();
     clearTimeout(chatT); if (S.stage !== 'fight') armChat();
+    gifBusy = false; clearTimeout(gifT); if (S.stage === 'lobby') preGif();          // 화면이 다시 그려지면 재생 중이던 gif 는 png 로 복귀
     if (S.stage === 'fight') { battleRef = null; mountFight(); augBar(); return; }
     if (S.stage === 'result') sayTo(S.say);
     if (S.stage === 'lobby') {
@@ -738,6 +837,11 @@ const Duel = (() => {
     vstart, vpick, start: startMatch, augpick, augroll,
     augtip(el) { const d = Aug.get(el.dataset.id); if (d) UI.toast(`${d.ico} ${d.name} — ${d.desc}`); },
     atier(el) { S.atier = el.dataset.k; refresh(); },
+    gifInfo() {
+      const i = picCur(), m = MS()[i]; if (!m) return;
+      if (gifOn(i)) { UI.toast('🎞 특전 GIF 해금됨 — 사진을 눌러 보세요!'); return; }
+      UI.toast(`🔒 GIF 미션 · ${m.name}: ${misProg(i).map(p => `${p.text} (${p.v}/${p.c.n})`).join(' + ')}`);
+    },
     toOfficer() { S.stage = 'lobby'; S.tab = 'officer'; S.enter = true; S.say = officerLine('greet'); UI.go('duel'); window.scrollTo(0, 0); },
     hit(el) {
       const z = el.dataset.z, now = Date.now(), L = C.officer.lines, n = S.hit && S.hit.z === z && now - S.hit.t < 5000 ? S.hit.n + 1 : 1;
@@ -745,7 +849,7 @@ const Duel = (() => {
       const many = z + 'Many', kind = n >= 4 && (L[many] || []).length ? many : z;
       sayTo(officerLine(kind, D.me.streak));
       const fig = $('.dh-fig'); if (fig) { fig.classList.remove('tap'); void fig.offsetWidth; fig.classList.add('tap'); }
-      armChat();
+      playGif(); armChat();
     },
     pic(el) { const i = +el.dataset.i; if (!picOn(i)) return; D.ou.pic = i; save(); refresh(); },
     poke() { const st = stageUL(), sec = (st && st.lines && st.lines.secret) || []; sayTo(sec.length && Math.random() < 0.3 ? pick1(sec) : officerLine(greetKind(), D.me.streak)); },
@@ -773,5 +877,13 @@ const Duel = (() => {
   });
   document.addEventListener('pointerout', e => { const t = e.target.closest && e.target.closest('.dl-tilt'); if (t && !t.contains(e.relatedTarget)) { t.style.removeProperty('--rx'); t.style.removeProperty('--ry'); } });
 
-  return { view, after, officerBookHTML, hasNew, get data() { return D; } };
+  /* 게임 초기화(main.js resetDo)에서 호출 · keepStats=true('통계 남기고 초기화')면 조합·파이터·상성·증강 기록은 남기고 AP·담당관 해금·GIF 미션·균열침공 진행만 초기화 */
+  function reset(keepStats) {
+    const old = D; D = blank();
+    if (keepStats) ['f', 'p', 'fv', 'pv', 'h', 'aug', 'meta'].forEach(k => { D[k] = old[k]; });
+    clearTimeout(gifT); gifBusy = false;
+    Object.assign(S, { stage: 'lobby', tab: 'hub', enter: true, say: '', res: null, info: null, vs: null, rp: [], rule: null, lv: null, game: 'versus', hit: null, unlocked: [], gifNew: [], aug: null, augs: [[], []] });
+    closeAug(); save();
+  }
+  return { view, after, officerBookHTML, hasNew, reset, get data() { return D; } };
 })();

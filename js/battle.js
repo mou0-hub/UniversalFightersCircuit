@@ -5,7 +5,7 @@
 
 const Battle = (() => {
   const TPS = 20;
-  const { dist, clamp, segDist } = Util;
+  const { dist, clamp, segDist, lerp } = Util;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const nearestOf = (u, list) => list.reduce((a, b) => (dist(u, a) <= dist(u, b) ? a : b));
   const lowestOf = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b));
@@ -14,7 +14,8 @@ const Battle = (() => {
     stats: { hp: 1, mp: 0, aspd: 0.01, spd: 0, atk: 0, ap: 0, def: 30, res: 30, ten: 0, pen: 0, ls: 0, range: 0 },
     basic: { type: 'phys', atk: 0, ap: 0, proj: 'none' }, ai: { threat: 0.7 }, skills: [], ult: { id: 'struct_ult', name: '-', cd: 9999, desc: '', plan: () => null, cast() {} } };
 
-  class Battle {
+  const RING = { ring: true };      // 원형 경기장 밖을 뜻하는 벽 표식
+class Battle {
     /* teams: [{name, fighters:[id x3], tactics:[...]}, {...}]   opts.manual: [bool,bool] 해당 팀 궁극기를 수동 발동 */
     constructor(teams, rule, onEvent, opts) {
       this.cfg = CONFIG.battle; this.rule = rule || null; this.onEvent = onEvent || null;
@@ -53,7 +54,7 @@ const Battle = (() => {
       for (const t of [0, 1]) {
         const us = this.units.filter(u => u.team === t && !u.struct);
         us.forEach((u, i) => {
-          const sp = this.pushOut(A.w / 2 + (t ? gap : -gap), A.h / 2 + (i - (us.length - 1) / 2) * spread);
+          const sp = this.pushOut(A.w / 2 + (t ? 1 : -1) * this.ringR0() * 0.82, A.h / 2 + (i - (us.length - 1) / 2) * this.ringR0() * 0.28);
           u.x = u.px = sp.x; u.y = u.py = sp.y; u.facing = t ? -1 : 1;
           if (prot > 0) this.buff(u, 'spawn', prot, { name: '전투 준비', quiet: true, f: { invuln: true } });
         });
@@ -196,8 +197,12 @@ const Battle = (() => {
     has(u, key) { return u.st.some(s => s.key === key); }
     clampPos(x, y) { const A = this.cfg.arena, p = this.pushOut(clamp(x, 2, A.w - 2), clamp(y, 5, A.h - 2)); return { x: clamp(p.x, 2, A.w - 2), y: clamp(p.y, 5, A.h - 2) }; }
     /* ---------- 장애물 ---------- */
+    /* 2대2 투기장 원형 경기장: 반지름은 짧은 변 기준, CONFIG.duel.ring 설정대로 시간이 지나면 줄어듦 */
+    ringR0() { const A = this.cfg.arena; return Math.min(A.w, A.h) / 2 - 2; }
+    ringR(t) { const g = (CONFIG.duel && CONFIG.duel.ring) || { start: 600, end: 2200, min: 0.35 }; return this.ringR0() * lerp(1, g.min, clamp(((t == null ? this.t : t) - g.start) / Math.max(1, g.end - g.start), 0, 1)); }
     inObs(x, y, pad) {
       pad = pad === undefined ? 1.8 : pad;
+      if (this.duel) { const A = this.cfg.arena; if (Math.hypot(x - A.w / 2, y - A.h / 2) > this.ringR() - (pad - 1.8)) return RING; }
       for (const o of this.map.obstacles) {
         if (o.t === 'c') { if (Math.hypot(x - o.x, y - o.y) < o.r + pad) return o; }
         else if (x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad) return o;
@@ -207,6 +212,7 @@ const Battle = (() => {
     pushOut(x, y) {
       for (let k = 0; k < 3; k++) {
         const o = this.inObs(x, y); if (!o) break;
+        if (o === RING) { const A = this.cfg.arena, cx = A.w / 2, cy = A.h / 2, d = Math.hypot(x - cx, y - cy) || 0.01, r = this.ringR() - 0.1; x = cx + (x - cx) / d * r; y = cy + (y - cy) / d * r; continue; }
         if (o.t === 'c') { const d = Math.hypot(x - o.x, y - o.y) || 0.01, r = o.r + 1.9; x = o.x + (x - o.x) / d * r; y = o.y + (y - o.y) / d * r; }
         else {
           const pad = 1.9, dl = x - (o.x - pad), dr = o.x + o.w + pad - x, dt = y - (o.y - pad), db = o.y + o.h + pad - y, m = Math.min(dl, dr, dt, db);

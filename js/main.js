@@ -528,6 +528,7 @@ const Game = {
       if (keep) this.keepData();
       else { try { localStorage.removeItem(CONFIG.game.keepKey); } catch (e) { /* noop */ } }
       try { localStorage.removeItem(CONFIG.game.saveKey); } catch (e) { /* noop */ }
+      try { if (typeof Duel !== 'undefined') Duel.reset(keep); } catch (e) { /* noop */ }          // 2대2 투기장도 함께 초기화 (통계 남기기면 기록은 유지)
       clearTimeout(this.aiTimer); this.G = null; this.match = null; this.draft = null; this.battleOn = false; UI.closeModal(); UI.go('select'); UI.toast(keep ? '초기화했습니다. 통계는 유지됩니다. 리그를 선택하세요.' : '전체 초기화했습니다. 리그를 선택하세요.', 'info');
     }
   }
