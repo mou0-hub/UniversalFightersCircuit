@@ -73,7 +73,7 @@ const MAP_ZONES = [
 
 const CONFIG = {
   game: { title: 'COSMIC LEAGUE', subtitle: '유니버설 파이터즈 서킷', saveKey: 'cosmic_league_save_v6', keepKey: 'cosmic_league_keep', keepOnReset: ['stats'] },
-  nav: { select: '리그 선택', league: '리그', club: '구단 관리', market: '이적시장', codex: '파이터 도감', tactics: '전술', match: '경기장', data: '데이터 센터', trophy: '트로피', story: '스토리' },
+  nav: { select: '리그 선택', league: '리그', duel: '2대2 투기장', club: '구단 관리', market: '이적시장', codex: '파이터 도감', tactics: '전술', match: '경기장', data: '데이터 센터', trophy: '트로피', story: '스토리' },
 
   /* ---------- 스탯 (도감 표시용) ---------- */
   statOrder: ['hp', 'mp', 'aspd', 'spd', 'atk', 'ap', 'def', 'res', 'ten', 'pen', 'ls', 'range', 'crit', 'critDmg'],

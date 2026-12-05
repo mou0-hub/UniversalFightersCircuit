@@ -166,6 +166,79 @@
   stroke-linejoin: round;
 }
 
+/* ---------- 줌 단계별 세부 묘사 (lv1 자연경관 / lv2 마을·성·항구 / lv3 생활상) ---------- */
+.st-d1,
+.st-d2,
+.st-d3 {
+  opacity: 0;
+  transition: opacity .6s var(--st-ease);
+}
+
+.st-map.lv1 .st-d1,
+.st-map.lv2 .st-d2,
+.st-map.lv3 .st-d3 {
+  opacity: 1;
+}
+
+.st-tw {
+  transition: opacity .6s var(--st-ease);
+}
+
+.st-map.lv2 .st-tw {
+  opacity: 0;
+}
+
+.st-pl {
+  font-family: var(--st-kr);
+  font-size: 7px;
+  font-weight: 800;
+  text-anchor: middle;
+  letter-spacing: .12em;
+  fill: #2b1a0c;
+  opacity: .9;
+  paint-order: stroke;
+  stroke: rgba(230,211,163,.85);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.st-smk {
+  opacity: 0;
+  animation: stSmoke 4.5s ease-out infinite;
+}
+
+.st-flag {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: stFlag 1.6s ease-in-out infinite alternate;
+}
+
+.st-fl {
+  animation: stFloat 5s ease-in-out infinite alternate;
+}
+
+.st-gl {
+  opacity: .8;
+  animation: stPulse 3.2s ease-in-out infinite alternate;
+}
+
+.st-fire {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: stFlick .5s ease-in-out infinite alternate;
+}
+
+.st-stm {
+  opacity: 0;
+  animation: stSmoke 3.5s ease-out infinite;
+}
+
+.st-bird {
+  opacity: 0;
+  animation: stFly 12s linear infinite;
+}
+
 .st-reg {
   outline: none;
   cursor: var(--st-cur);
@@ -707,11 +780,83 @@
   }
 }
 
+@keyframes stSmoke {
+  from {
+    opacity: .8;
+    transform: translate(0, 0) scale(.6);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(1.5px, -6px) scale(1.5);
+  }
+}
+
+@keyframes stFlag {
+  from {
+    transform: skewY(-8deg) scaleX(1);
+  }
+
+  to {
+    transform: skewY(8deg) scaleX(.85);
+  }
+}
+
+@keyframes stFloat {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes stPulse {
+  from {
+    opacity: .45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stFlick {
+  from {
+    transform: scaleY(.8);
+  }
+
+  to {
+    transform: scaleY(1.25);
+  }
+}
+
+@keyframes stFly {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  20%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(46px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .st-root.swap,
   .st-hero > img,
   .st-stage::before,
-  .st-stage::after {
+  .st-stage::after,
+  .st-smk,
+  .st-flag,
+  .st-fl,
+  .st-gl,
+  .st-fire,
+  .st-stm,
+  .st-bird {
     animation: none;
   }
 }

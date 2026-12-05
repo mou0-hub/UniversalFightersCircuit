@@ -1093,7 +1093,7 @@
         const carrying = u.carry && u.carry.length > 0, alone = c.mateIn.length < 1, win = c.ratio <= 0.6 && t.hp < t.maxHp * 0.3;
         const lockT = huntLock && P.chase.e === t;
         const chaseMul = carrying ? (win ? 0.5 : 0.1) : lockT ? CX.stick : alone ? 0.5 : 1, leashMul = carrying ? (win ? 0.6 : 0.2) : lockT ? CX.stick : alone ? 0.6 : 1, ignoreSec = carrying || alone ? 5 : 3.5;
-        if (this.t - ch.t0 > ticks(u.brain.chaseT * chaseMul) || Math.hypot(u.x - ch.x0, u.y - ch.y0) > u.brain.leash * leashMul) {
+        if (!this.duel && (this.t - ch.t0 > ticks(u.brain.chaseT * chaseMul) || Math.hypot(u.x - ch.x0, u.y - ch.y0) > u.brain.leash * leashMul)) {      // 2대2 투기장은 추격 포기 없음
           u.ignore = { e: t, until: this.t + ticks(ignoreSec) }; u.chase = null; u.target = null; this.objective(u, enemies); return;
         }
       } else u.chase = null;

@@ -5,6 +5,7 @@ const Arena = (() => {
   let cv, ctx, staticCv = null, battle = null, fx = [], raf = 0, last = 0, acc = 0, speed = 1;
   let running = false, paused = false, fast = false, hooks = {}, names = [], hudT = 0, endT = 0;
   const now = () => performance.now();
+  const AR = () => (battle && battle.cfg && battle.cfg.arena) || CONFIG.battle.arena;          // 전투가 가진 맵 크기(2대2 투기장은 줄어든 맵)
   const tcol = t => CONFIG.ui.teamColors[t] || '#fbbf24';      // 2 = 중립(보스)
   const { clamp, lerp } = Util;
   const vsp = () => Math.sqrt(Math.max(1, speed));
@@ -16,10 +17,13 @@ const Arena = (() => {
   }
   const tcv = document.createElement('canvas'), tcx = tcv.getContext('2d'); tcx.imageSmoothingEnabled = false;
   let slots = [];
+  let duelCv = false, cam = null, floorCv = null;      // 2대2 투기장: 카메라 · 바닥 캐시
 
-  function mount(canvas) {
-    cv = canvas; const A = CONFIG.battle.arena;
-    cv.width = A.w * SC + PAD.l + PAD.r; cv.height = A.h * SC + PAD.t + PAD.b; staticCv = null;
+  function mount(canvas, opts) {
+    cv = canvas; const A = CONFIG.battle.arena; duelCv = !!(opts && opts.duel); cam = null; floorCv = null;
+    PAD = duelCv ? { l: 0, r: 0, t: 0, b: 0 } : PAD0;
+    if (duelCv) { cv.width = opts.w || 1120; cv.height = opts.h || 640; } else { cv.width = A.w * SC + PAD.l + PAD.r; cv.height = A.h * SC + PAD.t + PAD.b; }
+    staticCv = null;
     ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
     const hit = e => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * cv.width / r.width, my = (e.clientY - r.top) * cv.height / r.height; return slots.find(q => q.mine && mx >= q.x && mx <= q.x + q.w && my >= q.y && my <= q.y + q.h); };
     cv.onclick = e => { const q = hit(e); if (q && running && hooks.ult) hooks.ult(q.id); };
@@ -30,7 +34,7 @@ const Arena = (() => {
 
   /* 경기 준비(유닛 배치만) → start() 로 시작 */
   function prepare(teams, rule, h, opts) {
-    names = teams.map(t => t.name); staticCv = null; hooks = h || {}; fx = []; acc = 0; running = false; paused = false; fast = false;
+    names = teams.map(t => t.name); staticCv = null; floorCv = null; cam = null; hooks = h || {}; fx = []; acc = 0; running = false; paused = false; fast = false;
     battle = new Battle(teams, rule, onEvent, opts);
     if (hooks.hud) hooks.hud(battle);
   }
@@ -88,6 +92,7 @@ const Arena = (() => {
   /* ---------- 이벤트 → 로그 + 연출 ---------- */
   const DCOL = { phys: '#ffffff', magic: '#d8b4fe', true: '#fde047' };
   function onEvent(ev) {
+    if (ev.type === 'augPick') { if (hooks.aug) hooks.aug(battle); return; }          // 증강 선택(2대2): 전투 정지 후 선택창
     if (ev.type === 'end') return;
     const line = fmt(ev); if (line && hooks.log) hooks.log(line);
     const t = now();
@@ -99,7 +104,7 @@ const Arena = (() => {
       if (ev.kill) ev.dst.fxDead = fast ? -1e9 : t + dly;
     }
     if (fast) return;
-    if (ev.type === 'sudden') { Sound.play('ult'); fx.push({ k: 'aoe', t0: t, dur: 1400, x: CONFIG.battle.arena.w / 2 * SC, y: CONFIG.battle.arena.h / 2 * SC, r: 34 * SC, color: '#f43f5e' }); return; }
+    if (ev.type === 'sudden') { Sound.play('ult'); fx.push({ k: 'aoe', t0: t, dur: 1400, x: AR().w / 2 * SC, y: AR().h / 2 * SC, r: 34 * SC, color: '#f43f5e' }); return; }
     if (ev.type === 'boss') {
       if (ev.phase === 'spawn') { Sound.play('ult'); fx.push({ k: 'aoe', t0: t, dur: 1200, x: ev.unit.x * SC, y: ev.unit.y * SC, r: 12 * SC, color: ev.unit.f.color }); }
       else if (ev.phase === 'gone') return;
@@ -147,7 +152,8 @@ const Arena = (() => {
   /* ---------- 사이버펑크 옥상 시가지 ----------
      정적인 부분(바닥·도로·보스 플랫폼·진영 패드·외곽 도시)은 한 번만 그려 캐시하고,
      제출 지점·코어·회복팩·보스 예고처럼 상태가 있는 것만 매 프레임 그립니다. */
-  const PAD = { l: 72, r: 72, t: 30, b: 66 };      // 경기장 둘레 도시 테두리(px). 전체 가로:세로가 3:2 로 유지되도록 맞춘 값
+  const PAD0 = { l: 72, r: 72, t: 30, b: 66 };
+  let PAD = PAD0;      // 경기장 둘레 도시 테두리(px). 전체 가로:세로가 3:2 로 유지되도록 맞춘 값
   const NEON = ['#22d3ee', '#f472b6', '#a3e635', '#fbbf24', '#c084fc'];
   const COOL = ['#22d3ee', '#38bdf8', '#818cf8', '#2dd4bf'], WARM = ['#f472b6', '#fb7185', '#fbbf24', '#f97316'];
   const HASH = (a, b) => { let h = (Math.floor(a * 7) * 374761393 + Math.floor(b * 7) * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -688,7 +694,73 @@ const Arena = (() => {
     }
   }
 
+  /* ---------- 2대2 투기장: 빈 맵 + 따라다니는 카메라 ---------- */
+  const STARS = Array.from({ length: 70 }, (_, i) => { const h = k => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }; return { x: h(1), y: h(2), r: 0.6 + h(3) * 1.6, p: 0.15 + h(4) * 0.5, tw: h(5) * 6 }; });
+  function buildDuelFloor() {
+    const A = AR(), W = A.w * SC, H = A.h * SC, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), R = 34;
+    g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, R) : g.rect(0, 0, W, H); g.clip();
+    const bg = g.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.62); bg.addColorStop(0, '#16224a'); bg.addColorStop(0.55, '#0c1330'); bg.addColorStop(1, '#070a1c');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const tl = g.createLinearGradient(0, 0, W, 0); tl.addColorStop(0, 'rgba(94,231,255,.16)'); tl.addColorStop(0.5, 'rgba(0,0,0,0)'); tl.addColorStop(1, 'rgba(255,110,199,.16)');
+    g.fillStyle = tl; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(150,180,255,.07)'; g.lineWidth = 1; const gs = 60;
+    for (let x = gs; x < W; x += gs) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (let y = gs; y < H; y += gs) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    g.strokeStyle = 'rgba(150,180,255,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2, 40); g.lineTo(W / 2, H - 40); g.stroke();
+    [[0, '#5ee7ff'], [1, '#ff6ec7']].forEach(([team, col]) => {
+      const x = W / 2 + (team ? 1 : -1) * (((battle && battle.rule && battle.rule.gap) || 30) * A.w / CONFIG.battle.arena.w) * SC; g.strokeStyle = col; g.globalAlpha = 0.28; g.lineWidth = 3;
+      for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(x, H / 2, k * 20, 0, 7); g.stroke(); }
+      g.globalAlpha = 1;
+    });
+    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const o = c2.getContext('2d');
+    o.drawImage(c, 0, 0);
+    const eg = o.createLinearGradient(0, 0, W, 0); eg.addColorStop(0, '#5ee7ff'); eg.addColorStop(0.5, '#a78bfa'); eg.addColorStop(1, '#ff6ec7');
+    o.strokeStyle = eg; o.lineWidth = 8; o.shadowColor = '#a78bfa'; o.shadowBlur = 24;
+    o.beginPath(); o.roundRect ? o.roundRect(4, 4, W - 8, H - 8, R) : o.rect(4, 4, W - 8, H - 8); o.stroke();
+    return c2;
+  }
+  function drawDuelRune(t) {
+    const A = AR(), cx = A.w * SC / 2, cy = A.h * SC / 2, a = t * 0.00035;
+    ctx.save(); ctx.translate(cx, cy); ctx.lineWidth = 2;
+    [[150, '#a78bfa', 0.22, 1], [210, '#5ee7ff', 0.14, -0.7], [90, '#ff6ec7', 0.16, 1.6]].forEach(([r, col, al, sp]) => {
+      ctx.save(); ctx.rotate(a * sp * 3); ctx.strokeStyle = col; ctx.globalAlpha = al + 0.05 * Math.sin(t * 0.0016 + r); ctx.setLineDash([r * 0.5, r * 0.25, 6, r * 0.2]);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); ctx.restore();
+    });
+    ctx.globalAlpha = 0.12; ctx.strokeStyle = '#c7d2fe'; ctx.rotate(-a * 2);
+    for (let k = 0; k < 6; k++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(60, 35); ctx.stroke(); }
+    ctx.restore();
+  }
+  function renderDuel(alpha, t) {
+    const A = AR(), W = cv.width, H = cv.height;
+    if (!floorCv) floorCv = buildDuelFloor();
+    const us = battle.units.filter(u => u.team < 2 && !u.struct && u.alive);
+    const fit = Math.min(W / (A.w * SC), H / (A.h * SC));
+    let tx = A.w / 2, ty = A.h / 2, tz = fit;
+    if (us.length) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      us.forEach(u => { const x = lerp(u.px, u.x, alpha), y = lerp(u.py, u.y, alpha); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      const vw = Math.max(78, x1 - x0 + 46), vh = Math.max(52, y1 - y0 + 46);
+      tz = clamp(Math.min(W / (vw * SC), H / (vh * SC)), fit, 1.7); tx = (x0 + x1) / 2; ty = (y0 + y1) / 2 - 2;
+    }
+    if (!cam) cam = { x: tx, y: ty, z: tz };
+    const k = fast ? 1 : 0.07; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
+    const hw = W / (2 * cam.z * SC), hh = H / (2 * cam.z * SC), m = 8;
+    cam.x = clamp(cam.x, Math.min(A.w / 2, hw - m), Math.max(A.w / 2, A.w - hw + m)); cam.y = clamp(cam.y, Math.min(A.h / 2, hh - m), Math.max(A.h / 2, A.h - hh + m));
+    ctx.fillStyle = '#04060f'; ctx.fillRect(0, 0, W, H);
+    const nb = ctx.createRadialGradient(W * 0.2, H * 0.15, 0, W * 0.2, H * 0.15, W * 0.6); nb.addColorStop(0, 'rgba(94,231,255,.10)'); nb.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = nb; ctx.fillRect(0, 0, W, H);
+    const nb2 = ctx.createRadialGradient(W * 0.85, H * 0.9, 0, W * 0.85, H * 0.9, W * 0.55); nb2.addColorStop(0, 'rgba(255,110,199,.10)'); nb2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = nb2; ctx.fillRect(0, 0, W, H);
+    STARS.forEach(s => { const px = ((s.x * W - cam.x * SC * cam.z * s.p) % W + W) % W, py = ((s.y * H - cam.y * SC * cam.z * s.p) % H + H) % H; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.002 + s.tw); ctx.fillStyle = '#cfe0ff'; ctx.fillRect(px, py, s.r, s.r); });
+    ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x * SC, -cam.y * SC);
+    ctx.drawImage(floorCv, 0, 0); drawDuelRune(t);
+    battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) })).sort((a, b) => a.y - b.y).forEach(i => i.draw());
+    drawFx(t);
+    ctx.restore();
+  }
+
   function render(alpha, t) {
+    if (battle && battle.duel) return renderDuel(alpha, t);
     if (!staticCv) staticCv = buildStatic();
     ctx.drawImage(staticCv, 0, 0);
     if (!battle) return;
@@ -709,7 +781,8 @@ const Arena = (() => {
     const tick = CONFIG.battle.tickMs;
     if (battle && running && !paused && !battle.over) {
       acc += dt * speed; let n = 0;
-      while (acc >= tick && !battle.over && n++ < 24) { battle.tick(); acc -= tick; }
+      while (acc >= tick && !battle.over && !battle.hold && n++ < 24) { battle.tick(); acc -= tick; }
+      if (battle.hold) acc = 0;
       if (n >= 24) acc = 0;
     }
     render(battle && running && !battle.over ? Math.min(1, acc / tick) : 1, now());

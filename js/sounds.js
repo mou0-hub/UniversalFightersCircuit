@@ -21,6 +21,17 @@ const Sound = (() => {
     coin:       [{ w: 'square', f: 988, d: 0.07, v: 0.12 }, { w: 'square', f: 1319, d: 0.28, v: 0.12, at: 0.07 }],
     ultReady:   [{ w: 'triangle', f: 880, d: 0.09, v: 0.16 }, { w: 'triangle', f: 1175, d: 0.2, v: 0.16, at: 0.09 }],
 
+    /* 랜덤 뽑기 (2대2 투기장) — rollTick 은 { pitch } 로 음높이를 올려 부릅니다 */
+    rollStart:  [{ w: 'noise', lp: [300, 2600], d: 0.45, v: 0.1 }, { w: 'sine', f: [180, 620], d: 0.45, v: 0.1 }],
+    rollTick:   [{ w: 'square', f: [1100, 850], d: 0.035, v: 0.1 }, { w: 'noise', hp: 4500, d: 0.02, v: 0.06 }],
+    rollEnd:    [{ w: 'sine', f: [160, 70], d: 0.18, v: 0.24 }, { w: 'triangle', f: 784, d: 0.12, v: 0.16 }, { w: 'triangle', f: 1047, d: 0.14, v: 0.16, at: 0.08 }, { w: 'sine', f: [1568, 2200], d: 0.3, v: 0.07, at: 0.14 }],
+    /* 증강 선택 / 담당관 해금 (2대2) */
+    augShow:    [{ w: 'sine', f: [300, 900], d: 0.35, v: 0.1 }, { w: 'noise', lp: [400, 3000], d: 0.3, v: 0.06 }],
+    augSilver:  [{ w: 'triangle', f: 660, d: 0.12, v: 0.14 }, { w: 'triangle', f: 990, d: 0.16, v: 0.12, at: 0.07 }],
+    augGold:    [{ w: 'triangle', f: 784, d: 0.14, v: 0.16 }, { w: 'triangle', f: 1175, d: 0.16, v: 0.14, at: 0.07 }, { w: 'sine', f: [1568, 2093], d: 0.3, v: 0.07, at: 0.12 }],
+    augPrism:   [{ w: 'sine', f: [200, 70], d: 0.3, v: 0.22 }, { w: 'triangle', f: 523, d: 0.14, v: 0.14 }, { w: 'triangle', f: 784, d: 0.14, v: 0.14, at: 0.07 }, { w: 'triangle', f: 1047, d: 0.16, v: 0.14, at: 0.14 }, { w: 'sine', f: [1568, 3136], d: 0.5, v: 0.08, at: 0.2 }, { w: 'noise', hp: 5000, d: 0.35, v: 0.05, at: 0.1 }],
+    unlock:     [{ w: 'triangle', f: 659, d: 0.12, v: 0.15 }, { w: 'triangle', f: 880, d: 0.12, v: 0.15, at: 0.1 }, { w: 'triangle', f: 1319, d: 0.28, v: 0.16, at: 0.2 }],
+
     /* 공격 / 피격 */
     hit:        [{ w: 'square', f: [220, 90], d: 0.08, v: 0.22 }, { w: 'noise', hp: 1500, d: 0.05, v: 0.18 }],
     hitBolt:    [{ w: 'sine', f: [900, 200], d: 0.13, v: 0.2 }, { w: 'noise', lp: 3000, d: 0.08, v: 0.12 }],
@@ -69,7 +80,7 @@ const Sound = (() => {
                          dash: 'dash', charge: 'dash', blink: 'dash', pierce: 'pierce', taunt: 'taunt', rescue: 'shield', execute: 'skillNuke' };
   const HIT_SOUND    = { melee: ['hit'], bolt: ['hitBolt', 0.1], arrow: ['hitArrow', 0.14, 'shoot'], beam: ['hitBolt', 0.1, 'beam'], none: ['hit'] };
   const RARITY_SOUND = { common: 'gachaCommon', rare: 'gachaRare', epic: 'gachaEpic', legendary: 'gachaLegendary' };
-  const COOLDOWN     = { hit: 35, hitBolt: 35, hitArrow: 35, miss: 90, dot: 140, block: 60, drain: 120, heal: 80, kill: 0, crit: 0, click: 30 };
+  const COOLDOWN     = { hit: 35, hitBolt: 35, hitArrow: 35, miss: 90, dot: 140, block: 60, drain: 120, heal: 80, kill: 0, crit: 0, click: 30, rollTick: 0, rollEnd: 0, rollStart: 0, augShow: 0, augSilver: 0, augGold: 0, augPrism: 0, unlock: 0 };
   const CLICK_SKIP   = ['pull', 'startBattle', 'ult', 'tacLv'];          // 자체 소리가 있는 버튼은 클릭음 생략
   const MAX_VOICES   = 28;
 
@@ -95,7 +106,7 @@ const Sound = (() => {
   }
 
   const arr = v => (Array.isArray(v) ? v : [v, v]);
-  function layer(L, t0) {
+  function layer(L, t0, pitch) {
     const dur = L.d, t = t0 + (L.at || 0), g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, L.v), t + 0.004);
@@ -103,7 +114,7 @@ const Sound = (() => {
     let src;
     if (L.w === 'noise') { src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true; }
     else {
-      src = ac.createOscillator(); src.type = L.w; const [f0, f1] = arr(L.f);
+      src = ac.createOscillator(); src.type = L.w; const [f0, f1] = arr(L.f).map(x => x * (pitch || 1));
       src.frequency.setValueAtTime(f0, t); if (f1 !== f0) src.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     }
     let node = src;
@@ -118,7 +129,7 @@ const Sound = (() => {
     src.start(t); src.stop(t + dur + 0.05);
   }
 
-  /* play('hit') / play('hit', { delay: 0.1 }) */
+  /* play('hit') / play('hit', { delay: 0.1 }) / play('rollTick', { pitch: 1.2 }) = 음높이 배율 */
   function play(name, o) {
     if (!st.on || !ac || ac.state !== 'running') return;
     const def = SOUNDS[name]; if (!def) return;
@@ -127,7 +138,7 @@ const Sound = (() => {
     if (voices > MAX_VOICES) return;
     lastAt[name] = nowMs;
     const t0 = ac.currentTime + ((o && o.delay) || 0);
-    def.forEach(L => layer(L, t0));
+    def.forEach(L => layer(L, t0, o && o.pitch));
   }
 
   /* ---------- 전투 이벤트 → 소리 (arena.js 의 onEvent 에서 호출) ---------- */
@@ -215,7 +226,10 @@ const Sound = (() => {
     /* MSI 힙합: 반박자 느낌의 킥 + 3박 클랩 + 잘게 쪼개지는 하이햇(hroll = 한 칸을 3연타) */
     trap:   { k: [0, 3, 6], clap: [4], h: [0, 1, 2, 4, 5, 6], hroll: [3, 7] },
     /* 월드 군단: 팀파니가 몰아치고 마디 끝마다 스네어 롤 */
-    legion: { tom: [0, 3, 4, 6], k: [0, 4], s: [2, 6], roll: [7] }
+    legion: { tom: [0, 3, 4, 6], k: [0, 4], s: [2, 6], roll: [7] },
+    /* 2대2 전투용: 질주하는 락(킥 갤럽 + 8비트 하이햇) / 일렉트로닉(4박 킥 + 박수 + 엇박 오픈햇) */
+    duelRock: { k: [0, 3, 4, 6], s: [2, 6], h: [0, 1, 2, 3, 4, 5, 6, 7], tom: [0, 4] },
+    duelEdm:  { k: [0, 2, 4, 6], clap: [2, 6], h: [0, 2, 4, 6], ohat: [1, 3, 5, 7] }
   };
   /* chords: [루트Hz, 화음종류] / arp: 8칸 멜로디 배율(0=쉼) / pad: 길게 깔리는 화음 / bell: 종소리 칸 / echo: 메아리 */
   const TRACKS = {
@@ -368,9 +382,63 @@ const Sound = (() => {
       { name: '정적', bars: 4, on: ['pad', 'bell', 'tom'] }
     ] };
 
+  /* ================= 2대2 투기장 전투 BGM 3곡 (GROUPS.duel 랜덤 후보) =================
+     시작부터 킥이 달리고, 중반에 리드가 터지며, 고조(상승·정적) 뒤 대폭발로 돌아오는 구성입니다. */
+  Object.assign(TRACKS, {
+    /* 질주하는 락: 소여 리드 + 갤럽 킥 + 8분 베이스 */
+    duel_1: { bpm: 152, vol: 0.088, wave: 'sawtooth', arpLp: 1700, arpLen: 0.7, drums: 'duelRock',
+              pad: 1, padWave: 'sawtooth', padLp: 1200, padAtt: 0.05, padVol: 0.45, padOct: 1,
+              bass: [1, 1, 1, 1, 1, 1, 1, 1.5], bassWave: 'sawtooth', bassLp: 650, bassLen: 0.8,
+              stab: [0, 3, 6], stabWave: 'sawtooth', stabVol: 0.45, stabLp: 1800, stabLen: 0.7,
+              lead: [[3, 0, 3.56, 3, 0, 2.38, 2, 0], [3, 0, 4, 3, 0, 2.52, 2, 0], [2.52, 0, 3, 2.52, 0, 2, 2.25, 0], [3, 0, 2.52, 3, 0, 4, 3, 0]],
+              leadOct: 1, leadWave: 'sawtooth', leadLp: 2800, leadLen: 1.4, leadVol: 0.8, leadAtt: 0.01, leadUni: 10,
+              chords: [[220, 'm'], [174.61, 'M'], [261.63, 'M'], [196, 'M']], arp: [1, 1.5, 2, 1.5, 1, 1.5, 2, 1.5],
+              form: [
+                { name: '점화', bars: 4, on: ['pad', 'bass', 'kick', 'hat', 'arp'], boom: 1 },
+                { name: '질주', bars: 8, on: ['pad', 'bass', 'kick', 'snare', 'hat', 'arp', 'stab'], crash: 4 },
+                { name: '격돌', bars: 8, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'hat', 'arp', 'stab', 'lead'], dbl: 1, crash: 4 },
+                { name: '고조', bars: 4, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'hat', 'arp', 'stab'], dbl: 1, riser: 1, fill: 1, gap: 1 },
+                { name: '폭발', bars: 8, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'hat', 'arp', 'stab', 'lead'], dbl: 1, boom: 1, crash: 2 }
+              ] },
+
+    /* 네온 대결: 사이드체인 펌핑 패드 + 엇박 베이스 + 슈퍼소 리드 (빌드 → 드롭 → 브리지 → 드롭) */
+    duel_2: { bpm: 140, vol: 0.086, wave: 'square', arpLp: 2400, arpLen: 0.6, drums: 'duelEdm',
+              pad: 1, padWave: 'sawtooth', padLp: 1600, padAtt: 0.05, padVol: 0.42, padOct: 1, pump: 1,
+              bass: [0, 1, 0, 1, 0, 1, 0, 1], bassWave: 'sawtooth', bassLp: 560, bassLen: 0.8,
+              stab: [3, 7], stabWave: 'square', stabVol: 0.3, stabLp: 1800, stabLen: 0.5,
+              lead: [[2, 0, 1.78, 1.5, 0, 1.19, 1.5, 0], [2, 0, 1.5, 1.26, 0, 1.5, 2, 0], [1.26, 0, 1.5, 2, 0, 1.5, 1.26, 0], [1.5, 0, 1.26, 1, 0, 1.26, 1.5, 2]],
+              leadWave: 'sawtooth', leadLp: 3400, leadLen: 1.1, leadVol: 0.7, leadUni: 14,
+              chords: [[174.61, 'm'], [138.59, 'M'], [207.65, 'M'], [155.56, 'M']], arp: [1, 0, 1.5, 1, 0, 1.5, 2, 0],
+              form: [
+                { name: '도발',   bars: 4, on: ['pad', 'kick', 'hat', 'arp'], boom: 1 },
+                { name: '빌드',   bars: 4, on: ['pad', 'bass', 'kick', 'snare', 'hat', 'arp', 'stab'], riser: 1, fill: 1, gap: 1 },
+                { name: '드롭',   bars: 8, on: ['pad', 'bass', 'kick', 'snare', 'hat', 'arp', 'stab', 'lead'], dbl: 1, boom: 1, crash: 4 },
+                { name: '브리지', bars: 4, on: ['pad', 'bass', 'hat', 'arp', 'lead'] },
+                { name: '드롭',   bars: 8, on: ['pad', 'bass', 'kick', 'snare', 'hat', 'arp', 'stab', 'lead'], dbl: 1, boom: 1, crash: 4 }
+              ] },
+
+    /* 영웅의 진군: 현악 오스티나토 + 팀파니 + 비브라토 선율 (밝고 웅장하게 몰아치는 곡) */
+    duel_3: { bpm: 148, vol: 0.088, wave: 'sawtooth', arpLp: 1900, arpLen: 0.75, dbl: 1, arpVib: 8, drums: 'legion',
+              pad: 1, padWave: 'sawtooth', padLp: 1300, padAtt: 0.5, padVol: 0.5, padOct: 1, padVib: 6,
+              bass: [1, 0, 1, 1, 0, 1, 1, 0], bassWave: 'sawtooth', bassLp: 480, bassLen: 0.85, bell: [0, 4],
+              stab: [0, 3], stabWave: 'sawtooth', stabVol: 0.42, stabLp: 1700, stabLen: 0.8,
+              lead: [[1.26, 0, 1.5, 0, 2, 0, 1.5, 1.26], [1.5, 0, 1.26, 0, 1, 0, 1.26, 1.5], [1.5, 0, 1.19, 0, 1, 0, 1.19, 0], [1.5, 0, 1.26, 0, 1, 0, 1.5, 2]],
+              leadWave: 'sawtooth', leadLp: 2600, leadLen: 2, leadVol: 0.85, leadAtt: 0.04, leadVib: 12, leadUni: 8,
+              chords: [[146.83, 'M'], [220, 'M'], [246.94, 'm'], [196, 'M']],
+              arp: [[1, 1.5, 2, 1.5, 1, 1.5, 2, 2.52], [1, 1.5, 2, 1.5, 1, 1.5, 2, 2.52], [1, 1.5, 2, 1.5, 1, 1.5, 2, 2.38], [1, 1.5, 2, 1.5, 1, 1.5, 2, 2.52]],
+              form: [
+                { name: '개전',   bars: 4, on: ['pad', 'bell', 'bass', 'tom', 'kick', 'arp'], boom: 1 },
+                { name: '진군',   bars: 4, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'arp', 'stab'] },
+                { name: '격돌',   bars: 8, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'arp', 'stab', 'lead'], crash: 4 },
+                { name: '절규',   bars: 4, on: ['pad', 'bass', 'tom', 'kick', 'snare', 'arp', 'stab'], riser: 1, fill: 1, gap: 1 },
+                { name: '대폭발', bars: 8, on: ['pad', 'bell', 'bass', 'tom', 'kick', 'snare', 'arp', 'stab', 'lead'], boom: 1, crash: 2 }
+              ] }
+  });
+
   const GROUPS = { lobby: ['lobby', 'cosmos', 'neon', 'grand'], battle: ['rush', 'epic', 'odyssey', 'mystic', 'pursuit', 'crescendo'],
     draft_msi: ['msi_d1', 'msi_d2', 'msi_d3'], match_msi: ['msi_m1', 'msi_m2', 'msi_m3', 'msi_m4'],
-    draft_wld: ['wld_d1', 'wld_d2', 'wld_d3'], match_wld: ['wld_m1', 'wld_m2', 'wld_m3', 'wld_m4'] };   // Sound.bgm('draft') / ('battle') = 대회에 맞는 그룹 중 랜덤
+    draft_wld: ['wld_d1', 'wld_d2', 'wld_d3'], match_wld: ['wld_m1', 'wld_m2', 'wld_m3', 'wld_m4'],
+    duel: ['duel_1', 'duel_2', 'duel_3'] };   // Sound.bgm('draft') / ('battle') = 대회에 맞는 그룹 중 랜덤
 
   let bgmName = null, bgmTimer = 0, bgmNext = 0, bgmStep = 0, bgmGain = null;
   let wantReq = null, wantBgm = null, bgmPlaying = null; const lastPick = {};

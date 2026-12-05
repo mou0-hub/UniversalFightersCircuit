@@ -18,6 +18,10 @@ const Battle = (() => {
     /* teams: [{name, fighters:[id x3], tactics:[...]}, {...}]   opts.manual: [bool,bool] 해당 팀 궁극기를 수동 발동 */
     constructor(teams, rule, onEvent, opts) {
       this.cfg = CONFIG.battle; this.rule = rule || null; this.onEvent = onEvent || null;
+      /* 2대2 투기장: 이 전투만 맵을 줄인다(rule.arenaScale = [가로, 세로] 비율). 엔진은 전부 this.cfg.arena 를 쓰므로 길찾기·벽·스폰·AI 가 같이 줄어든다. 리그 전투(CONFIG.battle)는 그대로 */
+      /* 2대2 투기장 '순수 모드'(rule.pure): 팀 전술·개인 전술·선수 성향(brain)·폼/멘탈·선수 능력치를 전부 걷어내고 캐릭터의 스킬·스탯·역할(F.ai)만으로 싸운다. 양 팀 모두 같은 기본값을 쓴다 */
+      if (rule && rule.duel && rule.pure) teams = teams.map(t => ({ ...t, tactics: null, strategy: null, brains: null, brain: null, moods: null }));
+      if (rule && rule.duel && rule.arenaScale) { const A0 = CONFIG.battle.arena, k = rule.arenaScale; this.cfg = { ...CONFIG.battle, arena: { ...A0, w: Math.round(A0.w * k[0]), h: Math.round(A0.h * k[1]) } }; }
       this.manual = (opts && opts.manual) || [false, false];
       this.t = 0; this.over = false; this.res = null; this.teams = teams; this.units = []; this.zones = []; this.timers = [];
       const MC = CONFIG.battle.map;
@@ -31,14 +35,35 @@ const Battle = (() => {
       this.ord = [null, null]; this.cmdAt = [0, 0]; this.aiAt = [0, 0]; this.autoCmd = [0, 1].map(i => teams[i].cmd || (opts && opts.cmd && opts.cmd[i]) || null); this.cp = [0, 1].map(() => ({ v: CONFIG.orders.cpStart, prog: 0 }));
       this.aiInit();
       const lairs = MC.lairs.slice();
+      if (rule && rule.duel) { this.duel = true; this.map.obstacles = []; this.map.pods.forEach(p => { p.readyAt = 1e12; }); }      // 2대2 투기장: 장애물 없는 빈 맵
       this.initAxis(); this.initNav(); this.initCores();
       this.bossPlan = (MC.bosses || []).map((b, i) => ({ ...b, lair: lairs[i % lairs.length], unit: null, spawned: false, warned: false, atTick: b.at != null ? ticks(b.at) : null }));
       teams.forEach((tm, ti) => tm.fighters.forEach((id, i) => this.units.push(this.makeUnit(CONFIG.fighters[id], ti, i, tm.fighters.length, tm.tactics && tm.tactics[i], (tm.brains && tm.brains[i]) || tm.brain, tm.moods && tm.moods[i]))));
       for (const u of this.units) { const p = u.f.passive; if (p && p.init) p.init(this, u); }
+      if (this.duel) this.startDuel(rule);
+    }
+
+    /* 2대2 투기장: 서든데스와 같은 '순수 교전' 상태로 시작(코어·보스·부활 없음). 전투 AI 는 그대로 사용합니다 */
+    startDuel(rule) {
+      const A = this.cfg.arena, kx = A.w / CONFIG.battle.arena.w, ky = A.h / CONFIG.battle.arena.h, gap = (rule.gap || 30) * kx, spread = (rule.spread || 13) * ky, prot = rule.protect == null ? 2.5 : rule.protect;
+      this.sudden = true; this.suddenAt = 0; this.rec.suddenAt = 0; this.duelMax = rule.maxTicks || 2400; this.duelUlt = rule.ultMul || 1;
+      if (rule.aug && typeof Aug !== 'undefined') Aug.init(this, rule.aug);          // 2대2 증강 (augment.js)
+      if (rule.ultStart != null) for (const u of this.units) if (u.team < 2 && !u.struct) this.setUlt(u, 100 * rule.ultStart);
+      this.zones = []; this.cores = []; this.bossPlan.forEach(p => { p.spawned = true; });
+      for (const t of [0, 1]) {
+        const us = this.units.filter(u => u.team === t && !u.struct);
+        us.forEach((u, i) => {
+          const sp = this.pushOut(A.w / 2 + (t ? gap : -gap), A.h / 2 + (i - (us.length - 1) / 2) * spread);
+          u.x = u.px = sp.x; u.y = u.py = sp.y; u.facing = t ? -1 : 1;
+          if (prot > 0) this.buff(u, 'spawn', prot, { name: '전투 준비', quiet: true, f: { invuln: true } });
+        });
+      }
+      this.aiSudden();
     }
 
     makeUnit(F, team, i, n, tactic, brainId, mood) {
-      const s = F.stats, ru = this.rule || {}, role = { ...F.ai, range: s.range };
+      if (this.duel && this.rule && this.rule.pure) { tactic = null; brainId = null; mood = { form: 50, mental: 50, trouble: 0, slack: 0, sk: {} }; }          // 순수 모드: 선수·전술 영향 없음(폼 50·멘탈 50 = 보정 0, 세부 능력치 = 중간값)
+      const s = F.stats, ru = this.rule || {}, fm = (team === 1 && ru.foe) || {}, role = { ...F.ai, range: s.range };      // fm: 균열침공 등에서 2번 팀에만 거는 배율 {hp,atk,ap,def}
       const spp = this.spawnPt(team, i), x = spp.x, y = spp.y;
       /* 선수 폼/멘탈 — AI(brain) 행동에만 영향. 전투 능력치에는 반영하지 않음 */
       const BR = CONFIG.brain, SK = BR.stat, brainKey = BR.levels[brainId] ? brainId : BR.default, baseBr = BR.levels[brainKey];
@@ -60,8 +85,8 @@ const Battle = (() => {
       const aspdMulM = 1;
       const u = {
         id: team + '-' + i, f: F, ch: F, team, role, x, y, px: x, py: y,
-        atk: s.atk * (ru.atkMul || 1) * offMul, ap: s.ap * (ru.apMul || 1) * offMul,
-        def: s.def * (ru.defMul || 1) * defMulM, res: s.res * (ru.defMul || 1) * defMulM,
+        atk: s.atk * (ru.atkMul || 1) * (fm.atk || 1) * offMul, ap: s.ap * (ru.apMul || 1) * (fm.ap || 1) * offMul,
+        def: s.def * (ru.defMul || 1) * (fm.def || 1) * defMulM, res: s.res * (ru.defMul || 1) * (fm.def || 1) * defMulM,
         spd: s.spd / TPS * (ru.spdMul || 1) * spdMulM, aspd: s.aspd / TPS * (ru.aspdMul || 1) * aspdMulM,
         ten: s.ten, pen: s.pen, ls: s.ls, crit: s.crit || 0, critDmg: s.critDmg || 1.5, mpMul: ru.mpMul || 1,
         cd: rnd(0.2, 0.8), target: null, retarget: 0, alive: true, facing: team === 0 ? 1 : -1, side: Math.random() < 0.5 ? 1 : -1,
@@ -105,7 +130,7 @@ const Battle = (() => {
       const obj = psk.obj != null ? psk.obj : SK.center;
       if (obj >= SK.objHi) u.brain.ensureBoss = true; else if (obj <= SK.objLo) u.brain.ensureBoss = false;
       if (mood && mood.fb && typeof Feedback !== 'undefined') Feedback.apply(u, mood.fb);
-      u.hp = u.maxHp = u.hpShow = Math.round(s.hp * this.cfg.hpScale * (ru.hpMul || 1));
+      u.hp = u.maxHp = u.hpShow = Math.round(s.hp * this.cfg.hpScale * (ru.hpMul || 1) * (fm.hp || 1));
       u.mpMax = s.mp; u.mp = s.mp * this.cfg.mana.startRatio;
       const all = F.forms ? [].concat(...Object.values(F.forms)) : F.skills;
       all.forEach(k => { u.cds[k.id] = Math.round(k.cd * TPS * this.cfg.skillStartCdRatio); });
@@ -114,7 +139,7 @@ const Battle = (() => {
     }
     /* 궁극기 게이지(0~100): 기본 공격·스킬 사용으로 충전(ult.timed 궁은 cd초마다 시간으로 충전 — 모드변환 궁). ultCd는 HUD·기존 판단식 호환용 남은량(0이면 준비 완료) */
     setUlt(u, g) { u.ultG = Math.max(0, Math.min(100, g)); u.ultCd = u.ultG >= 100 ? 0 : Math.max(1, Math.round((1 - u.ultG / 100) * ticks(u.f.ult.cd))); }
-    ultGain(u, v) { if (u.f && u.f.ult && !u.f.ult.timed && u.alive) this.setUlt(u, u.ultG + v * this.cfg.ultRefCd / u.f.ult.cd * ((this.cfg.ultCharge && this.cfg.ultCharge[u.f.id]) || 1)); }      // 센 궁극기(cd 큼)일수록 천천히 충전 + 파이터별 배율(CONFIG.battle.ultCharge)
+    ultGain(u, v) { if (u.f && u.f.ult && !u.f.ult.timed && u.alive) this.setUlt(u, u.ultG + v * (this.duelUlt || 1) * (this.augOn ? Aug.ultMul(this, u) : 1) * this.cfg.ultRefCd / u.f.ult.cd * ((this.cfg.ultCharge && this.cfg.ultCharge[u.f.id]) || 1)); }      // 센 궁극기(cd 큼)일수록 천천히 충전 + 파이터별 배율(CONFIG.battle.ultCharge)
     skillsOf(u) { const F = u.f; return { list: F.forms ? F.forms[u.form] : F.skills, ult: F.ult }; }
 
     readTac(raw) {
@@ -199,6 +224,7 @@ const Battle = (() => {
       const tb = this.teamBuff[u.team];
       if (tb && tb.until > this.t) { if (tb.mul && tb.mul[k]) v *= tb.mul[k]; if (tb.add && tb.add[k]) v += tb.add[k]; }
       if (p && p.stat) v = p.stat(this, u, k, v);
+      if (this.augOn) v = Aug.stat(this, u, k, v);
       if (k === 'spd') for (const s of u.st) if (s.slow) v *= 1 - s.slow;
       if (k === 'spd' && u.carry && u.carry.length && !u.st.some(s => s.noCarrySlow)) { const K = CONFIG.battle.map.core; v *= 1 - Math.min(K.slowMax, this.coreSlots(u) * K.slowPer); }
       return v;
@@ -266,11 +292,13 @@ const Battle = (() => {
       if (o.skill && sp && sp.skillMul) raw *= sp.skillMul(this, src, o);
       if (sp && sp.dmgMul) raw *= sp.dmgMul(this, src, t, o);
       for (const s of src.st) if (s.dmgOut) raw *= s.dmgOut;
+      if (this.augOn) raw *= Aug.dmgOut(this, src, t, o);
       let dmg = raw;
       if (type !== 'true') {
         const pen = clamp(this.eff(src, 'pen'), 0, 0.9), armor = Math.max(0, this.eff(t, type === 'magic' ? 'res' : 'def') * (1 - pen));
         dmg = raw * 100 / (100 + armor);
       }
+      if (this.augOn) dmg *= Aug.dmgIn(this, src, t, o);
       const base = { type: 'attack', src, dst: t, hit: true, dtype: type, via: o.via, splash: o.splash, path: o.path, dot: o.dot, proj: o.proj || 'none', basic: o.basic, crit: didCrit };
       if (t.st.some(s => s.invuln)) { this.emit({ ...base, dmg: 0, immune: true }); return { dealt: 0, absorbed: 0, kill: false, immune: true }; }
       if (t.st.some(s => s.projBlock) && ((o.basic && o.proj && o.proj !== 'melee' && o.proj !== 'none') || o.path)) { this.emit({ ...base, dmg: 0, blocked: true }); return { dealt: 0, absorbed: 0, kill: false, blocked: true }; }     // 투사체 방어(마풍벽)
@@ -287,6 +315,7 @@ const Battle = (() => {
       if (rest > 0 && !t.struct) { const h = t.dmgHist || (t.dmgHist = []); h.push(this.t, rest); }      // 최근 피해 기록 (제출 이탈 판단용)
       if (src !== t) { t.hitT = this.t; t.hitBy = src; if (!o.dot) { t.hurtT = this.t; this.gain(src, cfg.mana.onHit); } }
       this.gain(t, cfg.mana.onHurt);
+      if (t.hp <= 0 && this.augOn && !t.struct) Aug.save(this, t, src);          // 불굴·불사조 등: 치명타 구제
       let kill = false;
       if (t.hp <= 0) { t.hp = 0; t.alive = false; kill = true; if (!t.struct) src.kills++; }
       const res = { dealt: rest, absorbed, kill, raw: dmg, type };
@@ -302,6 +331,7 @@ const Battle = (() => {
         if (sp && sp.onDealt) sp.onDealt(this, src, t, res, o);
         const tp = t.f.passive; if (tp && tp.onHurt && t.alive) tp.onHurt(this, t, src, res, o);
       }
+      if (this.augOn && !t.struct) Aug.after(this, src, t, res, o);
       return res;
     }
     /* 처형: 방어/보호막 무시하고 즉사 (무적/막기는 무효) */
@@ -615,7 +645,7 @@ const Battle = (() => {
       if (!pl) return false;
       if (gate && !this.worth(u, sk, slot, pl, enemies, allies)) return false;
       delete u.rdy[sk.id];
-      if (slot === 'ult') this.setUlt(u, 0); else { u.mp -= sk.cost; u.cds[sk.id] = ticks(sk.cd); this.ultGain(u, this.cfg.ultSkill); }
+      if (slot === 'ult') { this.setUlt(u, 0); if (this.augOn) Aug.onUlt(this, u); } else { u.mp -= sk.cost; u.cds[sk.id] = ticks(sk.cd * (this.augOn ? Aug.cdMul(this, u) : 1)); this.ultGain(u, this.cfg.ultSkill); }
       /* 스킬샷 정확도: 대상을 노리는 공격 스킬은 일정 확률로 빗나가 자원만 소모됩니다 (궁극기 제외) */
       let wf = u.brain.whiff;                                       // 빗나갈 확률: 시전자 aim + 대상의 회피(위치선정·반응, 움직이는 중일 때만)
       const wt = pl.t && !pl.ally && pl.t.alive && pl.t.team !== u.team && pl.t.team < 2 && pl.t.sn ? pl.t : null;
@@ -627,7 +657,7 @@ const Battle = (() => {
         u.fxAtk = this.t; u.skN = (u.skN || 0) + 1; this.emit({ type: 'skill', slot, src: u, name: sk.name + ' (빗나감)', kind: sk.sfx || 'nuke', color: u.f.color }); return true;
       }
       const r = this.exec(u, sk, pl, slot);
-      if (r.cd !== undefined && slot !== 'ult') u.cds[sk.id] = ticks(r.cd);
+      if (r.cd !== undefined && slot !== 'ult') u.cds[sk.id] = ticks(r.cd * (this.augOn ? Aug.cdMul(this, u) : 1));
       if (r.recast) u.rc[sk.id] = { until: this.t + ticks(r.recast), at: this.t };
       return true;
     }
@@ -1481,6 +1511,7 @@ const Battle = (() => {
       const MC = CONFIG.battle.map, R = this.cfg.respawn, via = this.rec.killVia; this.rec.killVia = null;
       if (t.struct) { t.target = null; t.st = []; const i = t.ob ? this.map.obstacles.indexOf(t.ob) : -1; if (i >= 0) this.map.obstacles.splice(i, 1); this.emit({ type: 'struct', phase: 'down', unit: t }); return; }
       if (t.team === 2) { t.target = null; t.st = []; this.bossDown(src, t); return; }
+      if (this.augOn) Aug.onDeath(this, src, t);
       if (t.carry.length) this.dropCores(t);
       const firstKill = !this.rec.first;
       { const isoR = CONFIG.orders.cmd.isoR, K = { t: this.t, kt: src ? src.team : -1, k: src && src.team < 2 ? src.id : null, v: t.id, vt: t.team, via: via || '', iso: t.team < 2 && !t.struct && !this.units.some(a => a !== t && a.alive && !a.struct && a.team === t.team && Math.hypot(a.x - t.x, a.y - t.y) <= isoR) }; this.rec.kills.push(K); if (!this.rec.first) this.rec.first = K; }
@@ -1615,6 +1646,7 @@ const Battle = (() => {
       this.over = true; this.res = this.finish(alive); this.emit({ type: 'end', res: this.res });
     }
     clockText() {
+      if (this.duel) { const l = Math.max(0, Math.ceil((this.duelMax - this.t) / TPS)); return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0'); }
       if (this.sudden) return 'SUDDEN ' + ((this.t - this.suddenAt) / TPS).toFixed(1) + 's';
       const left = Math.max(0, (this.cfg.maxTicks - this.t) / TPS), m = Math.floor(left / 60), sc = Math.floor(left % 60);
       return m + ':' + String(sc).padStart(2, '0');
@@ -1633,18 +1665,19 @@ const Battle = (() => {
     }
 
     tick() {
-      if (this.over) return;
+      if (this.over || this.hold) return;          // hold: 증강 선택 중 전투 정지
       this.t++;
       if (this.t % 10 === 0 && typeof Feedback !== 'undefined') Feedback.tick(this);
       for (const u of this.units) {
         u.px = u.x; u.py = u.y;
         if (!u.alive) continue;
         for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
-        if (u.f && u.f.ult && u.f.ult.timed && u.ultG < 100) this.setUlt(u, u.ultG + 100 / ticks(u.f.ult.cd));
+        if (u.f && u.f.ult && u.f.ult.timed && u.ultG < 100) this.setUlt(u, u.ultG + 100 * (this.duelUlt || 1) / ticks(u.f.ult.cd));
         this.gain(u, u.mpMax * this.cfg.mana.regenPerSec / TPS * u.mpMul);
         const p = u.f.passive; if (p && p.tick) p.tick(this, u);
       }
       for (const u of this.units) if (u.alive) this.tickStatus(u);
+      if (this.augOn) { Aug.tick(this); if (this.augAt && this.t >= this.augAt) { this.augAt = 0; this.hold = true; this.emit({ type: 'augPick' }); } }
       this.tickZones(); this.tickCores(); this.tickTimers(); this.tickMap();
       this.tickOrders(); this.teamPlan(0); this.teamPlan(1);
       const order = this.units.filter(u => u.alive);
@@ -1668,13 +1701,13 @@ const Battle = (() => {
             this.suddenWinner = al[0] ? 0 : al[1] ? 1 : (dm[0] >= dm[1] ? 0 : 1); this.suddenLoser = 1 - this.suddenWinner;
           }
         }
-        if (this.suddenWinner != null || this.t >= this.cfg.maxTicks + CONFIG.battle.map.sudden.maxTicks) this.endMatch();
+        if (this.suddenWinner != null || this.t >= (this.duel ? this.duelMax : this.cfg.maxTicks + CONFIG.battle.map.sudden.maxTicks)) this.endMatch();
       }
     }
 
     /* 임시 진단: 풀피인데 구석에서 8초 넘게 멈춘 선수의 판단 상태를 콘솔에 남깁니다 (화면 전투에서만) */
     stuckProbe() {
-      if (!this.onEvent || this.t % 20 || globalThis.STUCK_DEBUG === false) return;
+      if (this.duel || !this.onEvent || this.t % 20 || globalThis.STUCK_DEBUG === false) return;
       const A = this.cfg.arena, E = 26;
       for (const u of this.units) {
         if (u.team > 1 || u.struct || !u.alive) continue;
