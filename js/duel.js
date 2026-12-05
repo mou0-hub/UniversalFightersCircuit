@@ -625,6 +625,7 @@ const Duel = (() => {
   function finish(res) {
     if (S.game === 'rift') return riftFinish(res);
     closeAug();
+    S.vs = null;
     const pk = D.me.peak, delta = record(S.duos, res, true, S.augs), sec = Math.round(res.ticks * CONFIG.battle.tickMs / 1000);
     S.unlocked = UL().filter(u => u.ap > pk && u.ap <= D.me.peak);
     S.res = res; S.info = { delta, sec, augs: [S.augs[0].slice(), S.augs[1].slice()] }; S.stage = 'result';
@@ -716,7 +717,7 @@ const Duel = (() => {
   }
   const H = {
     tab(el) { S.tab = el.dataset.k; S.enter = true; if (S.tab === 'rift') { const r = D.rift.cur; S.say = officerLine(r && riftBoss(r.floor) ? 'riftBoss' : 'rift'); } else if (S.tab === 'data') S.say = officerLine('data'); else if (S.tab === 'officer') S.say = officerLine('greet'); UI.go('duel'); window.scrollTo(0, 0); },
-    home() { S.tab = 'hub'; S.enter = true; S.say = officerLine(greetKind(), D.me.streak); UI.go('duel'); window.scrollTo(0, 0); },
+    home() {S.vs = null;  S.tab = 'hub'; S.enter = true; S.say = officerLine(greetKind(), D.me.streak); UI.go('duel'); window.scrollTo(0, 0); },
     rstart() { D.rift.cur = { floor: 1, lives: RC().lives, enemy: rollDuo(), rest: [], cleared: 0, rules: genRules(1, [], null) }; S.rp = []; save(); S.say = officerLine('rift'); refresh(); },
     rpick(el) {
       const run = D.rift.cur; if (!run) return; const id = el.dataset.id, i = S.rp.indexOf(id);
@@ -756,7 +757,8 @@ const Duel = (() => {
     auto(el) { D.auto = !D.auto; save(); el.textContent = '궁극기 ' + (D.auto ? '자동' : '수동'); if (battleRef) battleRef.manual = [!D.auto, false]; const h = $('.dl-hint'); if (h) h.textContent = D.auto ? '궁극기는 AI가 알아서 씁니다. 수동으로 바꾸면 내 파이터 카드를 눌러 직접 발동해요.' : '궁극기가 준비되면 내 파이터 카드를 눌러 발동하세요.'; },
     ult(el) { if (D.auto || !el.classList.contains('t0')) return; const r = Arena.castUlt(el.dataset.uid); if (r && !r.ok) UI.toast(r.msg, 'warn'); },
     newpick() { S.vs = null; S.stage = 'lobby'; S.tab = 'play'; S.enter = true; S.say = officerLine(greetKind(), D.me.streak); UI.go('duel'); window.scrollTo(0, 0); },
-    toData() { S.stage = 'lobby'; S.tab = 'data'; S.enter = true; S.say = officerLine('data'); UI.go('duel'); window.scrollTo(0, 0); }
+    toData() { S.vs = null;  S.stage = 'lobby'; S.tab = 'data'; S.enter = true; S.say = officerLine('data'); UI.go('duel'); window.scrollTo(0, 0); },
+    
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-duel]'); if (!el || el.disabled) return;
