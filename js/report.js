@@ -186,7 +186,45 @@ const Report = (() => {
       <p style="margin-top:12px"><button class="btn small primary" data-ui="reportRoom">리포트 룸에서 시즌별·전체 보기</button> <button class="btn small" data-ui="summary">시즌 요약 보기</button></p>`;
   }
 
-  const MA = () => Object.assign({ name: '전투 분석관', img: 'img/analyst/MatchAnalyst.png' }, (CONFIG.report && CONFIG.report.matchAnalyst) || {});
+  const MA = () => Object.assign({ name: '전투 분석관' }, (CONFIG.report && CONFIG.report.matchAnalyst) || {});
+
+  /* 분석 담당관 사진 — 네 가지로 나눠 한 폴더(dir)에 번호를 붙여 둡니다: 최근 경기(last) · 다음 상대(scout) · 전체 합계/시즌별(all) · 밴픽 분석관(draft, 데이터 센터 밴픽 메타·밴픽 화면)
+     파일 이름 = dir + prefix + 번호 + .png (예: img/analyst/AnalystLast1.png, AnalystScout2.png, AnalystAll3.png)
+     사진을 누르면 같은 번호의 .gif(AnalystLast1.gif …)가 gifMs 동안 나왔다가 png 로 돌아갑니다 · gif 가 없으면 아무 일도 없음
+     count = 그 종류의 사진 장수(번호 1~count 를 돌려 가며 사용) · CONFIG.report.photo 로 덮어쓸 수 있습니다 */
+  const PHOTO = () => {
+    const U = (CONFIG.report && CONFIG.report.photo) || {};
+    const D = { dir: 'img/analyst/', ext: 'png', gif: 'gif', gifMs: 4300, last: { prefix: 'AnalystLast', count: 1 }, scout: { prefix: 'AnalystScout', count: 1 }, all: { prefix: 'AnalystAll', count: 1 }, draft: { prefix: 'AnalystDraft', count: 1, gifMs: 4500 } };
+    const o = Object.assign({}, D, U);
+    for (const k of ['last', 'scout', 'all', 'draft']) o[k] = Object.assign({}, D[k], U[k]);
+    return o;
+  };
+  function photoImg(kind, n, name, click) {
+    const P = PHOTO(), K = P[kind], idx = Math.abs(n | 0) % Math.max(1, K.count) + 1, base = P.dir + K.prefix + idx;
+    return `<img src="${base}.${P.ext}" data-png="${base}.${P.ext}" data-gif="${base}.${P.gif}" data-ms="${K.gifMs || P.gifMs}" alt="${name}"${click ? ' onclick="Report.zap(this)" style="cursor:pointer"' : ''} onerror="this.remove()">`;
+  }
+  function photoSrc(kind, n) {
+    const P = PHOTO(), K = P[kind];
+    return P.dir + K.prefix + (Math.abs(n | 0) % Math.max(1, K.count) + 1) + '.' + P.ext;
+  }
+  /* 왼쪽에 큰 분석관 사진(누르면 gif) + 오른쪽에 본문을 놓는 공통 틀 — 데이터 센터 '밴픽 메타' 등에서 Report.sideHTML('draft', 0, '', '대사', 기존HTML) 로 감싸 쓰세요 */
+  function sideHTML(kind, n, name, say, inner) {
+    const nm = name || (kind === 'draft' ? ((CONFIG.draft && CONFIG.draft.advisor && CONFIG.draft.advisor.name) || '밴픽 분석관') : '분석 담당관');
+    return `<div class="lm-wrap"><aside class="lm-who">${photoHTML(kind, n, nm)}<div><b class="lm-name">${nm}</b>${say ? `<p class="lm-bubble">${say}</p>` : ''}</div></aside><div class="lm-main">${inner}</div></div>`;
+  }
+  function photoHTML(kind, n, name) {
+    return `<div class="lm-photo" role="button" title="눌러 보세요" onclick="Report.zap(this)"><span>🕵️</span>${photoImg(kind, n, name)}</div>`;
+  }
+  function zap(box) {
+    const img = box.tagName === 'IMG' ? box : box.querySelector('img'); if (!img) return;
+    const ms = +img.dataset.ms || PHOTO().gifMs, back = () => { box._zt = null; if (img.isConnected) img.src = img.dataset.png; };
+    if (box._zt) { clearTimeout(box._zt); box._zt = setTimeout(back, ms); return; }   // 재생 중에 또 누르면 시간만 연장
+    if (box._pend) return; box._pend = 1;
+    const probe = new Image();   // gif 가 실제로 있을 때만 바꿈(없으면 png 를 지우는 onerror 가 걸리지 않게 미리 불러 봄)
+    probe.onload = () => { box._pend = 0; if (!img.isConnected) return; img.src = img.dataset.gif; box._zt = setTimeout(back, ms); };
+    probe.onerror = () => { box._pend = 0; };
+    probe.src = img.dataset.gif;
+  }
   const r2 = n => Math.round(n * 100) / 100;
   const pc = (a, b) => (b > 0 ? Math.round(a / b * 100) : 0);
   const sgn = n => (n > 0 ? '+' : '') + r1(n);
@@ -313,7 +351,7 @@ const Report = (() => {
 
   function lastMatch(G, H) {
     const S = store(G), row = S.rows[S.rows.length - 1], A = MA();
-    const shell = (say, inner) => `<div class="lm-wrap"><aside class="lm-who"><div class="lm-photo"><span>🕵️</span><img src="${A.img}" alt="${A.name}" onerror="this.remove()"></div><div><b class="lm-name">${A.name}</b><p class="lm-bubble">${say}</p></div></aside><div class="lm-main">${inner}</div></div>`;
+    const shell = (say, inner) => `<div class="lm-wrap"><aside class="lm-who">${photoHTML('last', S.rows.length, A.name)}<div><b class="lm-name">${A.name}</b><p class="lm-bubble">${say}</p></div></aside><div class="lm-main">${inner}</div></div>`;
     if (!row) return shell('아직 기록된 경기가 없습니다. 경기를 치르면 마지막 경기의 상세 분석이 여기에 나옵니다.', '<p class="empty">기록된 경기가 없습니다.</p>');
     const L = S.last && S.last.q === row.q && S.last.v === 2 && !S.last.fast ? S.last : null, D = L ? derive(L) : null, g = row.g, win = row.w === 1, loss = row.w === 0, cls = win ? 'win' : loss ? 'lose' : 'draw', tag = win ? '승리' : loss ? '패배' : '무승부';
     row.counter = counterOf(G, row);
@@ -417,10 +455,10 @@ const Report = (() => {
     const seasons = [...new Set(S.rows.map(r => r.s))].sort((a, b) => b - a);
     let scope = st.rsel == null ? (seasons.includes(G.season) ? G.season : 'all') : (['all', 'last', 'scout'].includes(st.rsel) ? st.rsel : +st.rsel);
     if (scope !== 'all' && scope !== 'last' && scope !== 'scout' && !seasons.includes(scope)) scope = 'all';
-    const m = build(G, rowsOf(G, scope === 'scout' ? 'all' : scope)), idx = (G.season || 1) % Math.max(1, O.count) + 1;
+    const m = build(G, rowsOf(G, scope === 'scout' ? 'all' : scope));
     const greet = (O.lines && O.lines.length) ? O.lines[(G.season || 1) % O.lines.length] : '';
     const verdict = scope === 'scout' ? '다음 상대의 스킬 구성·능력치 상성과 전술·밴픽 제안입니다. 승률 숫자가 아니라 구성으로 봅니다.' : m ? `${scope === 'all' ? '전체' : scope + '시즌'} ${m.n}경기 기준으로 ${m.w}승 ${m.l}패입니다. ${m.causes[0] ? `가장 많은 패인은 '${CAUSE[m.causes[0].id][0]}'(${m.causes[0].n}패)입니다.` : '뚜렷한 패인은 없습니다.'}` : O.empty;
-    const photo = `<div class="lm-photo"><span>🕵️</span><img src="${O.dir}${O.prefix}${idx}.${O.ext}" alt="${O.name}" onerror="this.remove()"></div>`;
+    const photo = photoHTML(scope === 'scout' ? 'scout' : 'all', G.season || 1, O.name);
     const say = [greet, verdict].filter(Boolean).join('<br><br>');
     const wrap = inner => `<div class="lm-wrap"><aside class="lm-who">${photo}<div><b class="lm-name">${O.name}</b><p class="lm-bubble">${say}</p></div></aside><div class="lm-main">${inner}</div></div>`;
     const chips = [['last', '최근 경기'], ['scout', '다음 상대'], ['all', '전체 합계'], ...seasons.map(x => [x, x + '시즌'])].map(([k, n]) => `<button class="chip ${String(scope) === String(k) ? 'on' : ''}" data-act="dcReport" data-s="${k}">${n}</button>`).join('');
@@ -434,5 +472,5 @@ const Report = (() => {
     const A = G.adapt, adj = A && A.log && A.log.length ? H.panel('🤖 AI 전술 보정 기록', '패인 분석으로 자동 전술을 조정한 내역 (직접 설정한 전술에는 적용되지 않음)', `<ul class="notes">${A.log.slice(-8).reverse().map(x => `<li><b>${x.s}시즌</b> · ${x.games}경기 중 ${x.losses}패 분석 — ${x.changes.join(' / ')}</li>`).join('')}</ul>`) : '';
     return `<div class="rp-scope">${chips}</div>${wrap(`${adj}${main}`)}`;
   }
-  return { record, build, html, room, adapt };
+  return { record, build, html, room, adapt, zap, photoImg, photoSrc, sideHTML };
 })();

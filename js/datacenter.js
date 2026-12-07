@@ -52,8 +52,12 @@ const DataCenter = (() => {
       const lgChips = CONFIG.leagues.map(l => `<button class="chip ${l.id === lgId ? 'on' : ''}" data-act="dcLeague" data-id="${l.id}" style="--c:${l.color}">${Stats.get(g).lg[l.id] ? '● ' : ''}${l.name}</button>`).join('');
       const teamChips = byTeam ? `<div class="chips">${lg.teams.map(n => `<button class="chip ${n === tn ? 'on' : ''}" data-act="dcTeam" data-n="${n}">${Stats.get(g).team[lgId + '|' + (lgId === g.leagueId && n === g.baseTeam ? g.teamName : n)] ? '● ' : ''}${n}</button>`).join('')}</div>` : '';
       const pk = rateRows(R.picks.list, 10), bn = rateRows(R.bans.list, 10);
-      return `<div class="glass panel dc-sel"><div class="dc-bar-row">${seg('ms', byTeam ? 'team' : 'league', [['league', '리그 전체'], ['team', '팀별']])}<div class="chips">${lgChips}</div></div>${teamChips}<small class="note">● 는 집계된 경기가 있는 ${byTeam ? '팀' : '리그'}입니다. 리그·MSI·월드 경기를 모두 포함합니다.</small></div>
+      const inner = `<div class="glass panel dc-sel"><div class="dc-bar-row">${seg('ms', byTeam ? 'team' : 'league', [['league', '리그 전체'], ['team', '팀별']])}<div class="chips">${lgChips}</div></div>${teamChips}<small class="note">● 는 집계된 경기가 있는 ${byTeam ? '팀' : '리그'}입니다. 리그·MSI·월드 경기를 모두 포함합니다.</small></div>
         <div class="dc-cols">${panel(`${who} 픽률 TOP 10`, R.picks.g ? `${R.picks.g}경기 기준` : '', list(pk, x => pct(x.rate), top(pk), 'acc', '아직 경기 기록이 없습니다.'))}${panel(`${who} 밴률 TOP 10`, R.bans.g ? `${R.bans.g}경기 기준` : '', list(bn, x => pct(x.rate), top(bn), 'warn', '밴 기록이 아직 없습니다.'))}</div>`;
+      if (typeof Report === 'undefined' || !Report.sideHTML) return inner;
+      const A = (CONFIG.draft && CONFIG.draft.advisor) || {}, ls = A.lines || [];
+      const hint = pk[0] && bn[0] ? `${who}에서는 ${FD(pk[0].id).name}이(가) 픽률 ${pct(pk[0].rate)}로 가장 많이 뽑히고, ${FD(bn[0].id).name}이(가) 밴률 ${pct(bn[0].rate)}로 가장 많이 금지됩니다.` : '';
+      return Report.sideHTML('draft', g.season || 1, A.name || '', [ls.length ? ls[(g.season || 1) % ls.length] : '', hint].filter(Boolean).join('<br><br>'), inner);
     }
 
     /* ---- 전술·지시 ---- */

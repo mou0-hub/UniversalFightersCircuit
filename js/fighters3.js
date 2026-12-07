@@ -3543,7 +3543,169 @@
       } }
   };
 
-  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna', 'perihelion', 'ordo','nihir', 'maraknae', 'brak'];
+
+  /* ================= 62. 일마 ================= */
+  /* 카이팅형 마법사. 수치는 키트 데이터이고, 표적·방향·시점의 선택은 전부 상황 점수입니다.
+     - 광탄난사: 한 발마다 그 순간 가장 가치 있고 덜 맞은 적을 새로 고릅니다(적이 하나면 집중, 여럿이면 분산).
+     - 광신의 날개 요격포: 현재 체력 비례 고정 피해라 체력이 높은 적·아군을 위협하는 적·나에게 가까운 적을 우선합니다.
+     - 천공의 광포: 적 위치마다 여러 각도의 선을 점수 매겨 가장 좋은 선을 고릅니다. 체력이 낮을수록 내가 빛 안에 들어가는 선의 가치가 커집니다.
+     - 선택의 정확도는 선수 능력치(u.sq.pick/ult)가 정합니다. 쓸지 말지는 엔진(worth/intentVerdict)이 정하고, 후퇴·카이팅 이동도 기존 AI(kite)에 맡깁니다. */
+  const IL = { flCd: 12, bR: 18, bN: 12, bGap: 0.15, bShots: 2, wDur: 4, wSpd: 1.35, wGap: 0.4, wPct: 0.03, wR: 20, uLen: 72, uW: 6, uRange: 30, uDelay: 1.0, uBurn: 3, uTicks: 6, uTickGap: 0.5 };      // 부유 쿨(초) · 난사 반경/횟수/간격/한 번에 쏘는 수 · 날개 지속/이속/요격 간격/현재체력 비율/요격 반경 · 궁 길이/폭/시전 거리/지연/화상/잔광 횟수·간격
+  const ilSlow = s => s.key === 'slow' || s.slow;
+  const ilCC = s => s.stun || s.knock || s.stagger || s.fear || s.root || s.key === 'freeze' || ilSlow(s);
+  const ilOrb = (b, u, k) => { u.mem.orb = b.t + b.sec(0.9); ring(b, u.x, u.y - 5, 3 + k * 2, '#fff7a8'); ring(b, u.x, u.y - 5, 2 + k, '#ffffff'); };       // 시전할 때 구체가 커지고 밝아짐
+  const ilBeam = (b, u, x, y, w, color) => b.emit({ type: 'beam', x1: u.x, y1: u.y - 5, x2: x, y2: y, w, color });
+  const ilFoes = (b, u, r) => b.foes(u).filter(e => e.alive && !b.hidden(e) && b.dist(u, e) <= r);
+  /* 광탄난사 표적: 가치 + 아군 위협 + 낮은 체력 − 이미 맞은 횟수(분산) + 조준 품질에 따른 흔들림 */
+  const ilPick = (b, u, foes, cnt) => {
+    const pool = foes.filter(e => !e.struct), L = pool.length ? pool : foes; if (!L.length) return null;
+    const R = L.map(e => { const rg = (e.role && e.role.range) || 6; return { e, s: sit.val(e) + 0.3 * b.friends(u).filter(a => a !== u && b.dist(a, e) <= rg + 3).length - 0.35 * (cnt.get(e) || 0) - b.dist(u, e) / 60 }; });
+    const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    R.forEach(r => { r.s += nz(u, 'pick') * sp; });
+    return R.reduce((a, r) => (r.s > a.s ? r : a)).e;
+  };
+  /* 요격포 표적: 현재 체력이 클수록(비례 피해) · 아군을 누르는 적 · 나에게 붙은 적 */
+  const ilInt = (b, u, foes, used) => {
+    const L = foes.filter(e => !used.has(e)); if (!L.length) return null;
+    const top = Math.max(...L.map(e => e.hp)) || 1;
+    const R = L.map(e => { const rg = (e.role && e.role.range) || 6; return { e, s: e.hp / top + 0.3 * b.friends(u).filter(a => a !== u && b.dist(a, e) <= rg + 3).length + 0.5 * Math.max(0, 1 - b.dist(u, e) / 20) * (1 - u.hp / u.maxHp + 0.3) + (e.struct ? -0.5 : 0) }; });
+    const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    R.forEach(r => { r.s += nz(u, 'pick') * sp; });
+    return R.reduce((a, r) => (r.s > a.s ? r : a)).e;
+  };
+  const ilLine = (a, ang) => { const dx = Math.cos(ang), dy = Math.sin(ang), h = IL.uLen / 2; return { x1: a.x - dx * h, y1: a.y - dy * h, x2: a.x + dx * h, y2: a.y + dy * h }; };
+
+  FD.illma = {
+    id: 'illma', name: '일마', role: 'mage', color: '#fde68a', title: '광자 포격의 천계 공성대장',
+    concept: '\"하늘이 열리면, 땅은 숨을 곳이 없다.\"',
+    stats: { hp: 640, mp: 360, aspd: 0.8, spd: 8.2, atk: 24, ap: 78, def: 9, res: 12, ten: 0, pen: 0.08, ls: 0, range: 20 },
+    basic: { type: 'magic', atk: 0.2, ap: 0.6, proj: 'bolt' }, ai: { backline: true, kite: 13, threat: 1.0, style: { ult: 'open' } },
+    tac: { act: ['basic', 'retreat'], fight: ['solo', 'coop'], pos: ['none'], aim: ['weak', 'near'] },
+    look: { res: 2, pal: { Y: '#fde68a', y: '#fff3b0', F: '#ffffff', w: '#fffdf5', W: '#f3ecdc', V: '#d6c9a8', h: '#f3dcb5', H: '#d1b182', s: '#f7dcc8', S: '#d9aa90', l: '#fff7a8', p: '#f2a7a0', m: '#c2605e', a: '#e9e4f0', A: '#ffffff', b: '#b8d4ee', g: '#e3b95a', G: '#a8782a', d: '#f4f1f7', D: '#cfc8dc', z: '#4f5f8c', Z: '#3a4670' },
+      rows: [
+        '...........Y.YYYYYY.Y...........',
+        '.........Y..yywFFwyy..Y.........',
+        '...Y........yyFFFFyy........Y...',
+        '......Y...Y.yywwwwyy.Y...Y......',
+        '.......VWw...YYYYYY...wWV.......',
+        '...F.VwFww..hHhhhhhh..wwFwV.F...',
+        '...VFwwWww.hhhHhhHhhh.wwWwwFV...',
+        '.FwwWFwwwWhhhhhhhhhhhhWwwwFWwwF.',
+        'VWwwwwWwwwhhhhhHHhhhhhwwwWwwwwWV',
+        'VwFFwwwFWwHhhSSssSShhHwWFwwwFFwV',
+        'VwwwwWwwwwhhslFssFlshhwwwwWwwwwV',
+        'VFWwwFwWwwHhpssSSssphHwwWwFwwWFV',
+        '.VwwWFwwwhhhsssssssshhhwwwFWwwV.',
+        '.VVwwWWwWhHhSssmmssShHhWwWWwwVV.',
+        '..VWWwwWWhhh.ssssss.hhhWWwwWWV..',
+        '..VVwWWwwhHh..SssS..hHhwwWWwVV..',
+        '...VwWwWHgggddssssddgggHWwWwV...',
+        '....VwwWgAAFssddddssFAAgWwwV....',
+        '.....VdDgbbgggddddgggbbgDdV.....',
+        '.....VddSgagddaggaddgagSddV.....',
+        '......ddSsWgDDaggaDDgWsSdd......',
+        '......dDSswgAaDDDDaAgwsSDd......',
+        '......ddSswgabDDDDbagwsSdd......',
+        '......ddSs..DDssssDD..sSdd......',
+        '.....DdDSs..ssssssss..sSDdD.....',
+        '......ddgg..ssssssss..ggdd......',
+        '......ddgg..gggGGggg..ggdd......',
+        '......dDss..gggggggg..ssDd......',
+        '.....Dddss.dabaggabad.ssddD.....',
+        '......dd...daAaaaaAad...dd......',
+        '......dD...ddDddddDdd...Dd......',
+        '.....ddd...dddDddDddd...ddd.....',
+        '......Dd.....sS..Ss.....dD......',
+        '.............ss..ss.............',
+        '.............s....s.............',
+        '................................'
+      ],
+      weapon: '' },
+    passive: { name: '부유', desc: '처음에는 공중에 떠 있어 둔화에 면역입니다. 둔화에 걸리면 그 둔화를 막고 지상으로 내려와 잠시 쿨타임이 돕니다. 쿨타임 동안은 둔화에 걸리고, 끝나면 다시 떠오릅니다.',
+      tick(b, u) {
+        const m = u.mem; if (m.fl === undefined) m.fl = true;
+        if (m.fl && u.st.some(ilSlow)) { u.st = u.st.filter(s => !ilSlow(s)); m.fl = false; m.flAt = b.t + b.sec(IL.flCd); ring(b, u.x, u.y, 6, '#fef9c3'); }
+        else if (!m.fl && b.t >= m.flAt) { m.fl = true; ring(b, u.x, u.y, 6, '#fef9c3'); ring(b, u.x, u.y - 5, 4, '#ffffff'); }
+        const fm = m.fl ? 'fly' : 'ground'; if (u.form !== fm) u.form = fm;                                                    // 외형: 부유(둥실 + 그림자) ↔ 지상(내려온 모습)
+        const left = m.fl ? 0 : Math.max(0, (m.flAt - b.t) / b.sec(IL.flCd));
+        u.gauge = { label: m.fl ? '부유' : '지상', val: m.fl ? 1 : 1 - left, max: 1, color: m.fl ? '#fef9c3' : '#94a3b8' };
+        u.glow = (m.orb || 0) > b.t ? '#ffffff' : (m.fl ? '#fef9c3' : null);
+        if (b.t % b.sec(1) === 0) { if (m.fl) ring(b, u.x, u.y + 3, 2.5, '#bfdbfe'); ring(b, u.x, u.y - 5, m.fl ? 2.5 : 1.5, '#fff7a8'); }      // 부유: 발밑 그림자 + 구체 빛무리
+      } },
+    skills: [
+      { id: 'il_s1', tags: ['control'], name: '광탄난사', cost: 45, cd: 10, range: IL.bR, sfx: 'aoe',
+        desc: '잠시 동안 구체에서 빛을 빠르게 여러 번 쏘아, 넓은 범위 안의 적들을 자동으로 공격합니다. 쏘는 동안에도 움직일 수 있고, 한 발마다 가장 좋은 표적을 새로 고릅니다.',
+        plan: foeIn(IL.bR),
+        cast(b, u) {
+          ilOrb(b, u, 1); ring(b, u.x, u.y, IL.bR, '#fde68a'); const cnt = new Map();
+          for (let i = 0; i < IL.bN; i++) b.later(i * IL.bGap, bb => {
+            if (!u.alive || bb.gone(u) || bb.stunned(u)) return;
+            for (let k = 0; k < IL.bShots; k++) {
+              const e = ilPick(bb, u, ilFoes(bb, u, IL.bR), cnt); if (!e) return;
+              cnt.set(e, (cnt.get(e) || 0) + 1); ilBeam(bb, u, e.x, e.y, 1.2, '#fff3b0');
+              hit(bb, u, e, 'magic', bb.raw(u, 4, 0, 0.12), '광탄', { splash: true });
+            }
+          });
+        } },
+      { id: 'il_s2', tags: ['escape', 'buff'], name: '광신의 날개', cost: 50, cd: 16, range: IL.wR, sfx: 'buff',
+        desc: '잠시 동안 이동 속도가 빨라지고 모든 군중제어에 면역이 됩니다(걸려 있던 제어도 풀립니다). 그 동안 구체가 주변 적을 자동 요격해, 적 현재 체력에 비례하는 고정 피해를 줍니다. 도중에 광탄난사를 쓸 수 있습니다.',
+        plan: anyIn(IL.wR),
+        cast(b, u) {
+          ilOrb(b, u, 2); ring(b, u.x, u.y, 10, '#fef9c3'); u.st = u.st.filter(s => !ilCC(s));
+          b.buff(u, 'il_wings', IL.wDur, { name: '광신의 날개', mul: { spd: IL.wSpd }, f: { ccImmune: true } });
+          const n = Math.floor(IL.wDur / IL.wGap);
+          for (let i = 1; i <= n; i++) b.later(i * IL.wGap, bb => {
+            if (!u.alive || bb.gone(u) || !u.st.some(s => s.key === 'il_wings')) return;
+            const foes = ilFoes(bb, u, IL.wR), used = new Set();
+            for (let k = 0; k < Math.min(2, foes.length); k++) {
+              const e = ilInt(bb, u, foes, used); if (!e) break; used.add(e);
+              const dmg = Math.min(bb.raw(u, 60, 0, 0.7), e.hp * IL.wPct * (e.struct ? 0.5 : 1) + bb.raw(u, 2, 0, 0.05));      // 현재 체력 비례, 상한은 AP 기준
+              ilBeam(bb, u, e.x, e.y, 1.6, '#ffffff'); ring(bb, e.x, e.y, 2.5, '#fef9c3');
+              hit(bb, u, e, 'true', dmg, '요격포', { noPassive: true, splash: true });
+            }
+          });
+        } }
+    ],
+    ult: { id: 'il_ult', name: '천공의 광포', tags: ['control', 'heal'], cd: 55, range: IL.uRange, sfx: 'nuke',
+      desc: '하늘에서 엄청나게 길고 넓은 빛의 포를 일직선으로 내리그어 피해를 주고, 지나간 자리의 적들을 화상 입힙니다. 빛이 잠시 남아 자신이 그 안에 있으면 체력을 회복합니다. 적이 몰린 선을 고르고, 체력이 낮을수록 빛 안에 들어가는 선을 더 높게 칩니다.',
+      plan: (b, u, en) => {
+        const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
+        const hpR = u.hp / u.maxHp; let best = null;
+        foes.forEach(a => {
+          if (b.dist(u, a) > IL.uRange) return;
+          for (let k = 0; k < 16; k++) {
+            const ln = ilLine(a, k * Math.PI / 16); let s = 0, n = 0;
+            foes.forEach(e => { if (segD(e.x, e.y, ln.x1, ln.y1, ln.x2, ln.y2) <= IL.uW) { s += sit.val(e); n++; } });
+            if (segD(u.x, u.y, ln.x1, ln.y1, ln.x2, ln.y2) <= IL.uW) s += (1 - hpR) * 1.4;                                        // 빛에 맞아 회복할 가치
+            s *= 1 + nz(u, 'ult') * 0.4;
+            if (!best || s > best.s) best = { s, n, t: a, ...ln };
+          }
+        });
+        if (!best || !best.n) return null;
+        return best.s > sit.threat(b, u, foes) * (0.5 + (1 - hpR)) ? best : null;
+      },
+      cast(b, u, pl) {
+        const { x1, y1, x2, y2 } = pl; ilOrb(b, u, 3); lock(b, u, 0.5);
+        slash(b, x1, y1, x2, y2, 1.5, '#fde68a'); ring(b, (x1 + x2) / 2, (y1 + y2) / 2, 4, '#fde68a');
+        const inLine = (e) => segD(e.x, e.y, x1, y1, x2, y2) <= IL.uW;
+        b.later(IL.uDelay, bb => {
+          if (!u.alive || bb.gone(u) || bb.stunned(u)) return;
+          slash(bb, x1, y1, x2, y2, IL.uW * 1.8, '#ffffff'); slash(bb, x1, y1, x2, y2, IL.uW * 1.1, '#fde68a');
+          bb.foes(u).filter(inLine).forEach(e => { if (bb.hidden(e)) return; hit(bb, u, e, 'magic', bb.raw(u, 70, 0, 1.15), '천공의 광포', { splash: true, path: true }); if (e.alive) bb.cc(u, e, 'burn', IL.uBurn); });
+          if (inLine(u)) bb.heal(u, u, bb.raw(u, 40, 0, 0.6), '광포의 빛');
+          for (let i = 1; i <= IL.uTicks; i++) bb.later(i * IL.uTickGap, b2 => {
+            if (!u.alive || b2.gone(u)) return;
+            slash(b2, x1, y1, x2, y2, IL.uW * 0.8, '#fef3c7');
+            b2.foes(u).filter(inLine).forEach(e => { if (!b2.hidden(e)) b2.cc(u, e, 'burn', 1.2, { quiet: true }); });
+            if (inLine(u)) b2.heal(u, u, b2.raw(u, 8, 0, 0.1), '광포의 빛');
+          });
+        });
+      } }
+  };
+  FD.illma.look.float = { amp: 1, ms: 240, sw: 10 };                                                                                    // 부유 외형: 몸이 위아래로 둥실거리고 발밑 그림자는 고정
+  FD.illma.looks = { ground: { ...FD.illma.look, float: null, drop: 3 } };                                                              // 지상 외형: 몸을 땅으로 내려 그림
+
+  const NEW = ['crush', 'viser', 'darkknight', 'shadow', 'redhood', 'reaper', 'press', 'jade', 'dark', 'biomachine', 'frost', 'shining', 'steamman', 'itrain', 'grainger', 'angel', 'oba', 'stardust', 'renegade', 'carcer', 'peg', 'breaker', 'astra', 'leon', 'arcaina', 'rumi', 'veir', 'yuna', 'perihelion', 'ordo','nihir', 'maraknae', 'brak', 'illma'];
   NEW.forEach(id => { CONFIG.fighterOrder.push(id); const f = FD[id], R = CONFIG.roles[f.role]; f.icon = R.icon; f.roleName = R.name; });
   Object.values(FD).forEach(f => { if (f.stats.crit === undefined) f.stats.crit = 0; if (f.stats.critDmg === undefined) f.stats.critDmg = 1.5; });     // 도감 표시용 기본값
 })();

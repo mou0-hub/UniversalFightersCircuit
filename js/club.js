@@ -717,6 +717,8 @@ const Club = (() => {
     spAccept() { done(acceptSponsor(Game.G)); },
     spDecline() { done(declineSponsor(Game.G)); },
     clubTab(el) { ProUI.mk({ cTab: el.dataset.tab }); },
+    duelPro(el) { const g = Game.G; if (!g.club || !roster(g).some(p => p.id === el.dataset.id)) return; g.club.duelPro = el.dataset.id; done({ ok: true, msg: '2대2 선수로 배치했어요.' }); },
+    duelProClear() { delete Game.G.club.duelPro; done({ ok: true, msg: '2대2 선수 칸을 비웠어요.' }); },
     chClaim(el) { done(claimChallenge(Game.G, el.dataset.id)); }
   };
 

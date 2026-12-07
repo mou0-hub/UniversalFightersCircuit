@@ -123,7 +123,9 @@ const CONFIG = {
      order: 토큰 'A:ban' 'B:pick' ... (A = 먼저 선택하는 팀 = 경기 대진의 앞쪽 팀)  지그재그(번갈아) 형식, 벤 1 · 픽 3 (팀당) */
   draft: {
     order: ['A:ban', 'B:ban', 'A:pick', 'B:pick', 'A:pick', 'B:pick', 'A:pick', 'B:pick'],
-    aiDelayMs: 900
+    aiDelayMs: 900,
+    advisor: { name: '밴픽 분석관',   /* 사진: img/analyst/AnalystDraft1.png … (config report.photo.draft) · 데이터 센터 '밴픽 메타' 왼쪽에 큰 사진으로 나오고 눌러서 gif 재생 */
+      lines: ['최근 경기 기록으로 뽑은 메타입니다. 픽률과 밴률을 같이 보세요.', '밴률이 높은 파이터는 상대가 두려워한다는 신호입니다. 내 조합에 위협인지 확인하세요.', '픽률이 높다고 승률이 높은 건 아닙니다. 승률은 종합 탭에서 같이 확인하세요.', '팀별로 보면 그 팀이 즐겨 쓰는 조합이 보입니다. 다음 상대를 미리 살펴보세요.', '표본이 적은 팀은 기록이 금방 바뀝니다. 경기 수를 감안해서 보세요.'] }
   },
 
   /* ---------- 전술 ----------
@@ -303,14 +305,17 @@ const CONFIG = {
       { cause: 'deaths',   axis: 'zone',      from: ['press'],                to: 'center' },
       { cause: 'deaths',   axis: 'engage',    from: ['allout'],               to: 'aggressive' }
     ] },
-    officer: { name: '분석 담당관', dir: 'img/officer/', prefix: 'Officer', ext: 'png', count: 1,   /* 이미지: img/officer/Officer1.png … (count = 준비한 장수) */
+    photo: { dir: 'img/analyst/', ext: 'png', gif: 'gif', gifMs: 6000,   /* 분석관 사진 한 폴더: AnalystLast1.png(최근 경기) · AnalystScout1.png(다음 상대 팝업 포함) · AnalystAll1.png(전체·시즌별) … count = 종류별 준비한 장수 · 누르면 같은 번호 .gif 가 gifMs(ms) 동안 나왔다가 png 로 복귀 */
+      last: { prefix: 'AnalystLast', count: 1 }, scout: { prefix: 'AnalystScout', count: 1 }, all: { prefix: 'AnalystAll', count: 1 },
+      draft: { prefix: 'AnalystDraft', count: 1, gifMs: 4500 } },   /* draft = 밴픽 분석관(데이터 센터 밴픽 메타·밴픽 화면) · 종류별로 gifMs 를 따로 줄 수 있음(없으면 위 gifMs) */
+    officer: { name: '분석 담당관',
       lines: ['경기가 끝날 때마다 기록이 쌓입니다. 시즌을 중간에 멈춰도 여기서 볼 수 있습니다.', '시즌별로, 또 전체 합계로 패인을 나눠서 보여드립니다.', '숫자는 참고 자료입니다. 표본이 적을 땐 너무 믿지 마세요.'],
       empty: '아직 기록된 경기가 없습니다. 경기를 치르면 분석 자료가 쌓입니다.' }
   },
 
   scout: {
     top: 3, minGames: 3, skillGap: 4,
-    analyst: { dir: 'img/manager/', prefix: 'Analyst', ext: 'png', count: 1,   /* 이미지: img/manager/Analyst1.png, Analyst2.png … (count = 준비한 장수, 입장 때마다 무작위) */
+    analyst: { name: '분석 담당관',   /* 사진은 위 report.photo.scout (AnalystScout1.png …) 에서 입장 때마다 무작위 */
       lines: ['상대 데이터 정리해 뒀습니다. 천천히 보세요.', '조정 제안은 참고만 하세요. 최종 판단은 감독님 몫입니다.', '상대의 예상 운영 방식부터 확인해 보세요.', '밴 추천도 놓치지 마세요. 의외로 승부가 갈립니다.', '표본이 적으면 예측이 빗나갈 수 있습니다. 그건 감안해 주세요.'] },
     risk: { mental: 65, form: 45, trouble: 60, slack: 60 },
     margin: 0.35, prior: 8, dataK: 3, scale: { gap: 12, skill: 10 },

@@ -333,9 +333,18 @@ looks: {
   };
 
   /* ================= 4. 검성 ================= */
+  /* 영혼검 리메이크. 수치(SS)는 키트 데이터이고, 막아낼지·어디로 꿰뚫을지·어디를 벨지는 모두 그때그때의 상황 점수로 고릅니다.
+     - 영혼: 맞히고 맞을수록 차고(스킬 피해 비례 회복), 가득 차면 영혼검 상태. 기본 공격이 스킬 피해로 취급되고 서서히 영혼이 닳아 끝납니다.
+     - 막아내기: 모든 피해를 막고(preHit) 그 피해를 공격자에게 그대로 되돌립니다. 쓸지는 들어올 피해 예상량으로 판단합니다.
+     - 선택의 정확도는 선수 능력치(u.sq.combo/pick/ult)가 정합니다. 언제 쓸지는 엔진(worth/intentVerdict)이 정하고 plan 은 그 판단을 우회하지 않습니다. */
+  const SS = { gain: 2.5, gainK: 70, gainMax: 14, hurtK: 0.4, parry: 8, decay: 1.2, drain: 10, heal: 0.35, aspdUp: 1.1, guard: 1.2, cd2: 7, cdCut: 0.5, reach: 16, reachSoul: 26, half: 0.9, halfSoul: 1.35 };      // 영혼 획득(기본/피해비례/최대)·피격 배율·막아내기 보너스·평시 감소/영혼검 소모(초당)·회복률·공속·막아내기 시간·꿰뚫기 쿨·쿨 감소율·비검만월 거리/각도(평시·영혼검)
+  const ssSit = FKit.sit;
+  const ssNq = (u, k) => (u.sq ? u.sq[k] : 0.5), ssNz = (u, k) => (Math.random() * 2 - 1) * (1 - ssNq(u, k));          // 선수 판단 품질 / 낮을수록 커지는 오판
+  const ssOn = u => u.st.some(s => s.key === 'soul');
+  const ssFill = (u, a) => { u.mem.soul = Math.min(100, (u.mem.soul || 0) + a); };
   FD.swordsaint = {
     id: 'swordsaint', name: '검성', role: 'warrior', color: '#e2e8f0', title: '일본도의 달인',
-    concept: '"나의 영혼을 담아..."',
+    concept: '\"나의 영혼을 담아...\"',
     stats: { hp: 900, mp: 180, aspd: 1.25, spd: 8.0, atk: 54, ap: 0, def: 32, res: 24, ten: 0.10, pen: 0.08, ls: 0, range: 6.5 },
     basic: { type: 'phys', atk: 1, ap: 0, proj: 'melee' }, ai: { front: true, threat: 1.1, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['solo'], pos: ['front'] },
@@ -361,24 +370,68 @@ looks: {
   ],
   weapon: '11,-2,W;11,-1,X;11,0,W;11,1,X;11,2,W;11,3,X;11,4,W;10,5,Y;11,5,Y;12,5,Y;11,6,K;11,7,K;11,8,Y'
 },
-    passive: { name: '영혼검', desc: '스킬로 준 피해의 35%만큼 체력을 회복합니다.',
-      onDealt(b, u, t, res, o) { if (o.skill && res.dealt > 0) b.heal(u, u, res.dealt * 0.35, '영혼검'); } },
+    passive: { name: '영혼검', desc: '스킬로 준 피해의 35%만큼 체력을 회복합니다. 적을 맞히고 맞을수록 영혼이 차오르고, 가득 차면 검에 영혼이 깃들어 기본 공격이 스킬 피해로 취급됩니다(회복 포함). 영혼은 서서히 줄어들고, 영혼검 상태에서는 더 빠르게 소모되어 끝납니다.',
+      onDealt(b, u, t, res, o) {
+        if (res.dealt <= 0) return;
+        if (o.skill) b.heal(u, u, res.dealt * SS.heal, '영혼검');
+        if (!ssOn(u)) ssFill(u, Math.min(SS.gainMax, SS.gain + res.dealt / u.maxHp * SS.gainK));
+      },
+      onHurt(b, u, src, res) { if (res.dealt > 0 && !ssOn(u)) ssFill(u, Math.min(SS.gainMax, SS.gain + res.dealt / u.maxHp * SS.gainK) * SS.hurtK); },
+      /* 막아내기: 들어오는 피해를 모두 막고, 막은 피해를 공격자에게 그대로 돌려줍니다(지속 피해·이미 튕겨진 피해는 막기만 함) */
+      preHit(b, u, rest, src, o) {
+        if (!u.st.some(s => s.key === 'ss_guard')) return rest;
+        if (src && src !== u && src.alive && !src.struct && !o.dot && !o.reflected && rest > 0) {
+          ring(b, u.x, u.y, 3.5, '#e2e8f0'); beam(b, u, src.x, src.y, 1.6, '#e2e8f0'); ssFill(u, SS.parry);
+          b.deal(u, src, { type: 'true', raw: rest, via: '막아내기 · 반사', skill: true, reflected: true, noLeech: true });
+        }
+        b.emit({ type: 'attack', src, dst: u, hit: true, dmg: 0, blocked: true, dtype: o.type, via: o.via });
+        return 0;
+      },
+      tick(b, u) {
+        const m = u.mem, on = ssOn(u), dt = 1 / b.sec(1); m.soul = m.soul || 0;
+        if (!on && m.soul >= 100) { b.buff(u, 'soul', 60, { name: '영혼검', mul: { aspd: SS.aspdUp }, f: { basicAsSkill: true } }); u.glow = '#e2e8f0'; ring(b, u.x, u.y, 7, '#e2e8f0'); }
+        else if (on) { m.soul -= SS.drain * dt; if (m.soul <= 0) { m.soul = 0; u.st = u.st.filter(s => s.key !== 'soul'); u.glow = null; ring(b, u.x, u.y, 5, '#94a3b8'); } }
+        else m.soul = Math.max(0, m.soul - SS.decay * dt);
+        u.gauge = { label: ssOn(u) ? '영혼검' : '영혼', val: m.soul, max: 100, color: ssOn(u) ? '#f8fafc' : '#94a3b8' };
+      } },
     skills: [
-      { id: 'ss_s1', name: '막아내기', cost: 30, cd: 8, range: 12, sfx: 'shield', desc: '1.2초간 모든 공격을 막아냅니다.',
-        plan: (b, u, en) => (en.some(e => b.dist(u, e) <= 12) && (b.t - u.hitT < 12 || u.hp < u.maxHp * 0.7) ? {} : null),
-        cast(b, u) { b.buff(u, 'block', 1.2, { name: '막아내기', f: { block: true } }); } },
-      { id: 'ss_s2', name: '꿰뚫기', cost: 40, cd: 7, range: 26, move: true, sfx: 'pierce', desc: '앞으로 돌진하며 경로상의 적에게 피해를 줍니다.',
-        plan: foeIn(26, 7),
+      { id: 'ss_s1', name: '막아내기', cost: 30, cd: 8, range: 12, sfx: 'shield', desc: '1.2초간 모든 공격을 막아내 튕겨냅니다. 튕겨낸 공격은 공격자에게 그대로 피해를 줍니다. 사거리 안 적이 낼 피해(최근 받은 피해 포함)가 클수록 가치가 커집니다.',
+        plan: (b, u, en) => {
+          const foes = en.filter(e => !e.struct && !b.hidden(e)), reach = foes.filter(e => b.dist(u, e) <= ((e.role && e.role.range) || 6) + 2); if (!reach.length) return null;
+          const est = reach.reduce((s, e) => s + b.raw(e, 0, e.f.basic.atk, e.f.basic.ap) * b.eff(e, 'aspd'), 0) * SS.guard;      // 지금 사거리 안 적들의 가드 시간 동안 예상 피해
+          const h = u.dmgHist || []; let rec = 0; for (let i = 0; i < h.length; i += 2) if (b.t - h[i] < b.sec(1.5)) rec += h[i + 1];            // 최근 1.5초에 실제로 받은 피해
+          const inc = Math.max(est, rec / 1.5 * SS.guard), hpR = u.hp / u.maxHp;
+          return inc * 2 * (1 + ssNz(u, 'combo') * 0.6) > u.hp * 0.1 * (0.5 + hpR) ? {} : null;                                          // 막는 피해 + 되돌리는 피해 vs 내 체력(낮을수록 민감)
+        },
+        cast(b, u) { b.buff(u, 'ss_guard', SS.guard, { name: '막아내기' }); ring(b, u.x, u.y, 4, '#e2e8f0'); } },
+      { id: 'ss_s2', name: '꿰뚫기', cost: 40, cd: SS.cd2, range: 26, move: true, sfx: 'pierce', desc: '앞으로 돌진하며 경로상의 적에게 피해를 줍니다. 영혼검 상태에서 쓰면 남은 영혼에 비례해 쿨타임이 줄어듭니다. 경로에 적이 많이 걸리고 멀리 떨어진 표적일수록 가치가 커집니다.',
+        plan: (b, u, en) => {
+          const foes = en.filter(e => !e.struct && !b.hidden(e)), cs = foes.filter(e => { const d = b.dist(u, e); return d <= 26 && d >= 6; }); if (!cs.length) return null;
+          const R = cs.map(e => {
+            const ex = dashTo(b, u, e, 22, -4), hits = b.inLine(foes, u.x, u.y, ex.x, ex.y, 4);
+            return { e, s: hits.reduce((s, x) => s + ssSit.val(x), 0) + (b.dist(u, e) > ((u.role && u.role.range) || 6.5) + 2 ? 0.5 : 0) + (e === u.target ? 0.3 : 0) };
+          }), sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+          R.forEach(r => { r.s += ssNz(u, 'pick') * sp; });
+          return { t: R.reduce((a, r) => (r.s > a.s ? r : a)).e };
+        },
         cast(b, u, pl) {
           const ox = u.x, oy = u.y, e = dashTo(b, u, pl.t, 22, -4); b.slide(u, e.x, e.y);
           b.inLine(b.foes(u), ox, oy, u.x, u.y, 4).forEach(x => hit(b, u, x, 'phys', b.raw(u, 45, 1.0), '꿰뚫기', { path: true }));
+          return ssOn(u) ? { cd: SS.cd2 * (1 - SS.cdCut * Math.max(0, Math.min(1, (u.mem.soul || 0) / 100))) } : {};
         } }
     ],
-    ult: { id: 'ss_ult', name: '영혼검술', cd: 34, range: 14, sfx: 'buff', desc: '8초간 칼에 영혼을 담습니다. 기본 공격에 추가 피해가 붙으며, 이때 기본 공격 피해는 스킬 피해로 취급됩니다.',
-      plan: anyIn(14),
-      cast(b, u) {
-        b.buff(u, 'soul', 8, { name: '영혼검술', mul: { aspd: 1.15 }, f: { basicAsSkill: true } }); u.glow = '#e2e8f0'; b.later(8, () => { u.glow = null; });
-        u.bm.push({ until: b.t + b.sec(8), fn(bb, uu, t) { hit(bb, uu, t, 'magic', bb.raw(uu, 28, 0.55), '영혼검술'); } });
+    ult: { id: 'ss_ult', name: '비검만월', cd: 34, range: SS.reach, sfx: 'nuke', desc: '전방을 크게 베어 피해를 줍니다. 영혼검 상태에서는 더 멀리, 더 넓은 범위를 벱니다. 많은 적이 부채꼴 안에 들어오는 방향을 고릅니다.',
+      plan: (b, u, en) => {
+        const foes = en.filter(e => !b.hidden(e)), on = ssOn(u), rg = on ? SS.reachSoul : SS.reach, hf = on ? SS.halfSoul : SS.half;
+        const R = foes.filter(e => b.dist(u, e) <= rg).map(e => ({ e, s: b.inCone(foes.filter(x => !x.struct), u, e.x, e.y, rg, hf).reduce((s, x) => s + ssSit.val(x), 0) })).filter(r => r.s > 0); if (!R.length) return null;
+        const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+        R.forEach(r => { r.s += ssNz(u, 'ult') * sp; });
+        return { t: R.reduce((a, r) => (r.s > a.s ? r : a)).e };
+      },
+      cast(b, u, pl) {
+        const on = ssOn(u), rg = on ? SS.reachSoul : SS.reach, hf = on ? SS.halfSoul : SS.half, t = pl.t;
+        FKit.lock(b, u, 0.4); cone(b, u, t, rg, hf, on ? '#f8fafc' : '#cbd5e1'); ring(b, u.x, u.y, 4, '#e2e8f0');
+        b.inCone(b.foes(u), u, t.x, t.y, rg, hf).forEach(e => { if (!b.hidden(e)) hit(b, u, e, 'phys', b.raw(u, 85, 1.5), '비검만월', { splash: true }); });
       } }
   };
 
@@ -611,14 +664,33 @@ looks: {
   FD.dash.ult.recast.move = true;
 
   /* ================= 8. 윈드 ================= */
-  const speedK = (b, u) => Math.max(1, Math.min(2.2, b.eff(u, 'spd') * 20 / u.f.stats.spd));
+  /* 윈드 리메이크. 수치(WD)는 키트 데이터이고, 어디를 벨지·누구를 노릴지·다음에 누구를 스칠지는 모두 그때그때의 상황 점수로 고릅니다.
+     - 기류타기: 기본 공격이 적중할 때마다 이동속도가 쌓이고(최대 중첩), 오래 못 맞히면 사라집니다. 이동속도가 높을수록 바람가르기·칼바람 피해가 커집니다.
+     - 바람타기: 이속 대폭 상승 + 첫 기본 공격을 멀리서 시작해 표적에게 돌진하며 추가 피해, 그 뒤 효과 종료.
+     - 칼바람: 매 순간 살아 있는 적을 보고 다음 표적을 새로 골라 스쳐 지나갑니다(미리 정한 순서 없음).
+     - 선택의 정확도는 선수 능력치(u.sq.pick/ult/combo)가 정합니다. 언제 쓸지는 엔진(worth/intentVerdict)이 정하고 plan 은 그 판단을 우회하지 않습니다. */
+  const WD = { stk: 6, per: 0.06, dur: 3, ride: 1.5, rideDur: 4, rideExt: 6, dashGap: 3, hops: 5, hopGap: 0.16, hopReach: 24, sweepR: 22 };      // 중첩 최대·중첩당 이속·유지(초) · 바람타기 이속배율·지속·첫 공격 사거리 증가·돌진 멈춤 거리 · 칼바람 최대 횟수·간격(초)·다음 표적 거리·시작 반경
+  const wdSit = FKit.sit;
+  const wdNq = (u, k) => (u.sq ? u.sq[k] : 0.5), wdNz = (u, k) => (Math.random() * 2 - 1) * (1 - wdNq(u, k));          // 선수 판단 품질 / 낮을수록 커지는 오판
+  const speedK = (b, u) => Math.max(1, Math.min(2.2, b.eff(u, 'spd') * 20 / u.f.stats.spd));                          // 현재 이동속도 ÷ 기본 이동속도(1~2.2배)
+  const wdStk = u => { const s = u.st.find(x => x.key === 'airflow'); return s ? s.stacks || 0 : 0; };
+  const wdRide = u => u.st.some(s => s.key === 'windride');
+  const wdEndRide = u => { u.st = u.st.filter(s => s.key !== 'windride'); if (u.mem.rideR != null) { u.role.range = u.mem.rideR; u.mem.rideR = null; } };
+  /* 표적 점수: 가치(체력 낮음·후열) + 아군을 누르는 정도 − 거리, 조준 품질이 낮으면 점수 폭만큼 흔들림 */
+  const wdPick = (b, u, L, range, extra) => {
+    const R = L.map(e => { const rg = (e.role && e.role.range) || 6; return { e, s: wdSit.val(e) + 0.3 * b.friends(u).filter(a => a !== u && b.dist(a, e) <= rg + 3).length - b.dist(u, e) / (range * 2) + (e === u.target ? 0.3 : 0) + (extra ? extra(e) : 0) }; });
+    if (!R.length) return null;
+    const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    R.forEach(r => { r.s += wdNz(u, 'pick') * sp; });
+    return R.reduce((a, r) => (r.s > a.s ? r : a)).e;
+  };
   FD.wind = {
     id: 'wind', name: '윈드', role: 'warrior', color: '#5eead4', title: '바람도끼의 질풍 전사',
-    concept: '"바람이 우리를 올바른길로 데려다줄거야."',
+    concept: '\"바람이 우리를 올바른길로 데려다줄거야.\"',
     stats: { hp: 980, mp: 200, aspd: 1.0, spd: 9.4, atk: 66, ap: 24, def: 28, res: 24, ten: 0.10, pen: 0.10, ls: 0, range: 6.5 },
     basic: { type: 'phys', atk: 1, ap: 0, proj: 'melee' }, ai: { front: true, threat: 0.95, style: { ult: 'finish' } },
     tac: { act: ['rush'], fight: ['solo'], aim: ['weak'] },
-      look: {
+    look: {
       hair: '#e6fbff', skin: '#fde5cf', body: '#0f766e', acc: '#5eead4', res: 2,
       pal: {
         H: '#e6fbff', J: '#9bdde6',                       // 머리카락 / 머리 그림자
@@ -665,21 +737,52 @@ looks: {
         '....KKKK' + 'KKKKK...' + '...KKKKK' + 'KKKK....'
       ].map(r => r)
     },
-    passive: { name: '기류타기', desc: '기본 공격이 적중하면 2.5초간 이동속도가 20% 상승합니다. (중첩 불가)',
-      onBasic(b, u, t, res) { if (res.dealt >= 0) b.buff(u, 'airflow', 2.5, { name: '기류타기', mul: { spd: 1.2 }, quiet: true }); } },
+    passive: { name: '기류타기', desc: '기본 공격이 적중할 때마다 이동속도가 6%씩 상승합니다(최대 6중첩, 3초 동안 적중이 없으면 사라짐).',
+      onBasic(b, u, t, res) {
+        if (res.dealt < 0) return;
+        const n = Math.min(WD.stk, wdStk(u) + 1);
+        b.buff(u, 'airflow', WD.dur, { name: '기류타기 ' + n, mul: { spd: 1 + WD.per * n }, f: { stacks: n }, quiet: n < WD.stk });
+        if (wdRide(u) && t.alive !== undefined) {                                   // 바람타기 중 첫 기본 공격: 돌진 + 추가 피해, 그리고 효과 종료
+          const ox = u.x, oy = u.y, k = speedK(b, u), e = dashTo(b, u, t, b.dist(u, t), WD.dashGap); b.slide(u, e.x, e.y);
+          FKit.beam(b, u, t.x, t.y, 2, '#5eead4'); ring(b, t.x, t.y, 5, '#ccfbf1');
+          if (t.alive) hit(b, u, t, 'phys', b.raw(u, 32, 0.8) * k, '질풍 돌진', { splash: true });
+          wdEndRide(u);
+        }
+      },
+      tick(b, u) {
+        if (u.mem.rideR != null && !wdRide(u)) { u.role.range = u.mem.rideR; u.mem.rideR = null; }                      // 바람타기가 끝나면(시간 만료 포함) 사거리 복구
+        const n = wdStk(u); u.gauge = { label: wdRide(u) ? '바람타기' : '기류 ' + n, val: wdRide(u) ? 1 : n, max: wdRide(u) ? 1 : WD.stk, color: wdRide(u) ? '#ccfbf1' : '#5eead4' };
+      } },
     skills: [
-      { id: 'wd_s1', name: '바람가르기', cost: 35, cd: 5, range: 10, sfx: 'nuke', desc: '전방의 적을 베어 피해를 줍니다. 이동속도가 높을수록 피해량이 증가합니다.',
-        plan: foeIn(10),
+      { id: 'wd_s1', name: '바람가르기', cost: 35, cd: 5, range: 10, sfx: 'nuke', desc: '전방의 적을 베어 피해를 줍니다. 이동속도가 높을수록 피해량이 증가합니다. 부채꼴 안에 가치 있는 적이 많이 들어오는 방향을 고릅니다.',
+        plan: (b, u, en) => {
+          const foes = en.filter(e => !b.hidden(e)), ns = foes.filter(e => !e.struct), c = foes.filter(e => b.dist(u, e) <= 10);
+          const t = wdPick(b, u, c, 10, e => b.inCone(ns, u, e.x, e.y, 10, 0.85).reduce((s, x) => s + wdSit.val(x), 0) * 0.5); return t ? { t } : null;
+        },
         cast(b, u, pl) { cone(b, u, pl.t, 10, 0.85, '#5eead4'); const k = speedK(b, u); b.inCone(b.foes(u), u, pl.t.x, pl.t.y, 10, 0.85).forEach(x => hit(b, u, x, 'phys', b.raw(u, 38, 0.85) * k, '바람가르기', { splash: true })); } },
-      { id: 'wd_s2', name: '바람타기', cost: 30, cd: 10, range: 28, sfx: 'buff', desc: '4초간 이동속도가 대폭(+50%) 상승합니다.',
-        plan: anyIn(28),
-        cast(b, u) { b.buff(u, 'windride', 4, { name: '바람타기', mul: { spd: 1.5, aspd: 1.1 } }); } }
+      { id: 'wd_s2', name: '바람타기', cost: 30, cd: 10, range: 28, sfx: 'buff', tags: ['gapclose', 'amp'], desc: '4초간 이동속도가 대폭(+50%) 상승합니다. 이 동안 첫 기본 공격은 더 멀리서 시작해 표적에게 돌진하며 추가 피해를 주고, 그 뒤 효과가 끝납니다.',
+        plan: (b, u, en) => { const c = en.filter(e => !e.struct && !b.hidden(e) && b.dist(u, e) <= 28), t = wdPick(b, u, c, 28, e => (e.role && e.role.backline ? 0.3 : 0)); return t ? { t } : null; },
+        cast(b, u) {
+          if (u.mem.rideR == null) u.mem.rideR = u.role.range; u.role.range = u.mem.rideR + WD.rideExt;
+          b.buff(u, 'windride', WD.rideDur, { name: '바람타기', mul: { spd: WD.ride, aspd: 1.1 } }); ring(b, u.x, u.y, 5, '#5eead4');
+        } }
     ],
-    ult: { id: 'wd_ult', name: '칼바람', cd: 34, range: 46, move: true, sfx: 'pierce', desc: '긴 거리를 빠르게 날아가며 경로의 적을 베어 피해를 줍니다. 이동속도가 높을수록 피해량이 증가합니다.',
-      plan: weakFoe(46, 10),
+    ult: { id: 'wd_ult', name: '칼바람', cd: 34, range: WD.sweepR, move: true, sfx: 'pierce', desc: '주변 적들을 하나씩 순식간에 스쳐 지나가며 피해를 줍니다. 이동속도가 높을수록 피해량이 상승합니다. 다음 표적은 매번 그 순간의 상황으로 새로 고릅니다.',
+      plan: (b, u, en) => {
+        const c = en.filter(e => !e.struct && !b.hidden(e) && b.dist(u, e) <= WD.sweepR), n = c.length; if (!n) return null;
+        const t = wdPick(b, u, c, WD.sweepR, e => c.filter(x => x !== e && b.dist(x, e) <= WD.hopReach * 0.6).length * 0.3); return t ? { t } : null;      // 서로 가까이 모인 적이 있는 쪽에서 시작
+      },
       cast(b, u, pl) {
-        const ox = u.x, oy = u.y, k = speedK(b, u), e = dashTo(b, u, pl.t, 40, -6); b.slide(u, e.x, e.y);
-        b.inLine(b.foes(u), ox, oy, u.x, u.y, 5).forEach(x => hit(b, u, x, 'phys', b.raw(u, 80, 1.2) * k, '칼바람', { path: true }));
+        const k = speedK(b, u), done = new Set(), total = WD.hops * WD.hopGap + 0.1; FKit.lock(b, u, total); ring(b, u.x, u.y, 6, '#5eead4');
+        const hop = (bb, i, first) => {
+          if (!u.alive || bb.gone(u) || bb.stunned(u) || i >= WD.hops) return;
+          const L = bb.foes(u).filter(e => e.alive && !e.struct && !bb.hidden(e) && !done.has(e) && bb.dist(u, e) <= WD.hopReach);
+          const t = first && first.alive && !done.has(first) ? first : wdPick(bb, u, L, WD.hopReach, e => (1 - e.hp / e.maxHp) * 0.5); if (!t) return;      // 지금 가장 좋은 표적(체력 낮고 가까운 적 선호)
+          done.add(t); const ox = u.x, oy = u.y, e = dashTo(bb, u, t, bb.dist(u, t), -2); bb.slide(u, e.x, e.y);
+          FKit.beam(bb, u, t.x, t.y, 2.4, '#ccfbf1'); hit(bb, u, t, 'phys', bb.raw(u, 55, 0.9) * k, '칼바람', { path: true });
+          bb.later(WD.hopGap, b2 => hop(b2, i + 1, null));
+        };
+        hop(b, 0, pl.t);
       } }
   };
 

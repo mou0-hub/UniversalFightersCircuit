@@ -40,7 +40,7 @@ CONFIG.duelAI = {
   const P = Battle.prototype, on = b => b.duel && CONFIG.duelAI.on;
   const wrap = (name, fn) => { const orig = P[name]; P[name] = function (...a) { return on(this) ? fn.call(this, orig, ...a) : orig.apply(this, a); }; };
   const sp = () => CONFIG.mind.ev.skillDps;
-  const CA = () => CONFIG.duelAI, DASH = () => (CA().dashHit != null ? CA().dashHit : 1), FS = () => CA().foeSim, PURE = () => !!CA().pure;
+  const CA = () => CONFIG.duelAI, DASH = () => (CA().dashHit != null ? CA().dashHit : 1), FS = () => CA().foeSim, PURE = b => !!CA().pure && !(b && b.rule && b.rule.pro);          // 랭크전(rule.pro)은 선수 성향·컨디션을 그대로 반영
   const ccd = e => e.st.some(x => x.stun || x.root || x.cc || x.knock);
 
   /* ---------- 실전 관측: 스킬이 실제로 낸 피해 · 시전 거리 (예측 값을 실제 값으로 바꿔 나가는 데 씀) ---------- */
@@ -433,9 +433,9 @@ CONFIG.duelAI = {
     u.dg = Object.assign({}, u.dg || {}, { j: 0, team: 0, posn: 0, bias: 0, biasAt: Infinity });
     u.mind = Object.assign(u.mind || {}, { bias: 0, at: Infinity });
   }
-  wrap('sense', function (orig, u, ...a) { if (PURE() && u.team < 2 && !u.struct) purify(u); return orig.call(this, u, ...a); });
-  wrap('intentVerdict', function (orig, ...a) { return PURE() ? null : orig.apply(this, a); });
-  wrap('flankPoint', function (orig, ...a) { return PURE() ? null : orig.apply(this, a); });
+  wrap('sense', function (orig, u, ...a) { if (PURE(this) && u.team < 2 && !u.struct) purify(u); return orig.call(this, u, ...a); });
+  wrap('intentVerdict', function (orig, ...a) { return PURE(this) ? null : orig.apply(this, a); });
+  wrap('flankPoint', function (orig, ...a) { return PURE(this) ? null : orig.apply(this, a); });
 
   /* 데스매치에선 소극적으로 만드는 판단들은 끈다 */
   wrap('aggro', () => 400);

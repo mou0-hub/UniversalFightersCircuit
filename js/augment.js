@@ -5,7 +5,8 @@
    · 훅 종류: give(시작/선택 즉시) · stat(능력치 보정) · dmgOut(내가 주는 피해 배율) · dmgIn(내가 받는 피해 배율)
             hit(내가 때린 뒤) · hurt(내가 맞은 뒤) · save(치명타 직전 구제) · kill(내 팀 처치) · dead(내 팀 사망)
             ult(궁극기 시전) · tick(매 틱) · cdMul(스킬 쿨다운 배율) · ultMul(궁극기 충전 배율)
-   · 모든 훅은 try/catch 로 감싸 증강 오류가 전투를 멈추지 않게 합니다. */
+   · 모든 훅은 try/catch 로 감싸 증강 오류가 전투를 멈추지 않게 합니다.
+   · 같은 등급 안에도 강한 것·무난한 것·구린 것이 섞여 있습니다 (설명 끝의 [상]/[중]/[하]). 상대 AI는 내가 고른 것과 같은 등급에서 무작위로 받으므로 운도 승부에 끼어듭니다. */
 
 const Aug = (() => {
   const TIER = {
@@ -13,7 +14,7 @@ const Aug = (() => {
     gold: { name: '골드', en: 'GOLD', c: '#facc15' },
     prism: { name: '프리즘', en: 'PRISM', c: '#e879f9' }
   };
-  const TAG = { trade: '트레이드오프', trig: '트리거', quest: '퀘스트', rand: '도박', grow: '성장', syn: '듀오 시너지', start: '시작 효과' };
+  const TAG = { trade: '트레이드오프', trig: '트리거', quest: '퀘스트', rand: '도박', grow: '성장', syn: '듀오 시너지', start: '시작 효과', joke: '장난감', time: '시간' };
 
   /* ---------- 도우미 ---------- */
   const fr = u => u.hp / u.maxHp;
@@ -61,6 +62,49 @@ const Aug = (() => {
     dmgIn(b, src, t) { return mate(b, t) ? 0.92 : 1; }
   });
 
+  /* ---------- 실버 추가: 쓸 만한 것부터 장난감 수준까지 섞여 있습니다 ([상] 좋음 · [중] 무난 · [하] 구림/개그) ---------- */
+  add('focus', 'silver', '🔎', '집중 사격', '같은 적을 연속으로 기본 공격할 때마다 피해가 +5%씩 쌓입니다 (최대 +25%). 대상이 바뀌면 처음부터 다시 쌓습니다. [상]', 'grow', {
+    hit(b, src, t, res, o, S) {
+      if (!o.basic) return; const m = S.m || (S.m = {}), s = m[src.id] || (m[src.id] = { t: null, n: 0 });
+      if (s.t === t) s.n = Math.min(5, s.n + 1); else { s.t = t; s.n = 1; }
+    },
+    dmgOut(b, src, t, o, S) { const s = S.m && S.m[src.id]; return o.basic && s && s.t === t ? 1 + 0.05 * s.n : 1; }
+  });
+  add('duelist', 'silver', '🤺', '일대일의 미학', '적이 한 명만 남으면 주는 피해 +20%, 받는 피해 -10%. [상]', 'trig', {
+    dmgOut(b, src) { return foes(b, src.team).length === 1 ? 1.2 : 1; },
+    dmgIn(b, src, t) { return foes(b, t.team).length === 1 ? 0.9 : 1; }
+  });
+  add('lucky7', 'silver', '🍀', '행운의 7', '각 파이터의 7번째 기본 공격마다 직전 피해만큼의 추가 피해(방어 무시)가 한 번 더 들어갑니다. [중]', 'trig', {
+    hit(b, src, t, res, o, S) {
+      if (!o.basic || !(res.dealt > 0)) return; const n = S.n || (S.n = {}); n[src.id] = (n[src.id] || 0) + 1;
+      if (n[src.id] % 7 === 0) { say(b, src, '🍀 행운의 7'); b.deal(src, t, { type: 'true', raw: res.dealt, aug: 1, noPassive: 1, via: '행운의 7' }); }
+    }
+  });
+  add('frostdust', 'silver', '❄', '서리 가루', '기본 공격이 30% 확률로 적을 1.2초간 25% 둔화시킵니다. [중]', 'trig', {
+    hit(b, src, t, res, o) { if (o.basic && res.dealt > 0 && Math.random() < 0.3) b.cc(src, t, 'slow', 1.2, { amt: 0.25 }); }
+  });
+  add('adrenaline', 'silver', '💉', '아드레날린', '체력이 50% 이하인 파이터는 공격력·주문력 +12%. [중]', 'trig', {
+    stat(b, u, k, v) { return (k === 'atk' || k === 'ap') && fr(u) <= 0.5 ? v * 1.12 : v; }
+  });
+  add('ironwill', 'silver', '🪖', '강철 의지', '강인함 +25%: 기절·속박 같은 제어를 받는 시간이 짧아집니다. 제어가 없는 판엔 아무 효과도 없습니다. [중하]', null, {
+    stat(b, u, k, v) { return k === 'ten' ? v + 0.25 : v; }
+  });
+  add('thirst', 'silver', '🩸', '목마른 칼날', '생명력 흡수 +8%. 흡수할 피해가 없으면 목이 마를 뿐입니다. [하]', null, {
+    stat(b, u, k, v) { return k === 'ls' ? v + 0.08 : v; }
+  });
+  add('sprint', 'silver', '👟', '출발선 질주', '전투 시작 후 8초 동안만 이동 속도가 +35% 빨라집니다. 그게 전부입니다. [하]', 'start', {
+    stat(b, u, k, v) { return k === 'spd' && b.t < 160 ? v * 1.35 : v; }
+  });
+  add('hotpot', 'silver', '🍲', '따끈한 국물', '10초마다 체력 비율이 가장 낮은 파이터가 최대 체력의 5%를 회복합니다. 전투 중에 국물이라니. [하]', 'joke', {
+    tick(b, t) { if (b.t % 200 || !b.t) return; const a = alive(b, t).sort((x, y) => fr(x) - fr(y))[0]; if (a) b.heal(a, a, a.maxHp * 0.05, '따끈한 국물'); }
+  });
+  add('rubberduck', 'silver', '🦆', '고무 오리', '맞을 때마다 12% 확률로 오리가 "꽥!" 하고 울어 공격자가 0.7초간 얼어붙습니다. 운이 전부입니다. [하]', 'joke', {
+    hurt(b, t, src, res, o) { if (res.dealt > 0 && !o.dot && src && src.alive && src !== t && Math.random() < 0.12) { say(b, t, '🦆 꽥!'); b.cc(t, src, 'stagger', 0.7); } }
+  });
+  add('tipjar', 'silver', '🫙', '팁 통', '적을 처치할 때마다 처치한 파이터의 궁극기 게이지가 +10% 찹니다. 2대2에서는 많아야 두 번입니다. [하]', 'joke', {
+    kill(b, src) { b.setUlt(src, src.ultG + 10); }
+  });
+
   /* ---------- 골드: 한 판의 색깔을 정하는 메커니즘 ---------- */
   add('bloodpact', 'gold', '🧛', '흡혈귀의 계약', '생명력 흡수 +20%. 대신 방어력·마법 저항이 10% 줄어듭니다.', 'trade', {
     stat(b, u, k, v) { return k === 'ls' ? v + 0.2 : (k === 'def' || k === 'res') ? v * 0.9 : v; }
@@ -104,6 +148,75 @@ const Aug = (() => {
   add('skillmaster', 'gold', '📘', '스킬 마스터', '스킬 쿨다운 -25%, 스킬 피해 +10%.', null, {
     cdMul: () => 0.75,
     dmgOut(b, src, t, o) { return o.skill && !o.basic ? 1.1 : 1; }
+  });
+
+  /* ---------- 골드 추가 ---------- */
+  add('rampage', 'gold', '🐗', '폭주', '공격이 적중할 때마다 공격 속도 +5%가 쌓입니다 (최대 8번, 4초 동안 적중이 없으면 사라짐). [상]', 'grow', {
+    hit(b, src, t, res, o, S) {
+      if (!(o.basic || o.skill) || !(res.dealt > 0)) return; const m = S.m || (S.m = {}), l = S.l || (S.l = {});
+      if (b.t - (l[src.id] || -999) > 80) m[src.id] = 0; l[src.id] = b.t; m[src.id] = Math.min(8, (m[src.id] || 0) + 1);
+      b.buff(src, 'aug_rampage', 4, { name: '폭주 ×' + m[src.id], mul: { aspd: 1 + 0.05 * m[src.id] }, quiet: true });
+    }
+  });
+  add('spellblade', 'gold', '🗡', '주문검', '스킬을 적중시키면 그 파이터의 다음 기본 공격이 +80% 강해집니다. [상]', 'trig', {
+    hit(b, src, t, res, o, S) { if (o.skill && !o.basic && res.dealt > 0) (S.f || (S.f = {}))[src.id] = 1; },
+    dmgOut(b, src, t, o, S) { if (o.basic && S.f && S.f[src.id]) { S.f[src.id] = 0; return 1.8; } return 1; }
+  });
+  add('echo', 'gold', '🔊', '메아리', '스킬 피해를 주면 1.5초 뒤 같은 피해의 50%가 방어 무시로 한 번 더 울려 퍼집니다. [상]', 'trig', {
+    hit(b, src, t, res, o) {
+      if (!(o.skill && !o.basic) || !(res.dealt > 0)) return; const d = res.dealt;
+      b.later(1.5, () => { if (t.alive && src.alive) b.deal(src, t, { type: 'true', raw: d * 0.5, aug: 1, noPassive: 1, noLeech: 1, via: '메아리' }); });
+    }
+  });
+  add('timebomb', 'gold', '💣', '시한폭탄', '30초마다 체력이 가장 많은 적에게 시한폭탄이 붙어 4초 뒤 최대 체력 12%의 피해(방어 무시)로 터지고, 곁의 적도 절반을 맞습니다. [중상]', 'trig', {
+    tick(b, t) {
+      if (b.t % 600 || !b.t) return; const src = alive(b, t)[0], f = foes(b, t).sort((a, c) => c.hp - a.hp)[0]; if (!src || !f) return;
+      b.buff(f, 'aug_bomb', 4, { good: false, name: '시한폭탄' });
+      b.later(4, () => {
+        if (!f.alive) return; ring(b, f.x, f.y, 8, '#f97316');
+        const a = alive(b, t)[0] || src; b.deal(a, f, { type: 'true', raw: f.maxHp * 0.12, aug: 1, noPassive: 1, noLeech: 1, via: '시한폭탄' });
+        foes(b, t).filter(e => e !== f && b.dist(f, e) <= 8).forEach(e => b.deal(a, e, { type: 'true', raw: e.maxHp * 0.06, aug: 1, noPassive: 1, noLeech: 1, via: '시한폭탄' }));
+      });
+    }
+  });
+  add('gravity', 'gold', '🌀', '중력 우물', '18초마다 각 파이터 주변 18 이내의 적이 끌려오고 1.5초간 30% 둔화됩니다. 끌려가는 쪽이 후위일 때 특히 아픕니다. [중]', 'trig', {
+    tick(b, t) {
+      if (b.t % 360 || !b.t) return;
+      alive(b, t).forEach(u => {
+        ring(b, u.x, u.y, 18, '#a78bfa');
+        foes(b, t).filter(e => { const d = b.dist(u, e); return d <= 18 && d > 4; }).forEach(e => {
+          const d = b.dist(u, e) || 1, k = Math.min(7, d - 3) / d; b.slide(e, e.x + (u.x - e.x) * k, e.y + (u.y - e.y) * k); b.cc(u, e, 'slow', 1.5, { amt: 0.3 });
+        });
+      });
+    }
+  });
+  add('swapfate', 'gold', '🔀', '위기의 맞교대', '한 파이터의 체력이 35% 아래로 떨어지면 (1회) 짝과 위치를 맞바꾸고 그 파이터가 최대 체력 25%의 보호막(6초)을 얻습니다. [중]', 'syn', {
+    tick(b, t, S) {
+      if (S.done) return; const a = alive(b, t); if (a.length < 2) return; const w = a.find(u => fr(u) < 0.35); if (!w) return;
+      S.done = 1; const o = a.find(u => u !== w), wx = w.x, wy = w.y, ox = o.x, oy = o.y;
+      b.blink(w, ox, oy); b.blink(o, wx, wy); b.shield(w, w, w.maxHp * 0.25, 6, '맞교대'); say(b, w, '위기의 맞교대');
+    }
+  });
+  add('barrier', 'gold', '🧱', '정각 방벽', '10초마다 1.5초 동안 두 파이터가 모든 피해를 막는 방벽에 감싸입니다. 막히는 타이밍은 정해져 있어 운이 필요합니다. [중]', 'trig', {
+    tick(b, t) { if (b.t % 200 !== 100) return; alive(b, t).forEach(u => b.buff(u, 'aug_barrier', 1.5, { name: '정각 방벽', f: { block: true } })); }
+  });
+  add('lastlaugh', 'gold', '🤡', '마지막 웃음', '파이터가 쓰러질 때 반경 14 안의 적에게 최대 체력 35%의 마법 피해를 주며 폭발합니다. 같이 가자. [중]', 'joke', {
+    dead(b, t) {
+      ring(b, t.x, t.y, 14, '#f43f5e');
+      foes(b, t.team).filter(e => b.dist(t, e) <= 14).forEach(e => b.deal(t, e, { type: 'magic', raw: t.maxHp * 0.35, aug: 1, noPassive: 1, noLeech: 1, via: '마지막 웃음' }));
+    }
+  });
+  add('underdog', 'gold', '🐕', '언더독', '우리 팀의 남은 체력 합이 적 팀보다 적은 동안 주는 피해 +15%, 받는 피해 -12%. 이기고 있으면 아무 효과도 없습니다. [중]', 'trig', {
+    dmgOut(b, src) { const hp = tm => alive(b, tm).reduce((a, u) => a + u.hp, 0); return hp(src.team) < hp(1 - src.team) ? 1.15 : 1; },
+    dmgIn(b, src, t) { const hp = tm => alive(b, tm).reduce((a, u) => a + u.hp, 0); return hp(t.team) < hp(1 - t.team) ? 0.88 : 1; }
+  });
+  add('harvest', 'gold', '🌾', '수확', '적을 처치할 때마다 팀 공격력·주문력이 영구히 +12% 쌓이고 처치한 파이터가 체력 10%를 회복합니다. [중]', 'grow', {
+    kill(b, src, t, S) { S.n = (S.n || 0) + 1; b.heal(src, src, src.maxHp * 0.1, '수확'); say(b, src, '수확 +' + S.n); },
+    stat(b, u, k, v, S) { return (k === 'atk' || k === 'ap') && S.n ? v * (1 + 0.12 * S.n) : v; }
+  });
+  add('coinflip', 'gold', '🪙', '양날의 동전', '전투 시작 때 동전을 던집니다. 앞면이면 팀 공격력·주문력 +30%, 뒷면이면 -12%. 평균은 이득이지만 뒷면이 나오면 쓰라립니다. [하~중]', 'rand', {
+    give(b, t, S) { S.heads = Math.random() < 0.5; const u = alive(b, t)[0]; if (u) say(b, u, S.heads ? '🪙 앞면!' : '🪙 뒷면…', S.heads); },
+    stat(b, u, k, v, S) { return k === 'atk' || k === 'ap' ? v * (S.heads ? 1.3 : 0.88) : v; }
   });
 
   /* ---------- 프리즘: 규칙을 바꾸는 증강 ---------- */
@@ -178,6 +291,56 @@ const Aug = (() => {
     },
     dmgOut(b, src, t, o, S) { return S.mark && t === S.mark ? 1.3 : 1; },
     kill(b, src, t, S) { if (S.mark === t) { b.setUlt(src, 100); say(b, src, '파멸의 선고'); } }
+  });
+
+  /* ---------- 프리즘 추가: 판 전체의 흐름을 바꾸는 것 ---------- */
+  add('timewarp', 'prism', '⏳', '시간 왜곡', '모든 스킬 쿨다운 -40%, 궁극기 충전 +20%. 대신 받는 피해가 12% 늘어납니다. [상]', 'trade', {
+    cdMul: () => 0.6, ultMul: () => 1.2,
+    dmgIn: () => 1.12
+  });
+  add('hotcold', 'prism', '♨', '냉탕 온탕', '10초씩 번갈아 바뀝니다. 온탕: 공격력·주문력 +30% · 냉탕: 받는 피해 -25%. 지금이 어느 쪽인지 알고 싸우세요. [중상]', 'time', {
+    stat(b, u, k, v) { return (k === 'atk' || k === 'ap') && Math.floor(b.t / 200) % 2 === 0 ? v * 1.3 : v; },
+    dmgIn(b) { return Math.floor(b.t / 200) % 2 === 1 ? 0.75 : 1; },
+    tick(b, t) { if (b.t % 200) return; const u = alive(b, t)[0]; if (u) say(b, u, Math.floor(b.t / 200) % 2 === 0 ? '♨ 온탕: 공격 +30%' : '🧊 냉탕: 받는 피해 -25%'); }
+  });
+  add('allin', 'prism', '🃏', '올인', '두 파이터의 최대 체력이 40% 줄고 공격력·주문력이 +60% 늘어납니다. 처치하면 체력 40%를 회복합니다. 먼저 쓰러뜨리지 못하면 끝입니다. [상·고위험]', 'trade', {
+    give(b, t) { team(b, t).forEach(u => scaleHp(u, 0.6)); },
+    stat(b, u, k, v) { return k === 'atk' || k === 'ap' ? v * 1.6 : v; },
+    kill(b, src) { b.heal(src, src, src.maxHp * 0.4, '올인'); }
+  });
+  add('meteor', 'prism', '☄', '유성우', '12초마다 체력이 가장 많은 적의 위치에 유성이 떨어집니다. 1.2초 뒤 반경 8 안의 적에게 큰 피해와 넉백. 표시를 보고 피할 수 있습니다. [중상]', 'trig', {
+    tick(b, t) {
+      if (b.t % 240 || !b.t) return; const src = alive(b, t)[0], f = foes(b, t).sort((a, c) => c.hp - a.hp)[0]; if (!src || !f) return;
+      const px = f.x, py = f.y; ring(b, px, py, 8, '#fb923c');
+      b.later(1.2, () => {
+        ring(b, px, py, 8, '#f97316');
+        foes(b, t).filter(e => Math.hypot(e.x - px, e.y - py) <= 8).forEach(e => { b.deal(src, e, { type: 'magic', raw: b.raw(src, 110, 0.7, 0.7), aug: 1, via: '유성우' }); b.knock(src, e, 4, { x: px, y: py }); });
+      });
+    }
+  });
+  add('timestop', 'prism', '⏸', '시간 정지', '우리 파이터 중 누구든 체력이 40% 아래로 떨어지면 (1회) 적 전원이 2초간 기절합니다. 위기 탈출용 한 방입니다. [중상]', 'time', {
+    tick(b, t, S) {
+      if (S.done) return; const a = alive(b, t); if (!a.some(u => fr(u) < 0.4)) return; S.done = 1;
+      foes(b, t).forEach(e => b.cc(a[0], e, 'stun', 2)); say(b, a[0], '⏸ 시간 정지');
+    }
+  });
+  add('inherit', 'prism', '📜', '남겨진 유산', '짝이 쓰러지면 살아남은 파이터가 짝의 공격력·주문력의 50%를 영구히 물려받고 체력 30%를 회복하며 궁극기가 완충됩니다. 역전용입니다. [중]', 'syn', {
+    dead(b, t, src, S) {
+      const a = alive(b, t.team); if (!a.length) return; const B = S.b || (S.b = { atk: 0, ap: 0 });
+      B.atk += b.eff(t, 'atk') * 0.5; B.ap += b.eff(t, 'ap') * 0.5;
+      a.forEach(u => { b.heal(u, u, u.maxHp * 0.3, '유산'); b.setUlt(u, 100); say(b, u, '📜 유산 계승'); });
+    },
+    stat(b, u, k, v, S) { return S.b && k === 'atk' ? v + S.b.atk : S.b && k === 'ap' ? v + S.b.ap : v; }
+  });
+  add('roulette', 'prism', '🔫', '러시안 룰렛', '기본 공격이 적중할 때마다 1.5% 확률로 적이 즉사하고, 3% 확률로 총알이 되돌아와 내 최대 체력 15%를 잃습니다. 말 그대로 도박입니다. [도박]', 'rand', {
+    hit(b, src, t, res, o) {
+      if (!o.basic || !(res.dealt > 0) || !t.alive) return; const r = Math.random();
+      if (r < 0.015) { say(b, src, '🔫 탕!'); b.execute(src, t, '러시안 룰렛'); }
+      else if (r < 0.045) { const c = Math.min(src.hp - 1, Math.round(src.maxHp * 0.15)); if (c > 0) { src.hp -= c; say(b, src, '🔫 빗나간 총알…', false); } }
+    }
+  });
+  add('mirage', 'prism', '🌫', '신기루 망토', '받는 공격(지속 피해 제외)의 18%를 회피합니다. 회피하면 피해는 1만 들어갑니다. 평범하고 안정적입니다. [중하]', null, {
+    dmgIn(b, src, t, o) { if (o && o.dot) return 1; if (Math.random() < 0.18) { say(b, t, '🌫 회피!'); return 0; } return 1; }
   });
 
   /* ================= 엔진 ================= */

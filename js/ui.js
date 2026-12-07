@@ -642,8 +642,8 @@ const UI = (() => {
     const st = k => a.strat.find(x => x.key === k), chips = (l, c) => l.length ? l.map(x => `<span class="ob-chip ${c}">${x.icon} ${x.name}</span>`).join('') : '<span class="ob-chip">뚜렷하지 않음</span>';
     const prosHtml = a.pros.length ? a.pros.map(r => `<li><em class="ob-gr" data-g="${r.grade}">${r.grade}</em><div><b>${r.p.nick}</b><span>${r.role} · ${r.style}${r.engage ? ' · ' + r.engage : ''}</span></div></li>`).join('') : '<li class="ob-none">선수 정보가 없습니다.</li>';
     const recHtml = a.rec.length ? a.rec.map((r, i) => `<article class="ob-rec ${i === 0 ? 'top' : ''}"><header><div>${i === 0 ? '<span class="ob-badge">제안</span>' : ''}<b>${r.cat}: ${r.fromName} → ${r.toName}</b></div><button class="btn small ${i === 0 ? 'primary' : 'ghost'}" data-ui="scoutApply" data-axis="${r.axis}" data-to="${r.to}">적용</button></header><p>${r.why}</p></article>`).join('') : '<p class="ob-none">지금 설정을 그대로 유지해도 좋습니다.</p>';
-    const AN = Object.assign({}, CONFIG.scout.analyst, (CONFIG.report && CONFIG.report.officer) || {}), anImg = `${AN.dir}${AN.prefix}${1 + Math.floor(Math.random() * AN.count)}.${AN.ext}`, anLine = AN.lines[Math.floor(Math.random() * AN.lines.length)];
-    const anHtml = inModal ? `<aside class="ob-an"><p class="ob-an-say">${anLine}</p><img src="${anImg}" alt="${AN.name || '분석 담당관'}" onerror="this.remove()"></aside>` : '';
+    const AN = CONFIG.scout.analyst, anLine = AN.lines[Math.floor(Math.random() * AN.lines.length)];
+    const anHtml = inModal ? `<aside class="ob-an"><p class="ob-an-say">${anLine}</p>${Report.photoImg('scout', Math.floor(Math.random() * 1000), AN.name || '분석 담당관', true)}</aside>` : '';
     const mu = a.matchup, nm = ids => ids.map(i => FD(i).name).join('·');
     const muHtml = mu.notes.length || mu.swaps.length ? `<section class="ob-sec"><h4>조합·스킬 상성</h4><p class="note">우리 주력(${nm(mu.mine)}) 대 상대 주력(${nm(mu.theirs)}) 기준</p><ul class="ob-note">${mu.notes.slice().sort((x, y) => (x.t === 'bad' ? 0 : 1) - (y.t === 'bad' ? 0 : 1)).slice(0, 5).map(n => `<li>${n.t === 'bad' ? '⚠ ' : '✔ '}${n.text}</li>`).join('')}</ul>${mu.swaps.map(s => `<p class="ob-hint">픽 제안 — ${FD(s.out).name} 대신 <b>${FD(s.in).name}</b>: ${s.why.join(' · ')}</p>`).join('')}</section>` : '';
     const banHtml = a.banWhy.length ? a.banWhy.map(x => `<div class="ob-ban">${mini(FD(x.id))}<p>${x.why.slice(0, 2).join(' · ')}</p></div>`).join('') : `<div class="ob-ban">${a.bans.map(id => mini(FD(id))).join('')}<p>${a.sample >= 3 ? `최근 ${a.sample}경기에서 자주 고른 파이터 기준` : '주력 파이터 기준입니다. 경기 기록이 쌓이면 더 정확해집니다.'}</p></div>`;
@@ -936,7 +936,7 @@ const UI = (() => {
     return { nick: p.nick || '선수', favs, roleName: R ? (R.icon + ' ' + R.name) : '', grade: p.grade || '' };
   }
   let swapFrom = null;      // 밴픽 완료 후 스왑용 (슬롯 인덱스)
-  const DR_ADV = Object.assign({ name: '밴픽 분석관', face: 'img/manager/DraftAnalyst.png' }, (CONFIG.draft && CONFIG.draft.advisor) || {});
+  const DR_ADV = Object.assign({ name: '밴픽 분석관' }, (CONFIG.draft && CONFIG.draft.advisor) || {});
   function advRender() {
     const box = $('#drAdvBody'), M = Game.match, d = Game.draft, g = G(); if (!box || !M || !d || !g) return;
     let a = null;
@@ -974,7 +974,7 @@ const UI = (() => {
       <div class="dr-slot ban" id="slot-b${t}"><span class="dr-lab">BAN</span></div>${[0, 1, 2].map(i => `<div class="dr-slot" id="slot-p${t}-${i}" data-team="${t}" data-slot="${i}">${proBlock(t, i)}</div>`).join('')}</div>`;
     const tiles = CONFIG.fighterOrder.map(id => { const f = FD(id); return `<button class="dr-tile" data-act="draftSel" data-id="${id}" data-fid="${id}" data-role="${f.role}" style="--ec:${f.color}"><img class="px" src="${Sprites.url(f)}" alt=""><b>${f.name}</b><small>${f.icon}</small><i class="dr-x"></i></button>`; }).join('');
     return `<section class="draft-view"><div class="glass panel dr-head"><div><h2>밴픽</h2><p>${M.label} · 벤 1 · 픽 3 · 번갈아 선택 (벤된 파이터는 양 팀 모두 사용 불가)${Game.draft && Game.draft.fearless && Game.draft.fearless.length ? ' · 피어리스: 앞 세트에서 나온 파이터 사용 불가' : ''}</p><p class="dr-swap-hint" id="drSwapHint" hidden>밴픽 완료 — 내 픽 슬롯을 두 번 클릭하면 순서를 바꿀 수 있습니다</p></div><div class="dr-turn" id="drTurn"></div></div>
-      <div class="glass panel dr-adv"><div class="dr-adv-who"><img class="dr-adv-face" src="${DR_ADV.face}" alt="" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><span class="dr-adv-ph" hidden>🧠</span><small>${DR_ADV.name}</small></div><div class="dr-adv-body" id="drAdvBody"></div></div>
+      <div class="glass panel dr-adv"><div class="dr-adv-who"><img class="dr-adv-face" src="${DR_ADV.face || Report.photoSrc('draft', 0)}" alt="" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><span class="dr-adv-ph" hidden>🧠</span><small>${DR_ADV.name}</small></div><div class="dr-adv-body" id="drAdvBody"></div></div>
       <div class="dr-grid">${col(0)}<div class="dr-mid"><div class="chips dr-filter" id="drFilter">${['all', ...Object.keys(CONFIG.roles)].map(r => `<button class="chip ${draftRole === r ? 'on' : ''}" data-act="draftFilter" data-role="${r}">${r === 'all' ? '전체' : CONFIG.roles[r].icon + ' ' + CONFIG.roles[r].name}</button>`).join('')}</div><div class="dr-tiles-box"><div class="dr-tiles" id="drTiles">${tiles}</div><div class="dr-overlay" id="drOverlay"><button class="btn primary big" data-act="draftDone" id="drDone">경기장으로 이동</button></div></div></div>${col(1)}</div></section>`;
   };
   const draftSelected = () => selected;

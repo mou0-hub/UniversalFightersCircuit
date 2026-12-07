@@ -81,13 +81,19 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 2/3;
+  aspect-ratio: 3/6;
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.14);
   border-radius: 16px;
   background: rgba(0,0,0,.35);
   font-size: 64px;
   box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  transition: border-color .2s;
+  cursor: pointer;
+}
+
+.lm-photo:hover {
+  border-color: rgba(110,231,255,.55);
 }
 
 .lm-photo img {
@@ -294,4 +300,8 @@
   .lm-bubble {
     margin: 0;
   }
+}
+
+.lm-main .dc-cols {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
