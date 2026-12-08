@@ -6,7 +6,7 @@ const Mascot = (() => {
   /* 터치 반응 영역(얼굴·가슴) 위에서 쓰는 하트 커서 */
   const HEART = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M16 28S3 19.5 3 11.2C3 7 6.2 4.5 9.6 4.5c2.5 0 4.7 1.4 6.4 3.9 1.7-2.5 3.9-3.9 6.4-3.9C25.8 4.5 29 7 29 11.2 29 19.5 16 28 16 28z' fill='#ff4d8d' stroke='white' stroke-width='2' stroke-linejoin='round'/></svg>")}") 16 15`;
   const KEY = 'cl_mascot_min', POS = 'cl_mascot_pos', SIZE = 'cl_mascot_w';
-  let el, pose, img, bubble, pip, hideTimer = 0, chatTimer = 0, animTimer = 0, blushTimer = 0;
+  let el, pose, img, gifEl, bubble, pip, hideTimer = 0, chatTimer = 0, animTimer = 0, blushTimer = 0, gifTimer = 0, curGif = '';
   let curNo = null, lastLog = -1, lastPhase = '', recent = [];
   let faceN = 0, faceT = 0, chestN = 0, chestT = 0, drag = null, moved = false, pending = null;
   let rsz = null, defW = 264, rsLast = 0;
@@ -69,8 +69,17 @@ const Mascot = (() => {
   }
   function blush() { el.classList.add('blush'); clearTimeout(blushTimer); blushTimer = setTimeout(() => el.classList.remove('blush'), 2200); }
 
+  /* 사진을 누르면 선택한 GIF 가 잠깐 재생됨 (반응·대사는 그대로) */
+  function stopGif() { clearTimeout(gifTimer); if (pose) pose.classList.remove('gif-on'); if (gifEl) gifEl.removeAttribute('src'); }
+  function playGif(g) {
+    const lk = Facility.mgrLook(g); if (!lk.gifSrc || !gifEl) return;
+    if (!pose.classList.contains('gif-on')) { gifEl.src = lk.gifSrc + (lk.gifSrc.includes('?') ? '&' : '?') + 'r=' + Date.now(); pose.classList.add('gif-on'); }
+    clearTimeout(gifTimer); gifTimer = setTimeout(stopGif, lk.gifMs || 6000);
+  }
+
   function touch(zone, e) {
     const g = G(); if (!g || !g.club) return; const now = Date.now(), v = Math.random();
+    playGif(g);
     if (zone === 'face') {
       faceN = now - faceT < 5000 ? faceN + 1 : 1; faceT = now; anim('happy'); fx(e, '♥');
       if (faceN >= 4) sayFrom(pp('faceMany', C().faceMany), g); else if (v < .78) sayFrom(pp('face', C().face), g); else situation(g);
@@ -161,6 +170,7 @@ const Mascot = (() => {
     el.hidden = !!Game.battleOn || !v || v === 'match' || v === 'select' || !!(md && !md.hidden);
     if (pending && !el.hidden) { place(pending[0], pending[1]); pending = null; }
     const look = Facility.mgrLook(g); if (look.no !== curNo) applyLook(look);
+    if ((look.gifSrc || '') !== curGif) { curGif = look.gifSrc || ''; stopGif(); }          // 다른 GIF 로 바꾸면 재생 중이던 것은 끔
     if (!el.hidden && wasHidden) vSince = Date.now();     // 마스코트가 다시 보이기 시작한 시각 (경기 후 메인 화면 복귀 등)
     wasHidden = el.hidden;
     track(g); flush();
@@ -236,7 +246,7 @@ const Mascot = (() => {
     if (el) return;
     el = document.createElement('aside'); el.id = 'mascot'; el.className = 'mc'; el.hidden = true;
     el.innerHTML = `<div class="mc-bubble" hidden><span></span></div>
-      <div class="mc-fig"><div class="mc-pose"><img class="mc-img" data-mz="body" alt="" draggable="false"><i class="mc-blush"></i><i class="mc-zone" data-mz="face"></i><i class="mc-zone" data-mz="chest"></i></div>
+      <div class="mc-fig"><div class="mc-pose"><img class="mc-img" data-mz="body" alt="" draggable="false"><img class="mc-gif" alt="" draggable="false"><i class="mc-blush"></i><i class="mc-zone" data-mz="face"></i><i class="mc-zone" data-mz="chest"></i></div>
       <button class="mc-min" data-mc="min" title="접기">−</button>
       <button class="mc-rs" title="드래그: 크기 조절 · 더블클릭: 원래 크기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2L9.5 6.5M2 14l4.5-4.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <button class="mc-pip" data-mc="open" title="매니저 펼치기"></button>`;
@@ -250,7 +260,7 @@ const Mascot = (() => {
       st.textContent = `#mascot:not(.drag) .mc-zone[data-mz="face"], #mascot:not(.drag) .mc-zone[data-mz="chest"] { cursor: ${HEART}, pointer; }`;
       document.head.appendChild(st);
     }
-    pose = el.querySelector('.mc-pose'); img = el.querySelector('.mc-img'); bubble = el.querySelector('.mc-bubble'); pip = el.querySelector('.mc-pip');
+    pose = el.querySelector('.mc-pose'); img = el.querySelector('.mc-img'); gifEl = el.querySelector('.mc-gif'); bubble = el.querySelector('.mc-bubble'); pip = el.querySelector('.mc-pip');
     if (C().debug) el.classList.add('dbg');
     let saved = null; try { saved = localStorage.getItem(KEY); } catch (e) { /* 무시 */ }
     el.classList.toggle('is-min', saved == null ? window.innerWidth <= 900 : saved === '1');
@@ -262,6 +272,7 @@ const Mascot = (() => {
       if (b) { setMin(b.dataset.mc === 'min'); return; }
       const z = e.target.closest('[data-mz]'); if (z) touch(z.dataset.mz, e);
     });
+    gifEl.addEventListener('error', () => { if (gifEl.getAttribute('src')) stopGif(); });          // GIF 파일이 없으면 조용히 끔
     img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
     img.addEventListener('load', () => { img.style.visibility = ''; });
     setInterval(sync, 350); sync();

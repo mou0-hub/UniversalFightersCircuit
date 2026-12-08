@@ -1890,3 +1890,192 @@
 .dl-rkrec li { display: flex; align-items: center; gap: 8px; font-size: 13px; } .dl-rkrec li.me b { color: #5ee7ff; }
 @media (max-width: 760px) { .dl-lobby { grid-template-columns: 1fr; } .dl-lvs { grid-auto-flow: column; } .dl-lvs i { width: 28px; height: 2px; } .dl-ladder { grid-template-columns: repeat(4, 1fr); } .dl-rankbox { flex-direction: column; text-align: center; } .dl-rkrec { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .dl-mk .pulse, .dl-spin { animation: none; } }
+
+/* ===== 담당관 상점 바로가기 (상점 본체는 home.css) ===== */
+.dl-shop-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.dl-shop-link span { display: grid; gap: 2px; min-width: 0; }
+.dl-shop-link b { font-size: 13.5px; }
+.dl-shop-link small { font-size: 11.5px; line-height: 1.35; opacity: .75; }
+
+.dl-kscore {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.dl-kscore b {
+  min-width: 28px;
+  font: 800 26px/1 var(--disp);
+  text-align: center;
+  text-shadow: 0 0 14px currentColor;
+}
+
+.dl-kscore b.t0 { color: #5ee7ff; }
+.dl-kscore b.t1 { color: #ff6ec7; }
+
+.dl-kscore i {
+  font: 700 9px var(--sans);
+  font-style: normal;
+  letter-spacing: .2em;
+  color: var(--muted);
+}
+
+.dl-kscore b.bump { animation: dl-bump .45s ease-out; }
+
+@keyframes dl-bump {
+  35% { transform: scale(1.55); }
+}
+
+.dl-pt {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.dl-rez {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(6,8,20,.72);
+  font: 800 24px/1 var(--disp);
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(253,224,71,.8);
+}
+
+.dl-fc.rz { filter: none; }
+.dl-fc.rz .dl-ko { display: none; }
+.dl-fc.rz .dl-fc-b { opacity: .45; }
+.dl-fc.rz .dl-pt img { filter: grayscale(1) brightness(.55); }
+.dl-fc.rz .dl-rez { display: grid; animation: dl-rez 1s ease-in-out infinite; }
+
+@keyframes dl-rez {
+  50% { transform: scale(1.1); }
+}
+
+.dl-sb {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+.dl-sb-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.dl-sb-head > i {
+  font: 700 11px var(--sans);
+  font-style: normal;
+  letter-spacing: .3em;
+  color: var(--muted);
+}
+
+.dl-sb-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dl-sb-t.t1 {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.dl-sb-t small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dl-sb-t b {
+  font: 800 56px/1 var(--disp);
+  text-shadow: 0 0 28px currentColor;
+}
+
+.dl-sb-t.t0 b { color: #5ee7ff; }
+.dl-sb-t.t1 b { color: #ff6ec7; }
+
+.dl-sb-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dl-sb-col {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.dl-sr {
+  display: grid;
+  grid-template-columns: 52px minmax(0,1fr);
+  gap: 6px 12px;
+  align-items: center;
+  overflow: hidden;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ec) 35%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ec) 14%, transparent), rgba(160,180,255,.04));
+}
+
+.dl-sr.t0 { border-left: 3px solid #5ee7ff; }
+.dl-sr.t1 { border-left: 3px solid #ff6ec7; }
+.dl-sr.mvp { box-shadow: 0 0 0 1px rgba(251,191,36,.6), 0 0 22px rgba(251,191,36,.25); }
+
+.dl-sr img {
+  grid-row: 1 / 3;
+  width: 52px;
+  height: 65px;
+  object-fit: contain;
+}
+
+.dl-sr-m {
+  display: grid;
+  gap: 6px;
+}
+
+.dl-sr-m b {
+  font-size: 14px;
+}
+
+.dl-sr-kd {
+  display: flex;
+  gap: 16px;
+  font: 800 18px/1 var(--disp);
+}
+
+.dl-sr-kd em {
+  margin-right: 5px;
+  font: 600 10px var(--sans);
+  font-style: normal;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+
+.dl-sr-dm {
+  display: grid;
+  gap: 5px;
+}
+
+.dl-sr-dm small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dl-sr-dm small b {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .dl-sb-cols { grid-template-columns: 1fr; }
+  .dl-sb-t b { font-size: 40px; }
+  .dl-sb { padding: 14px; }
+}
+

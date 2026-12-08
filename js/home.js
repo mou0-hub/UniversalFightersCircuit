@@ -229,6 +229,7 @@ const LeagueHome = (() => {
       ${tile('data-ui="newsOpen"', '📰', '뉴스 · 커뮤니티 반응', top ? top.headline : '새 소식이 없습니다', nu ? 'NEW ' + nu : '')}
       ${tile('data-ui="lgSheet" data-tab="log"', '🗂', '최근 경기', form)}
       ${o ? tile(`data-ui="scout" data-id="${o.id}"`, '🔍', '상대 분석', `${o.name} · 추천 전술`) : ''}
+      ${tile('data-shop="open"', '🛍', '기타 상점', Shop.tileSub())}
     </section>`;
   }
 
@@ -239,4 +240,70 @@ const LeagueHome = (() => {
     return `<div class="lg-home">${banner(g, h, lg, H)}${schedule(g, H)}${quick(g, H)}</div>`;
   }
   return { html, setMode };
+})();
+
+/* ================================================================================================
+   상점 — 홈 바로가기의 '기타 상점' 타일(또는 data-shop="open")으로 여는 시트
+   카테고리는 어느 파일에서든 window.ShopCats 에 등록하면 자동으로 탭이 생깁니다 (로드 순서 무관):
+     (window.ShopCats = window.ShopCats || []).push({
+       id: 'duelOfficer', icon: '🎖', name: '2대2 담당관', sub: '설명 한 줄',
+       items: () => [{ id: 1, name: '이름', desc: '설명', price: 1500, img: 'img/….png', tag: 'GIF', owned: false, on: false }],   // 지금 상태를 돌려주는 함수
+       buy: id => { },        // 결제가 끝난 뒤 불림 — 소유 처리
+       wear: id => { },       // (선택) 착용·적용 — 있으면 산 항목에 '착용' 버튼이 생김
+       poor: () => { },       // (선택) 자금이 모자랄 때 호출
+       hidden: () => false                                                                   // (선택) true 면 카테고리를 숨김
+     });
+   결제는 상점이 공통으로 처리: 구단 자금(Game.G.club.funds) 차감 → Game.save() → 상단 표시 갱신 → cat.buy(id)
+   ================================================================================================ */
+const Shop = (() => {
+  let cur = '';
+  const cats = () => (window.ShopCats || []).filter(c => !(c.hidden && c.hidden()));
+  const catOf = () => { const L = cats(); return L.find(c => c.id === cur) || L[0]; };
+  const club = () => { try { return Game.G && Game.G.club; } catch (e) { return null; } };
+  const money = n => { try { return Pros.money(n); } catch (e) { return `${Number(n).toLocaleString('ko-KR')} 크레딧`; } };
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const tileSub = () => cats().map(c => c.name).join(' · ') || '준비 중';
+
+  function card(c, it, f) {
+    const can = f != null && f >= it.price;
+    const act = it.owned
+      ? (c.wear ? `<button type="button" class="btn small ${it.on ? '' : 'primary'}" data-shop="wear" data-id="${esc(it.id)}" ${it.on ? 'disabled' : ''}>${it.on ? '착용 중' : '착용'}</button>` : '<button type="button" class="btn small" disabled>보유 중</button>')
+      : `<button type="button" class="btn small ${can ? 'primary' : ''}" data-shop="buy" data-id="${esc(it.id)}">💰 ${esc(money(it.price))}</button>`;
+    return `<article class="sh-card ${it.owned ? 'own' : ''} ${it.on ? 'on' : ''}"><figure>${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty');this.remove()">` : ''}${it.tag ? `<em class="sh-tag">${esc(it.tag)}</em>` : ''}${it.owned ? '' : '<span class="sh-lock">🔒</span>'}</figure>
+      <b>${esc(it.name)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}${act}</article>`;
+  }
+  function body() {
+    const L = cats(), c = catOf(), g = club(), f = g && Number.isFinite(g.funds) ? g.funds : null;
+    const head = `<header class="sh-head"><h3>🛍 기타 상점</h3><span class="sh-funds">${f == null ? '구단 정보 없음' : `구단 자금 <b>${esc(money(f))}</b>`}</span><button type="button" class="btn ghost small" data-act="closeModal">닫기</button></header>`;
+    if (!c) return `${head}<p class="sh-none">아직 준비된 상품이 없어요.</p>`;
+    const tabs = `<nav class="lgs-tabs">${L.map(x => `<button type="button" class="${x.id === c.id ? 'on' : ''}" data-shop="tab" data-cat="${esc(x.id)}">${esc(x.icon || '')} ${esc(x.name)}</button>`).join('')}</nav>`;
+    const items = c.items() || [];
+    return `${head}${tabs}${c.sub ? `<p class="sh-sub">${esc(c.sub)}</p>` : ''}${items.length ? `<div class="sh-grid">${items.map(it => card(c, it, f)).join('')}</div>` : '<p class="sh-none">이 카테고리에는 아직 상품이 없어요.</p>'}`;
+  }
+  const draw = () => { const r = document.getElementById('shopRoot'); if (r) r.innerHTML = body(); };
+  function open(id) { if (id) cur = id; UI.modal(`<div id="shopRoot">${body()}</div>`, 'lg-sheet shop-sheet'); }
+
+  function buy(c, it) {
+    const g = club();
+    if (!g) { UI.toast('구단 정보가 없어서 살 수 없어요 — 구단을 먼저 시작해 주세요', 'warn'); return; }
+    if (!(g.funds >= it.price)) { try { if (c.poor) c.poor(); } catch (e) { /* 대사 실패는 무시 */ } UI.toast(`구단 자금이 부족해요 (${money(g.funds)} / ${money(it.price)})`, 'warn'); draw(); return; }
+    if (!confirm(`‘${it.name}’ 을(를) ${money(it.price)}에 살까요? 구단 자금에서 바로 차감돼요.`)) return;
+    g.funds -= it.price;
+    try { c.buy(it.id); } catch (err) { g.funds += it.price; UI.toast('구매 처리에 실패했어요 — 자금은 그대로예요', 'warn'); draw(); return; }
+    try { Game.save(); } catch (e) { /* 저장 실패는 다음 자동 저장 때 반영 */ }
+    try { UI.status(); } catch (e) { /* 상단 자금 표시 갱신 */ }
+    UI.toast(`🛍 ‘${it.name}’ 구매 완료`, 'good'); draw();
+  }
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-shop]'); if (!el) return;
+    const a = el.dataset.shop;
+    if (a === 'open') { open(el.dataset.cat); return; }
+    if (a === 'tab') { cur = el.dataset.cat; draw(); return; }
+    const c = catOf(); if (!c) return;
+    const it = (c.items() || []).find(x => String(x.id) === el.dataset.id); if (!it) return;
+    if (a === 'wear') { if (it.owned && c.wear) { c.wear(it.id); draw(); } return; }
+    if (a === 'buy' && !it.owned) buy(c, it);
+  });
+  return { open, tileSub };
 })();

@@ -48,6 +48,8 @@ class Battle {
     startDuel(rule) {
       const A = this.cfg.arena, kx = A.w / CONFIG.battle.arena.w, ky = A.h / CONFIG.battle.arena.h, gap = (rule.gap || 30) * kx, spread = (rule.spread || 13) * ky, prot = rule.protect == null ? 2.5 : rule.protect;
       this.sudden = true; this.suddenAt = 0; this.rec.suddenAt = 0; this.duelMax = rule.maxTicks || 2400; this.duelUlt = rule.ultMul || 1;
+      /* 부활제(rule.respawn): 죽어도 부활하고, 제한 시간 동안 킬 점수(score)가 높은 팀이 승리 · 동점이면 연장(다음 킬 승리) */
+      this.dr = rule.respawn ? Object.assign({ base: 5, perDeath: 0.5, max: 9, protect: 2.5, overtime: 20 }, rule.respawn === true ? {} : rule.respawn) : null;
       if (rule.aug && typeof Aug !== 'undefined') Aug.init(this, rule.aug);          // 2대2 증강 (augment.js)
       if (rule.ultStart != null) for (const u of this.units) if (u.team < 2 && !u.struct) this.setUlt(u, 100 * rule.ultStart);
       this.zones = []; this.cores = []; this.bossPlan.forEach(p => { p.spawned = true; });
@@ -199,7 +201,7 @@ class Battle {
     /* ---------- 장애물 ---------- */
     /* 2대2 투기장 원형 경기장: 반지름은 짧은 변 기준, CONFIG.duel.ring 설정대로 시간이 지나면 줄어듦 */
     ringR0() { const A = this.cfg.arena; return Math.min(A.w, A.h) / 2 - 2; }
-    ringR(t) { const g = (CONFIG.duel && CONFIG.duel.ring) || { start: 600, end: 2200, min: 0.35 }; return this.ringR0() * lerp(1, g.min, clamp(((t == null ? this.t : t) - g.start) / Math.max(1, g.end - g.start), 0, 1)); }
+    ringR(t) { const g = (this.rule && this.rule.ring) || (CONFIG.duel && CONFIG.duel.ring) || { start: 600, end: 2200, min: 0.35 }; return this.ringR0() * lerp(1, g.min, clamp(((t == null ? this.t : t) - g.start) / Math.max(1, g.end - g.start), 0, 1)); }
     inObs(x, y, pad) {
       pad = pad === undefined ? 1.8 : pad;
       if (this.duel) { const A = this.cfg.arena; if (Math.hypot(x - A.w / 2, y - A.h / 2) > this.ringR() - (pad - 1.8)) return RING; }
@@ -1514,7 +1516,7 @@ class Battle {
       if (s) R.lead = s;
     }
     onDeath(src, t) {
-      const MC = CONFIG.battle.map, R = this.cfg.respawn, via = this.rec.killVia; this.rec.killVia = null;
+      const MC = CONFIG.battle.map, R = this.dr || this.cfg.respawn, via = this.rec.killVia; this.rec.killVia = null;
       if (t.struct) { t.target = null; t.st = []; const i = t.ob ? this.map.obstacles.indexOf(t.ob) : -1; if (i >= 0) this.map.obstacles.splice(i, 1); this.emit({ type: 'struct', phase: 'down', unit: t }); return; }
       if (t.team === 2) { t.target = null; t.st = []; this.bossDown(src, t); return; }
       if (this.augOn) Aug.onDeath(this, src, t);
@@ -1523,9 +1525,9 @@ class Battle {
       { const isoR = CONFIG.orders.cmd.isoR, K = { t: this.t, kt: src ? src.team : -1, k: src && src.team < 2 ? src.id : null, v: t.id, vt: t.team, via: via || '', iso: t.team < 2 && !t.struct && !this.units.some(a => a !== t && a.alive && !a.struct && a.team === t.team && Math.hypot(a.x - t.x, a.y - t.y) <= isoR) }; this.rec.kills.push(K); if (!this.rec.first) this.rec.first = K; }
       if (src && src.team < 2 && src.team !== t.team) {
         const BN = MC.bonus;
-        this.scoreAdd(src.team, MC.killPoints, 'kill');
-        if (firstKill) this.scoreAdd(src.team, BN.first, 'first');
-        if ((t.streak || 0) >= BN.shutAt) this.scoreAdd(src.team, BN.shut, 'shutdown');
+        this.scoreAdd(src.team, this.dr ? 1 : MC.killPoints, 'kill');
+        if (!this.dr && firstKill) this.scoreAdd(src.team, BN.first, 'first');
+        if (!this.dr && (t.streak || 0) >= BN.shutAt) this.scoreAdd(src.team, BN.shut, 'shutdown');
         src.streak = (src.streak || 0) + 1;
       }
       t.streak = 0;
@@ -1533,16 +1535,16 @@ class Battle {
       for (const s of t.st) if (s.onEnd) s.onEnd(this, t, s);
       t.st = []; t.bm = []; t.rc = {};
       t.respawnAt = this.t + this.sec(Math.min(R.max, R.base + R.perDeath * (t.deaths - 1)));
-      if (src && src.team < 2 && src.team !== t.team && !this.units.some(u => u.team === t.team && u.alive && !u.struct)) { this.scoreAdd(src.team, MC.acePoints, 'ace'); this.emit({ type: 'ace', team: src.team }); }
+      if (!this.dr && src && src.team < 2 && src.team !== t.team && !this.units.some(u => u.team === t.team && u.alive && !u.struct)) { this.scoreAdd(src.team, MC.acePoints, 'ace'); this.emit({ type: 'ace', team: src.team }); }
     }
     respawn(u) {
-      const F = u.f, i = Number(u.id.split('-')[1]) || 0, spp = this.spawnPt(u.team, i);
+      const F = u.f, i = Number(u.id.split('-')[1]) || 0, spp = this.dr ? this.duelSpawn(u) : this.spawnPt(u.team, i);
       u.alive = true; u.hp = u.maxHp; u.mp = Math.max(u.mp, u.mpMax * 0.5);
-      u.x = u.px = spp.x; u.y = u.py = spp.y; u.regroupUntil = this.t + ticks(2 + Math.random() * 2);      // 부활 직후 2~4초는 아군 합류
+      u.x = u.px = spp.x; u.y = u.py = spp.y; u.regroupUntil = this.dr ? 0 : this.t + ticks(2 + Math.random() * 2);      // 부활 직후 2~4초는 아군 합류
       u.fxDead = 1e12; u.cd = 0.5; u.st = []; u.target = null; u.mem = {}; u.scale = 1; u.glow = null; u.gauge = null;
       u.role = { ...F.ai, range: F.stats.range }; if (F.form0) u.form = F.form0;
       const p = F.passive; if (p && p.init) p.init(this, u); if (F.form0 && p && p.onForm) p.onForm(this, u, F.form0);
-      this.buff(u, 'spawn', this.cfg.respawn.protect, { name: '재출격', quiet: true, f: { invuln: true } });
+      this.buff(u, 'spawn', (this.dr || this.cfg.respawn).protect, { name: '재출격', quiet: true, f: { invuln: true } });
       this.emit({ type: 'aoe', x: u.x, y: u.y, radius: 7, color: CONFIG.ui.teamColors[u.team] });
       this.emit({ type: 'respawn', unit: u });
     }
@@ -1612,7 +1614,7 @@ class Battle {
         const every = this.assignEvery(tm);
         if (this.t % every === 1) this.assign(tm);
       }
-      for (const u of this.units) if (!this.sudden && !u.alive && u.respawnAt && this.t >= u.respawnAt) { u.respawnAt = 0; this.respawn(u); }
+      for (const u of this.units) if ((!this.sudden || this.dr) && !u.alive && u.respawnAt && this.t >= u.respawnAt) { u.respawnAt = 0; this.respawn(u); }
       for (const p of M.pods) {
         if (this.t < p.readyAt) continue;
         const u = this.units.find(x => x.team < 2 && !x.struct && x.alive && !this.gone(x) && x.hp < x.maxHp * 0.97 && Math.hypot(x.x - p.x, x.y - p.y) <= 3.6);
@@ -1647,12 +1649,23 @@ class Battle {
       return !kinds || !m || kinds.includes(m.kind);
     }
 
+    duelEnd() {
+      const s = this.score.map(Math.round);
+      if (!this.ot) { if (this.t < this.duelMax) return; if (s[0] !== s[1]) { this.endMatch(); return; } this.ot = this.t + this.sec(this.dr.overtime); return; }
+      if (s[0] !== s[1] || this.t >= this.ot) this.endMatch();
+    }
+    duelSpawn(u) {          // 부활 지점: 우리 쪽 링 안에서 살아 있는 적에게서 가장 먼 곳
+      const A = this.cfg.arena, cx = A.w / 2, cy = A.h / 2, R = this.ringR() * 0.8, base = u.team ? 0 : Math.PI, foes = this.units.filter(e => e.team < 2 && e.team !== u.team && !e.struct && e.alive);
+      let best = null, bs = -1e9;
+      for (let k = -3; k <= 3; k++) { const a = base + k * 0.5, p = this.pushOut(cx + Math.cos(a) * R, cy + Math.sin(a) * R), d = foes.length ? Math.min(...foes.map(e => Math.hypot(e.x - p.x, e.y - p.y))) : 0, sc = d - Math.abs(k) * 1.5; if (sc > bs) { bs = sc; best = p; } }
+      return best;
+    }
     endMatch() {
       const alive = [0, 1].map(i => this.units.filter(u => u.team === i && u.alive).length);
       this.over = true; this.res = this.finish(alive); this.emit({ type: 'end', res: this.res });
     }
     clockText() {
-      if (this.duel) { const l = Math.max(0, Math.ceil((this.duelMax - this.t) / TPS)); return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0'); }
+      if (this.duel) { if (this.ot) return 'OT ' + Math.max(0, Math.ceil((this.ot - this.t) / TPS)); const l = Math.max(0, Math.ceil((this.duelMax - this.t) / TPS)); return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0'); }
       if (this.sudden) return 'SUDDEN ' + ((this.t - this.suddenAt) / TPS).toFixed(1) + 's';
       const left = Math.max(0, (this.cfg.maxTicks - this.t) / TPS), m = Math.floor(left / 60), sc = Math.floor(left % 60);
       return m + ':' + String(sc).padStart(2, '0');
@@ -1697,7 +1710,7 @@ class Battle {
         if (u.stuck > 10) { u.stuck = 0; u.nav = null; u.side *= -1; u.detour = { until: this.t + ticks(1.0), ang: (Math.random() < 0.5 ? 1 : -1) * (1.0 + Math.random() * 0.6) }; }
       }
       this.stuckProbe();
-      if (!this.sudden && this.t >= this.cfg.maxTicks) {
+      if (this.dr) { this.duelEnd(); } else if (!this.sudden && this.t >= this.cfg.maxTicks) {
         if (Math.round(this.score[0]) === Math.round(this.score[1]) && this.suddenOk()) this.startSudden(); else this.endMatch();
       } else if (this.sudden) {
         if (this.suddenWinner == null) {
@@ -1742,11 +1755,15 @@ class Battle {
         const us = this.units.filter(u => u.team === i && !u.struct);
         return us.reduce((s, u) => s + u.hp, 0) / us.reduce((s, u) => s + u.maxHp, 0);
       });
-      const sc = this.score.map(v => Math.round(v));
+      let sc = this.score.map(v => Math.round(v));
       let winner = sc[0] === sc[1] ? -1 : (sc[0] > sc[1] ? 0 : 1);
       if (this.sudden) {
         if (this.suddenWinner != null) winner = this.suddenWinner;
         else if (Math.abs(hp[0] - hp[1]) >= 0.02) winner = hp[0] > hp[1] ? 0 : 1;
+      }
+      if (this.dr) {          // 부활제: 킬 점수 → 동점이면 총 피해량(차이 2% 미만이면 무승부)
+        if (sc[0] !== sc[1]) winner = sc[0] > sc[1] ? 0 : 1;
+        else { const dm = [0, 1].map(i => this.units.filter(u => u.team === i && !u.struct).reduce((s, u) => s + u.dmg, 0)); winner = Math.abs(dm[0] - dm[1]) < Math.max(dm[0], dm[1], 1) * 0.02 ? -1 : dm[0] > dm[1] ? 0 : 1; }
       }
       const units = this.units.filter(u => u.team < 2 && !u.struct).map(u => {
         const slot = Number(u.id.split('-')[1]) || 0, md = this.teams[u.team].moods, nick = (md && md[slot] && md[slot].nick) || '';
@@ -1759,7 +1776,7 @@ class Battle {
       return {
         tac,
         winner, hp, score: sc, scoreText: sc[0] + ':' + sc[1], mvpTeam: mv ? mv.team : -1, mvpFighter: mv ? mv.ch.id : '', mvpName: mv ? (mv.nick || mv.ch.name) : '',
-        target: 0, capTime: [0, 0], bossKills: this.bossKills.slice(), sudden: this.sudden, suddenWinner: this.suddenWinner, suddenLoser: this.suddenLoser, ticks: this.t, timeout: true,
+        target: 0, capTime: [0, 0], bossKills: this.bossKills.slice(), sudden: this.sudden, suddenWinner: this.suddenWinner, suddenLoser: this.suddenLoser, ticks: this.t, timeout: true, respawn: !!this.dr, overtime: !!this.ot,
         units, rec: this.rec
       };
     }

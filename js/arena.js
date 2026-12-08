@@ -390,6 +390,20 @@ const Arena = (() => {
     }
     obsSprites.set(o, sp); return sp;
   }
+  /* 스킬이 만든 바닥 효과(battle.zone): 반지름·색대로 은은하게 표시 (생성·소멸 때 서서히 나타나고 사라짐) · zone 에 hidden: true 를 주면 그리지 않음 */
+  const ZONE_SKIP = new Set(['vr_dim', 'ln_wall']);        // 스킬이 직접 선·부채꼴로 그리는 바닥 효과는 원으로 또 그리지 않음
+  function drawZones(t) {
+    for (const z of battle.zones || []) {
+      if (z.hidden || ZONE_SKIP.has(z.kind) || !(z.r > 0)) continue;
+      const age = battle.t - z.t0 + 1, left = z.until - battle.t, a = Math.max(0, Math.min(1, age / 6, left / 8)); if (a <= 0) continue;
+      const x = z.x * SC, y = z.y * SC, r = z.r * SC, col = z.color || '#a35bff', pulse = 0.5 + 0.5 * Math.sin(t * 0.006 + z.x), warn = z.kind === 'warn';
+      ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = col;
+      ctx.globalAlpha = a * (warn ? 0.18 + 0.12 * pulse : 0.13); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.globalAlpha = a * (warn ? 0.85 : 0.55); ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 0.02; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+      if (z.kind === 'barrier' && z.hpS > 0) { ctx.globalAlpha = a * 0.3; ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, 7); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
   function drawObstacle(o) {
     ctx.save();
     if (o.obe) {                      // 쿰의 오벨리스크
@@ -763,7 +777,10 @@ const Arena = (() => {
       ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 4; ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 14; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -t * 0.03;
       ctx.beginPath(); ctx.arc(ox, oy, r1, 0, 7); ctx.stroke(); ctx.restore();
     }
-    battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) })).sort((a, b) => a.y - b.y).forEach(i => i.draw());
+    drawZones(t);
+    const items = battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) }));
+    battle.map.obstacles.forEach(o => items.push({ y: (o.t === 'c' ? o.y : o.y + o.h) * SC, draw: () => drawObstacle(o) }));      // 소환 구조물(spawnStruct)은 장애물 목록에 들어 있어서 여기서 그려야 보임
+    items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     drawFx(t);
     ctx.restore();
   }
@@ -775,6 +792,7 @@ const Arena = (() => {
     if (!battle) return;
     ctx.save(); ctx.translate(PAD.l, PAD.t);
     drawMapGround(t);
+    drawZones(t);
     const items = battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) }));
     battle.map.obstacles.forEach(o => items.push({ y: (o.t === 'c' ? o.y : o.y + o.h) * SC, draw: () => drawObstacle(o) }));
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());

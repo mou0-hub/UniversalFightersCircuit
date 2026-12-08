@@ -976,3 +976,155 @@
     transition: none;
   }
 }
+
+/* ---------- 상점 시트 (홈 · 바로가기 › 상점) ---------- */
+.shop-sheet .sh-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.shop-sheet .sh-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+
+.sh-funds {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sh-funds b {
+  color: #fbbf24;
+}
+
+.sh-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.sh-none {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.sh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.sh-card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  transition: transform .25s var(--ease), border-color .25s, box-shadow .25s;
+}
+
+.sh-card:hover {
+  transform: translateY(-2px);
+}
+
+.sh-card figure {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--glass-hi);
+}
+
+.sh-card figure img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.sh-card:not(.own) figure img {
+  filter: saturate(.55) brightness(.8);
+}
+
+.sh-card figure.empty::after {
+  content: 'PHOTO';
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: .4;
+}
+
+.sh-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(251,191,36,.92);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  color: #1a1306;
+}
+
+.sh-lock {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  z-index: 1;
+  font-size: 20px;
+  text-align: center;
+}
+
+.sh-card b {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sh-card small {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sh-card .btn {
+  width: 100%;
+}
+
+.sh-card.own {
+  border-color: rgba(251,191,36,.5);
+}
+
+.sh-card.on {
+  border-color: #fbbf24;
+  box-shadow: 0 0 16px -2px #fbbf24;
+}
+
+@media (max-width: 760px) {
+  .sh-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 9px;
+  }
+}

@@ -291,8 +291,8 @@ const Facility = (() => {
     trouble: v => `트러블 −${pct(v)}%`, recover: v => `회복 +${n1(v)}`, chem: v => `팀워크 +${n1(v)}`, grow: v => `육성 성장 +${pct(v)}%`
   };
   const fxText = (c, l) => Object.keys(c).map(k => LBL[k](c[k] * l)).join(' · ');
-  let sel = 'shop', pop = null, mgPos = -1;
-  const FIX = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  let sel = 'shop', pop = null;
+  const FIX = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';          // 투명 1px (정지 이미지 준비 전 자리표시 — gif 가 재생되지 않게)
 
   const buyBtn = (g, id) => {
     const c = costOf(g, id), l = lv(g, id);
@@ -300,37 +300,52 @@ const Facility = (() => {
     return `<button class="btn ${g.club.funds >= c ? 'primary' : 'dis'}" data-act="facBuy" data-id="${id}">${l ? '업그레이드' : '건설'} · ${money(c)}</button>`;
   };
   const MG = () => FC().managers.list;
-  const MC = () => FC().managers, MN = () => MG().length;
-  const mgState = g => { const s = (g.mgr = g.mgr || { have: [1], cur: 1 }); s.have = s.have.filter(n => MG()[n - 1]); if (!s.have.includes(1)) s.have.unshift(1); if (!MG()[s.cur - 1]) s.cur = 1; return s; };
-  const mgSum = g => { const t = { sk: {} }; mgState(g).have.forEach(n => { const m = (MG()[n - 1] || {}).fx || {}; Object.keys(m).forEach(k => { if (k === 'sk') Object.keys(m.sk).forEach(q => { t.sk[q] = (t.sk[q] || 0) + m.sk[q]; }); else t[k] = (t[k] || 0) + m[k]; }); }); return t; };
-  const mgImg = n => MC().img.replace('{n}', n);
-  const mgPic = n => mgImg((MG()[n - 1] || {}).pic || n);
-  const mgName = n => (MG()[n - 1] || {}).name || `매니저 ${n}`;
-  const mgCost = (g, n) => Math.round(MG()[n - 1].cost * (MC().costScale || 1) * (FC().costMul[diff(g)] || 1) / 10) * 10;
-  const skName = k => (CONFIG.pro.skills.find(s => s.id === k) || { name: k }).name;
-  const mgFxText = f => [...Object.keys(f).filter(k => k !== 'sk').map(k => (LBL[k] ? LBL[k](f[k]) : `${k} +${f[k]}`)), ...Object.keys(f.sk || {}).map(k => `${skName(k)} +${f.sk[k]}`)].join(' · ');
-  const TRO = { league: '리그 우승', msi: 'MSI 우승', worlds: '월드 챔피언십 우승', intl: '국제대회(MSI·월드) 우승' };
-  function condOf(g, c) {
-    const T = g.trophies || [], tot = g.totals || {}, fl = FC().order.reduce((s, id) => s + lv(g, id), 0);
-    const cur = { trophy: () => T.filter(t => (!c.lg || t.lg === c.lg) && (c.t === 'intl' ? t.k === 'msi' || t.k === 'worlds' : t.k === c.t)).length, wins: () => tot.wins || 0, games: () => tot.games || 0, streak: () => g.bestStreak || 0, season: () => g.season || 1, rep: () => Math.max((g.rep && g.rep.peak) || 0, (g.rep && g.rep.v) || 0), fac: () => lv(g, c.id), facSum: () => fl, fans: () => (g.club && g.club.fans) || 0 }[c.k]();
-    const text = { trophy: `${c.lg ? ((CONFIG.leagues.find(l => l.id === c.lg) || {}).name || c.lg) + ' ' : ''}${TRO[c.t]} ${c.n}회`, wins: `통산 ${c.n}승`, games: `통산 ${c.n}경기`, streak: `최다 연승 ${c.n}`, season: `${c.n}시즌째`, rep: `감독 평판 ${c.n} 이상`, fac: `${FC().defs[c.id] ? FC().defs[c.id].name : c.id} Lv.${c.n}`, facSum: `시설 레벨 합 ${c.n}`, fans: `팬 ${c.n.toLocaleString('ko-KR')}명` }[c.k];
-    return { ok: cur >= c.n, cur: Math.min(cur, c.n), need: c.n, text };
+  /* 매니저 사진은 하나(LK.still) · GIF 는 번호 순서(LK.list, 파일 img/manager/manager{n}.gif) — config-mascot.js 의 CONFIG.mascot.look */
+  const LK = () => Object.assign({ still: 'img/manager/manager.png', gif: 'img/manager/manager{n}.gif', thumb: '', gifMs: 6000, list: [] }, (CONFIG.mascot && CONFIG.mascot.look) || {});
+  const gifOf = n => LK().list[n - 1], gifSrc = n => LK().gif.replace('{n}', n), qa = v => String(v == null ? '' : v).replace(/"/g, '&quot;');
+  /* ---------- 썸네일(상점)은 정지 이미지 ----------
+     CONFIG.mascot.look.thumb 에 'img/manager/manager{n}.png' 처럼 적으면 그 png 를 그대로 사용 · 비워 두면 gif 의 첫 프레임을 한 번 캡처해서 사용(파일 추가 불필요) */
+  const FZ = {};          // gif 번호 → 첫 프레임 dataURL (null: 만드는 중 · '': 실패)
+  function freeze(n) {
+    if (FZ[n] !== undefined) return; FZ[n] = null;
+    const im = new Image();
+    im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); FZ[n] = c.toDataURL('image/png'); } catch (e) { FZ[n] = ''; } };          // file:// 처럼 캡처가 막히면 실패 처리
+    im.onerror = () => { FZ[n] = ''; };
+    im.src = gifSrc(n);
   }
-  const mgConds = (g, n) => (MG()[n - 1].cond || []).map(c => condOf(g, c));
-  function unlockMgr(g, n) {
-    const s = mgState(g), c = mgCost(g, n);
-    if (s.have.includes(n)) return { ok: false, msg: '이미 해금한 매니저입니다.' };
-    if (mgConds(g, n).some(x => !x.ok)) return { ok: false, msg: '해금 조건을 아직 달성하지 못했습니다.' };
-    if (g.club.funds < c) return { ok: false, msg: `자금이 부족합니다. (필요 ${money(c)})` };
-    const b0 = base(g); g.club.funds -= c; s.have.push(n); s.cur = n; shift(g, b0);
-    return { ok: true, msg: `${mgName(n)} 해금! (−${money(c)})` };
+  const freezeAll = () => { if (!LK().thumb) LK().list.forEach((m, i) => freeze(i + 1)); };
+  const thumbOf = n => { const t = LK().thumb; if (t) return t.replace('{n}', n); freeze(n); return FZ[n] || (FZ[n] === '' ? LK().still : FIX); };
+  window.addEventListener('load', () => setTimeout(freezeAll, 1500));          // 상점을 열기 전에 미리 만들어 둠
+
+  /* ---------- 사진을 누르면 gif 가 재생되고 끝나면 png 로 복귀 (duel.js 의 특전 GIF 와 같은 방식) ---------- */
+  const gifBlob = {}, gifBad = {};
+  let gifUrl = '', gifT = 0, gifBusy = false;
+  async function gifBlobSrc(n) {          // 한 번 받은 gif 를 매번 새 주소로 만들어 항상 첫 프레임부터 재생
+    const url = gifSrc(n);
+    try {
+      if (!gifBlob[n]) { const r = await fetch(url); if (!r.ok) { gifBad[n] = 1; return null; } gifBlob[n] = await r.blob(); }
+      if (gifUrl) URL.revokeObjectURL(gifUrl);
+      return (gifUrl = URL.createObjectURL(gifBlob[n]));
+    } catch (e) { return url + (url.includes('?') ? '&' : '?') + 'r=' + Date.now(); }          // fetch 가 막히면 주소만 바꿔 대체
   }
-  const mgrPopup = (g, n) => {
-    const m = MG()[n - 1], cs = mgConds(g, n), ready = cs.every(x => x.ok) && g.club.funds >= mgCost(g, n);
-    return `<div class="fac-mgr-pop"><img src="${mgPic(n)}" alt="" onerror="this.hidden=true"><b>${m.name}</b><small>${m.role}</small><em>${mgFxText(m.fx)}</em></div>
-      <ul class="fac-cond">${cs.map(x => `<li class="${x.ok ? 'ok' : ''}"><span>${x.ok ? '✔' : '✖'} ${x.text}</span><small>${x.cur.toLocaleString('ko-KR')} / ${x.need.toLocaleString('ko-KR')}</small></li>`).join('') || '<li class="ok"><span>✔ 조건 없음</span></li>'}</ul>
-      <div class="fac-pop-foot"><small>보유 ${money(g.club.funds)}</small><button class="btn ${ready ? 'primary' : 'dis'}" data-act="mgrBuy" data-n="${n}">해금 · ${money(mgCost(g, n))}</button></div>`;
+  function preGif(n) { if (!n || gifBlob[n] || gifBad[n]) return; fetch(gifSrc(n)).then(r => (r.ok ? r.blob() : (gifBad[n] = 1, null))).then(b => { if (b) gifBlob[n] = b; }).catch(() => { /* 미리받기 실패는 무시 */ }); }
+  async function playGif(box) {
+    const n = mgState(Game.G).gif, img = box && box.querySelector('img'); if (!n || gifBad[n] || gifBusy || !img) return;
+    gifBusy = true;
+    const png = img.getAttribute('src'), src = await gifBlobSrc(n);
+    if (!src) { gifBusy = false; return; }
+    const back = () => { clearTimeout(gifT); gifBusy = false; img.onload = img.onerror = null; box.classList.remove('gif'); if (img.isConnected) img.src = png; };
+    img.onerror = () => { gifBad[n] = 1; back(); };
+    img.onload = () => { clearTimeout(gifT); box.classList.add('gif'); gifT = setTimeout(back, LK().gifMs || 6000); };
+    img.src = src;
+  }
+  const mgState = g => {
+    const s = (g.mgr = g.mgr || { have: [1], cur: 1 }); s.have = s.have.filter(n => MG()[n - 1]); if (!s.have.includes(1)) s.have.unshift(1); s.cur = 1;
+    s.gifs = (s.gifs || []).filter(n => gifOf(n)); if (s.gif && !s.gifs.includes(s.gif)) s.gif = 0; return s;
   };
+  const mgSum = g => { const t = { sk: {} }; mgState(g).have.forEach(n => { const m = (MG()[n - 1] || {}).fx || {}; Object.keys(m).forEach(k => { if (k === 'sk') Object.keys(m.sk).forEach(q => { t.sk[q] = (t.sk[q] || 0) + m.sk[q]; }); else t[k] = (t[k] || 0) + m[k]; }); }); return t; };
+  const mgName = n => (MG()[n - 1] || {}).name || `매니저 ${n}`;
+  const skName = k => (CONFIG.pro.skills.find(s => s.id === k) || { name: k }).name;
   const nick = () => { try { return localStorage.getItem('cosmic_manager') || ''; } catch (e) { return ''; } };
 
   function popup(g, id) {
@@ -342,7 +357,7 @@ const Facility = (() => {
   }
 
   function screen() {
-    const lt = document.querySelector('.fac-mgr-list'); if (lt) mgPos = lt.scrollLeft;
+    clearTimeout(gifT); gifBusy = false;          // 화면이 다시 그려지면 재생 중이던 gif 는 png 로 복귀
     const g = Game.G, c = g && g.club;
     if (!c) return '<section class="glass panel"><p class="empty">구단 정보가 없습니다.</p></section>';
     const ids = FC().order, defs = FC().defs, x = fx(g), bs = base(g), lu = Club.lineup(g).filter(Boolean);
@@ -364,11 +379,11 @@ const Facility = (() => {
     }).join('');
     const drop = pop && lv(g, pop) ? (() => { const [gx, gy] = LOT[pop], p0 = sp(gx, gy); return `<img class="fac-drop" src="${spriteUrl(pop, lv(g, pop))}" style="left:${((p0[0] - 32) / W * 100).toFixed(2)}%;top:${((p0[1] - 52) / H * 100).toFixed(2)}%;width:${(64 / W * 100).toFixed(2)}%" alt="">`; })() : '';
     const sc = scene(ids.map(id => lv(g, id)), sel, Math.min(6, Math.floor((c.fans || 0) / 2000)));
-    const ms = mgState(g), cm = MG()[ms.cur - 1], flip = !!(cm.alt && (ms.alt || {})[ms.cur]), ths = Array.from({ length: MN() }, (_, i) => i + 1).map(n => `<button class="fac-th ${ms.cur === n ? 'on' : ''} ${ms.have.includes(n) ? '' : 'lock'}" data-act="mgrSel" data-n="${n}" title="${mgName(n)}"><img src="${mgPic(n)}" alt="" onerror="this.hidden=true">${ms.have.includes(n) ? '' : '<i>🔒</i>'}</button>`).join('');
-    pop = null;
+    const ms = mgState(g), cm = MG()[0];
+    pop = null; preGif(ms.gif);
     return `<section class="fac-view"><div class="glass panel team-head"><div><h2>🏟 구장 꾸미기</h2><p>시설을 눌러 건설하고 업그레이드하세요.</p></div><button class="btn" data-act="nav" data-view="club">← 구단 관리</button></div>
       <div class="fac-layout">
-        <aside class="glass fac-mgr"><div class="fac-mgr-img ${cm.alt ? 'has-alt' : ''} ${flip ? 'flip' : ''}" ${cm.alt ? 'data-act="mgrAlt"' : ''}><img src="${mgPic(ms.cur)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>🧑‍💼</span>${cm.alt ? `<img class="fac-mgr-alt" src="${mgImg(cm.alt)}" alt="" onerror="this.hidden=true">` : ''}</div><div class="fac-mgr-slide"><button class="fac-mgr-arrow" data-act="mgrNav" data-dir="-1">‹</button><div class="fac-mgr-list">${ths}</div><button class="fac-mgr-arrow" data-act="mgrNav" data-dir="1">›</button><img class="fac-mgr-fix" src="${FIX}" alt="" onload="var t=this.parentNode.querySelector('.fac-mgr-list'),c=t.querySelector('.on');t.scrollLeft=${mgPos}>=0?${mgPos}:(c?c.offsetLeft-(t.clientWidth-c.offsetWidth)/2:0);this.remove()"></div><div class="fac-mgr-info"><b>${mgName(ms.cur)}</b><small>${cm.role}</small><span class="fac-mgr-fx">${mgFxText(cm.fx)}</span><small>${nick() ? nick() + ' 감독 · ' : ''}${g.teamName || ''}</small><em>💰 ${money(c.funds)}</em></div></aside>
+        <aside class="glass fac-mgr"><div class="fac-mgr-img ${ms.gif ? 'has-gif' : ''}" ${ms.gif ? 'data-act="mgrPlay"' : ''}><img src="${LK().still}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>🧑‍💼</span></div><div class="fac-mgr-info"><b>${mgName(1)}</b><small>${cm.role}</small><small class="fac-mgr-hint">${ms.gif ? '사진을 누르면 GIF가 재생돼요 · GIF는 상점에서 바꿀 수 있어요' : '🔒 GIF는 상점에서 살 수 있어요 · 구입하면 사진을 눌러 재생할 수 있어요'}</small><button class="btn small" data-shop="open" data-cat="mgr">🛍 GIF 상점</button><small>${nick() ? nick() + ' 감독 · ' : ''}${g.teamName || ''}</small><em>💰 ${money(c.funds)}</em></div></aside>
         <div class="fac-right"><div class="fac-effects">${chips || '<span class="fac-none">적용 중인 효과가 없습니다.</span>'}</div><div class="fac-scene"><img class="fac-bg" src="${sc}" alt="">${drop}${spots}</div></div>
       </div></section>`;
   }
@@ -381,13 +396,17 @@ const Facility = (() => {
   const actions = {
     facSel(el) { sel = el.dataset.id; UI.refresh(); UI.modal(popup(Game.G, sel), 'fac-modal'); },
     facBuy(el) { sel = el.dataset.id; done(buy(Game.G, sel)); },
-    mgrSel(el) { const g = Game.G, n = +el.dataset.n, s = mgState(g); if (s.have.includes(n)) { const b0 = base(g); s.cur = n; shift(g, b0); Game.save(); UI.refresh(); } else UI.modal(mgrPopup(g, n), 'fac-modal'); },
-    mgrNav(el) { const t = el.parentNode.querySelector('.fac-mgr-list'); t.scrollBy({ left: +el.dataset.dir * t.clientWidth * .8, behavior: 'smooth' }); },
-    mgrAlt(el) { const s = mgState(Game.G); s.alt = s.alt || {}; s.alt[s.cur] = !s.alt[s.cur]; el.classList.toggle('flip', !!s.alt[s.cur]); Game.save(); },
-    mgrBuy(el) { const r = unlockMgr(Game.G, +el.dataset.n); UI.toast(r.msg, r.ok ? 'good' : 'warn'); if (r.ok) { Game.save(); UI.closeModal(); UI.refresh(); } }
+    mgrPlay(el) { playGif(el); }
   };
 
   UI.addView('facility', screen);
-  const mgrLook = g => { const s = mgState(g), m = MG()[s.cur - 1] || {}, no = m.alt && (s.alt || {})[s.cur] ? m.alt : (m.pic || s.cur); return { no, src: mgImg(no), name: mgName(s.cur), n: s.cur }; };
+  const mgrLook = g => { const s = mgState(g); return { no: 1, src: LK().still, name: mgName(1), n: 1, gif: s.gif || 0, gifSrc: s.gif ? gifSrc(s.gif) : '', gifMs: LK().gifMs }; };
+  (window.ShopCats = window.ShopCats || []).push({          // 상점 › 구단 매니저: GIF 구입·착용(착용한 GIF 가 매니저 사진을 눌렀을 때 재생됨)
+    id: 'mgr', icon: '🧑‍💼', name: '구단 매니저', sub: '구입 후 착용하면 매니저 사진을 눌렀을 때 GIF가 재생돼요 · 썸네일은 정지 이미지예요',
+    items: () => { const g = Game.G, s = g && g.club ? mgState(g) : { gifs: [], gif: 0 }; return LK().list.map((m, i) => ({ id: i + 1, name: m.name || `GIF ${i + 1}`, desc: m.desc || '', price: m.price || 0, img: thumbOf(i + 1), tag: 'GIF', owned: s.gifs.includes(i + 1), on: s.gif === i + 1 })); },
+    buy: id => { const s = mgState(Game.G); if (!s.gifs.includes(id)) s.gifs.push(id); if (!s.gif) s.gif = id; },
+    wear: id => { const s = mgState(Game.G); if (s.gifs.includes(+id)) { s.gif = +id; Game.save(); UI.refresh(); } },
+    hidden: () => !LK().list.length
+  });
   return { screen, mgrLook, lv, fx, eff, base, clean, mgrFx: mgSum, troubleMul, matchIncome, costOf, buy, actions };
 })();

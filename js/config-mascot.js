@@ -358,3 +358,22 @@ CONFIG.facility.managers.list.forEach((m, i) => {
   if (m.lines) M.persona[pic] = m.lines;
   if (m.alt) { M.personaAlias[m.alt] = pic; M.zones[m.alt] = m.zoneAlt || m.zone; }
 });
+
+/* ---------- 매니저 사진 · GIF ----------
+   사진은 하나로 고정: img/manager/manager.png
+   GIF 는 번호만 붙여서: img/manager/manager1.gif, manager2.gif …  — 아래 list 에 한 줄 추가하면 상점(구단 매니저)과 구장 꾸미기에 자동으로 생깁니다 (번호 = 순서)
+   gifMs = 사진을 눌렀을 때 GIF 가 재생되는 시간(ms) · price = 상점 가격(구단 자금)
+   thumb = 상점 썸네일용 정지 이미지 (예: 'img/manager/manager{n}.png') — 비워 두면 gif 의 첫 프레임을 자동으로 캡처해서 씀 · 썸네일은 절대 재생되지 않음 */
+CONFIG.mascot.look = {
+  still: 'img/manager/manager.png', gif: 'img/manager/manager{n}.gif', thumb: '', gifMs: 3500,
+  list: [
+    { name: '설레는미수', desc: '반가워요 감독님', price: 2000 },
+    { name: '부끄러움', desc: '아잉..뭐에요...', price: 3000 },
+    { name: '깜짝', desc: '놀랐어요 진짜ㅠ', price: 4000 },
+    { name: '경멸', desc: '정말 최악이에요! 감독님!', price: 5000 },
+    { name: '이쁜척', desc: '저 어때요? 이뻐요?', price: 6000 },
+    { name: '가벼운뽀뽀', desc: '자 감독님 내꺼 이리와봐요', price: 7000 },
+    { name: '수줍은 윙크', desc: '오늘 그냥 가시게요?', price: 8000 },
+    { name: '마구 뽀뽀', desc: '너무 좋아요 진짜', price: 9000 }
+  ]
+};
