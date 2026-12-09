@@ -855,7 +855,7 @@ const Duel = (() => {
     const note = rift ? `지하 ${run.floor}층${riftBoss(run.floor) ? ' · 보스층' : ''} ${[m.hp, m.atk, m.def].some(x => Math.abs(x - 1) > 0.001) ? ` — 적 체력 ${up(m.hp)} · 공격 ${up(m.atk)} · 방어 ${up(m.def)}` : ''}` : pvr ? `이 조합 대결 기록 ${pvr[0]}전 ${pvr[1]}승` : '이 조합끼리는 첫 대결';
     const foeName = rift ? '균열 듀오' : S.rk ? '상대 팀' : '상대 듀오', live = !!(S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined');
     const card = (t, i) => { const id = duos[t][i], f = FD(id); return `<div class="dl-fc t${t}" data-uid="${t}-${i}" data-duel="ult" style="--ec:${f.color}"><span class="dl-pt">${sprite(id)}<b class="dl-rez"></b></span><div class="dl-fc-b"><b>${esc(f.name)}</b><span class="dl-hp"><i></i><em>-</em></span><span class="dl-mp"><i></i></span><span class="dl-ul"><i></i><em>궁극기</em></span></div><i class="dl-ko">KO</i></div>`; };
-    return `<section class="dl dl-fight">
+    return `<section class="dl dl-fight" style="--ar:${(w / h).toFixed(4)}">
       <div class="dl-bar glass"><div class="dl-bt t0">${duos[0].map(i => sprite(i)).join('')}<b>${S.rk && S.game === 'versus' ? '내 팀' : '내 듀오'}</b></div><div class="dl-clock"><div class="dl-kscore"><b class="t0" id="dlK0">0</b><i>KILLS</i><b class="t1" id="dlK1">0</b></div><b id="dlClock">${rift ? '0:00' : '2:00'}</b><small>${rift ? '경과 시간 · 한 팀이 전멸하면 종료' : '제한시간 · 킬 많은 팀 승리'}${healCut() ? ` · 🩹 치유 -${healCut()}%` : ''}</small></div><div class="dl-bt t1"><b>${foeName}</b>${duos[1].map(i => sprite(i)).join('')}</div></div>
       ${S.game === 'versus' ? `<div class="dl-augrow" id="dlAugs">${augRowHTML()}</div>` : ''}
       <div class="dl-arena${live ? ' live' : ''}">

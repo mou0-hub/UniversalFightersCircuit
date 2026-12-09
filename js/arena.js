@@ -621,6 +621,8 @@ const Arena = (() => {
   }
 
   /* ---------- 이펙트 렌더 ---------- */
+  /* 스킬·공격 이펙트 연하게: 투명도 · 선 굵기 · 번짐(glow) 배율 (1 = 원래대로, 작을수록 연하고 가늘게) */
+  const FX_ALPHA = 0.55, FX_LINE = 0.55, FX_GLOW = 0.35;
   function drawFx(t) {
     fx = fx.filter(f => t - f.t0 < f.dur);
     for (const f of fx) {
@@ -631,76 +633,76 @@ const Arena = (() => {
         ctx.globalAlpha = 1 - k * k; ctx.font = '800 ' + f.size + 'px Orbitron, "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const y = f.y - ease * 30; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = C; ctx.fillText(f.text, f.x, y);
       } else if (f.k === 'ring') {
-        const r = (f.big ? 52 : 30) * ease + 6; ctx.globalAlpha = 1 - k; ctx.strokeStyle = C; ctx.lineWidth = f.big ? 5 : 3.5; ctx.shadowColor = C; ctx.shadowBlur = 12; ell(f.x, f.y, r, r * 0.6); ctx.stroke();
+        const r = (f.big ? 52 : 30) * ease + 6; ctx.globalAlpha = (1 - k) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (f.big ? 5 : 3.5) * FX_LINE); ctx.shadowColor = C; ctx.shadowBlur = (12) * FX_GLOW; ell(f.x, f.y, r, r * 0.6); ctx.stroke();
       } else if (f.k === 'dash') {
         const dx = f.x2 - f.x1, dy = f.y2 - f.y1, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, a = k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6;
-        ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = (12) * FX_GLOW; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         if (f.kind === 'blink') {
-          ctx.globalAlpha = a * 0.8; ctx.lineWidth = 3; ell(f.x1, f.y1 + 20, 22 * (1 - k * 0.6), 9 * (1 - k * 0.6)); ctx.stroke(); ell(f.x2, f.y2 + 20, 10 + 22 * ease, 4 + 9 * ease); ctx.stroke();
-          ctx.setLineDash([4, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+          ctx.globalAlpha = (a * 0.8) * FX_ALPHA; ctx.lineWidth = Math.max(0.8, (3) * FX_LINE); ell(f.x1, f.y1 + 20, 22 * (1 - k * 0.6), 9 * (1 - k * 0.6)); ctx.stroke(); ell(f.x2, f.y2 + 20, 10 + 22 * ease, 4 + 9 * ease); ctx.stroke();
+          ctx.setLineDash([4, 8]); ctx.lineWidth = Math.max(0.8, (2) * FX_LINE); ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
         } else {
-          ctx.globalAlpha = a * 0.28; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-          ctx.globalAlpha = a * 0.9; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-          const n = Math.max(1, Math.floor(d / 34)); ctx.lineWidth = 3.5; ctx.beginPath();
+          ctx.globalAlpha = (a * 0.28) * FX_ALPHA; ctx.lineWidth = Math.max(0.8, (16) * FX_LINE); ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+          ctx.globalAlpha = (a * 0.9) * FX_ALPHA; ctx.lineWidth = Math.max(0.8, (3) * FX_LINE); ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+          const n = Math.max(1, Math.floor(d / 34)); ctx.lineWidth = Math.max(0.8, (3.5) * FX_LINE); ctx.beginPath();
           for (let i = 1; i <= n; i++) { const p = d * i / (n + 1), cx = f.x1 + ux * p, cy = f.y1 + uy * p; ctx.moveTo(cx - ux * 8 - uy * 7, cy - uy * 8 + ux * 7); ctx.lineTo(cx, cy); ctx.lineTo(cx - ux * 8 + uy * 7, cy - uy * 8 - ux * 7); }
-          ctx.stroke(); ctx.lineWidth = 3; ell(f.x1, f.y1 + 20, 16, 6); ctx.stroke(); ctx.globalAlpha = a * 0.7; ell(f.x2, f.y2 + 20, 10 + 20 * ease, 4 + 8 * ease); ctx.stroke();
+          ctx.stroke(); ctx.lineWidth = Math.max(0.8, (3) * FX_LINE); ell(f.x1, f.y1 + 20, 16, 6); ctx.stroke(); ctx.globalAlpha = (a * 0.7) * FX_ALPHA; ell(f.x2, f.y2 + 20, 10 + 20 * ease, 4 + 8 * ease); ctx.stroke();
         }
       } else if (f.k === 'beam') {
         const len = Math.hypot(f.x2 - f.x1, f.y2 - f.y1), ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1);
         ctx.translate(f.x1, f.y1); ctx.rotate(ang);
-        ctx.globalAlpha = 0.26 * fa; ctx.fillStyle = C; ctx.fillRect(0, -f.w / 2, len, f.w);
-        ctx.globalAlpha = 0.95 * fa; ctx.strokeStyle = C; ctx.lineWidth = 2.5; ctx.shadowColor = C; ctx.shadowBlur = 10; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 0.04; ctx.strokeRect(0, -f.w / 2, len, f.w); ctx.setLineDash([]);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * Math.min(1, k * 4), 0); ctx.stroke();
+        ctx.globalAlpha = (0.26 * fa) * FX_ALPHA; ctx.fillStyle = C; ctx.fillRect(0, -f.w / 2, len, f.w);
+        ctx.globalAlpha = (0.95 * fa) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (2.5) * FX_LINE); ctx.shadowColor = C; ctx.shadowBlur = (10) * FX_GLOW; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 0.04; ctx.strokeRect(0, -f.w / 2, len, f.w); ctx.setLineDash([]);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8, (4) * FX_LINE); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * Math.min(1, k * 4), 0); ctx.stroke();
       } else if (f.k === 'lock') {
         const a = f.a, b = f.b, x1 = a.x * SC, y1 = a.y * SC - 20, x2 = b.x * SC, y2 = b.y * SC - 20, sb = b.scale || 1;
-        ctx.globalAlpha = fa * 0.9; ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 10; ctx.lineWidth = 2.5;
+        ctx.globalAlpha = (fa * 0.9) * FX_ALPHA; ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = (10) * FX_GLOW; ctx.lineWidth = Math.max(0.8, (2.5) * FX_LINE);
         ctx.setLineDash([9, 6]); ctx.lineDashOffset = -k * 120; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
-        ctx.lineWidth = 3; const rs = 1.5 - 0.5 * Math.min(1, k * 3); brk(x2, y2 - 4, 18 * sb * rs, 26 * sb * rs, 8);
+        ctx.lineWidth = Math.max(0.8, (3) * FX_LINE); const rs = 1.5 - 0.5 * Math.min(1, k * 3); brk(x2, y2 - 4, 18 * sb * rs, 26 * sb * rs, 8);
         ell(x2, b.y * SC + 2, 20 * sb * rs, 8 * sb * rs); ctx.stroke(); ctx.beginPath(); ctx.arc(x2, y2 - 4, 3, 0, 7); ctx.fill();
       } else if (f.k === 'mark') {
-        const b = f.b, sb = b.scale || 1, s2 = 1.4 - 0.4 * ease; ctx.globalAlpha = 1 - k; ctx.strokeStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 10; ctx.lineWidth = 3;
+        const b = f.b, sb = b.scale || 1, s2 = 1.4 - 0.4 * ease; ctx.globalAlpha = (1 - k) * FX_ALPHA; ctx.strokeStyle = C; ctx.shadowColor = C; ctx.shadowBlur = (10) * FX_GLOW; ctx.lineWidth = Math.max(0.8, (3) * FX_LINE);
         brk(b.x * SC, b.y * SC - 24, 17 * sb * s2, 25 * sb * s2, 7);
       } else if (f.k === 'trail') {
-        ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = C; ctx.lineWidth = (f.w || 4) * (1 - k * 0.5); ctx.lineCap = 'round'; ctx.shadowColor = C; ctx.shadowBlur = 10;
+        ctx.globalAlpha = (0.9 * (1 - k)) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, ((f.w || 4) * (1 - k * 0.5)) * FX_LINE); ctx.lineCap = 'round'; ctx.shadowColor = C; ctx.shadowBlur = (10) * FX_GLOW;
         ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
       } else if (f.k === 'aoe') {
         const r = f.r;
-        ctx.fillStyle = C; ctx.globalAlpha = 0.22 * fa; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.95 * fa; ctx.strokeStyle = C; ctx.lineWidth = 3.5; ctx.shadowColor = C; ctx.shadowBlur = 14; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 0.03; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-        ctx.globalAlpha = 0.6 * (1 - k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, r * ease, 0, 7); ctx.stroke();
+        ctx.fillStyle = C; ctx.globalAlpha = (0.22 * fa) * FX_ALPHA; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.fill();
+        ctx.globalAlpha = (0.95 * fa) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (3.5) * FX_LINE); ctx.shadowColor = C; ctx.shadowBlur = (14) * FX_GLOW; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 0.03; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = (0.6 * (1 - k)) * FX_ALPHA; ctx.lineWidth = Math.max(0.8, (2) * FX_LINE); ctx.beginPath(); ctx.arc(f.x, f.y, r * ease, 0, 7); ctx.stroke();
       } else if (f.k === 'cone') {
-        ctx.fillStyle = C; ctx.globalAlpha = 0.3 * fa; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.r, f.dir - f.half, f.dir + f.half); ctx.closePath(); ctx.fill();
-        ctx.globalAlpha = 0.95 * fa; ctx.strokeStyle = C; ctx.lineWidth = 3; ctx.shadowColor = C; ctx.shadowBlur = 12; ctx.stroke();
-        ctx.globalAlpha = 0.6 * (1 - k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * ease, f.dir - f.half, f.dir + f.half); ctx.stroke();
+        ctx.fillStyle = C; ctx.globalAlpha = (0.3 * fa) * FX_ALPHA; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.r, f.dir - f.half, f.dir + f.half); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = (0.95 * fa) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (3) * FX_LINE); ctx.shadowColor = C; ctx.shadowBlur = (12) * FX_GLOW; ctx.stroke();
+        ctx.globalAlpha = (0.6 * (1 - k)) * FX_ALPHA; ctx.lineWidth = Math.max(0.8, (2) * FX_LINE); ctx.beginPath(); ctx.arc(f.x, f.y, f.r * ease, f.dir - f.half, f.dir + f.half); ctx.stroke();
       } else if (f.k === 'bolt') {
-        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16;
+        ctx.globalAlpha = (1 - k) * FX_ALPHA; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = Math.max(0.8, (4) * FX_LINE); ctx.lineJoin = 'round'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = (16) * FX_GLOW;
         ctx.beginPath(); let bx = f.x, by = f.y - 140; ctx.moveTo(bx, by);
         for (let i = 1; i <= 7; i++) { bx = f.x + (HASH(i + f.x, f.t0 % 97) - 0.5) * 24 * (i < 7 ? 1 : 0); by = f.y - 140 + i * 20; ctx.lineTo(bx, by); }
-        ctx.stroke(); ctx.fillStyle = '#fef9c3'; ctx.globalAlpha = 0.5 * (1 - k); ctx.beginPath(); ctx.arc(f.x, f.y, 22 * ease + 6, 0, 7); ctx.fill();
+        ctx.stroke(); ctx.fillStyle = '#fef9c3'; ctx.globalAlpha = (0.5 * (1 - k)) * FX_ALPHA; ctx.beginPath(); ctx.arc(f.x, f.y, 22 * ease + 6, 0, 7); ctx.fill();
       } else if (f.k === 'star') {
-        const R = 30 * (1 - k * 0.3), r = R * 0.28; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#fde047'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 14;
+        const R = 30 * (1 - k * 0.3), r = R * 0.28; ctx.globalAlpha = (1 - k) * FX_ALPHA; ctx.fillStyle = '#fde047'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = (14) * FX_GLOW;
         ctx.translate(f.x, f.y); ctx.rotate(k * 1.4); ctx.beginPath();
         for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i, rr = i % 2 ? r : R; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
         ctx.closePath(); ctx.fill();
       } else if (f.k === 'proj') {
         const x = lerp(f.x1, f.x2, k), y = lerp(f.y1, f.y2, k), ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1), ca = Math.cos(ang), sa = Math.sin(ang);
-        ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 16; ctx.lineCap = 'round';
+        ctx.strokeStyle = C; ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = (16) * FX_GLOW; ctx.lineCap = 'round';
         if (/arrow|bolt|dart|needle|beam|xbow/.test(f.kind)) {
-          ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - ca * 22, y - sa * 22); ctx.lineTo(x, y); ctx.stroke();
+          ctx.lineWidth = Math.max(0.8, (4) * FX_LINE); ctx.beginPath(); ctx.moveTo(x - ca * 22, y - sa * 22); ctx.lineTo(x, y); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(x + ca * 5, y + sa * 5); ctx.lineTo(x - ca * 5 - sa * 5, y - sa * 5 + ca * 5); ctx.lineTo(x - ca * 5 + sa * 5, y - sa * 5 - ca * 5); ctx.closePath(); ctx.fill();
         } else {
-          for (let i = 1; i <= 5; i++) { ctx.globalAlpha = 0.5 / i; ctx.beginPath(); ctx.arc(x - ca * i * 8, y - sa * i * 8, Math.max(1.5, 7 - i), 0, 7); ctx.fill(); }
-          ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+          for (let i = 1; i <= 5; i++) { ctx.globalAlpha = (0.5 / i) * FX_ALPHA; ctx.beginPath(); ctx.arc(x - ca * i * 8, y - sa * i * 8, Math.max(1.5, 7 - i), 0, 7); ctx.fill(); }
+          ctx.globalAlpha = (1) * FX_ALPHA; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.globalAlpha = (0.8) * FX_ALPHA; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
         }
       } else if (f.k === 'shard') {
-        ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = 8; ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = C; ctx.shadowColor = C; ctx.shadowBlur = (8) * FX_GLOW; ctx.globalAlpha = (1 - k) * FX_ALPHA;
         for (let i = 0; i < f.n; i++) { const a = HASH(i, f.t0 % 97) * 6.283, d = f.d * (0.35 + 0.65 * HASH(i + 5, f.t0 % 89)) * ease; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d * 0.6 - Math.sin(k * Math.PI) * 14, (1 - k) * f.s + 1.5, 0, 7); ctx.fill(); }
       } else if (f.k === 'wave') {
-        const r = f.r * (0.3 + 0.7 * ease); ctx.fillStyle = C; ctx.globalAlpha = 0.28 * (1 - k); ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = C; ctx.lineWidth = 4; ctx.shadowColor = C; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.stroke();
+        const r = f.r * (0.3 + 0.7 * ease); ctx.fillStyle = C; ctx.globalAlpha = (0.28 * (1 - k)) * FX_ALPHA; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.fill();
+        ctx.globalAlpha = (0.9 * (1 - k)) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (4) * FX_LINE); ctx.shadowColor = C; ctx.shadowBlur = (14) * FX_GLOW; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.stroke();
       } else if (f.k === 'burst') {
         const n = f.big ? 10 : 6, r0 = (f.big ? 8 : 5) + 4 * ease, r1 = (f.big ? 26 : 16) * ease + r0;
-        ctx.globalAlpha = 1 - k; ctx.strokeStyle = C; ctx.lineWidth = f.big ? 3 : 2; ctx.lineCap = 'round'; ctx.shadowColor = C; ctx.shadowBlur = 8; ctx.beginPath();
+        ctx.globalAlpha = (1 - k) * FX_ALPHA; ctx.strokeStyle = C; ctx.lineWidth = Math.max(0.8, (f.big ? 3 : 2) * FX_LINE); ctx.lineCap = 'round'; ctx.shadowColor = C; ctx.shadowBlur = (8) * FX_GLOW; ctx.beginPath();
         for (let i = 0; i < n; i++) { const a = Math.PI * 2 / n * i + f.t0 * 0.001; ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0); ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); }
         ctx.stroke();
       }
