@@ -527,6 +527,7 @@ const CONFIG = {
   battle: {
     tickMs: 50, maxTicks: 3600, retargetTicks: 12,
     arena: { w: 225, h: 150 }, unitRadius: 2.2,
+    cam: { on: true, mode: 'fight', zmax: 1.6, pad: 40, minW: 90, minH: 60, focus: 40, follow: 0.07 },      // 3대3 카메라: 싸움이 벌어지는 곳으로 확대·이동 (on: false 면 맵 전체 고정 · mode 'all' 이면 모든 유닛이 보이게) · zmax 최대 확대 배율 · follow 따라가는 속도
     aggro: 26,
     respawn: { base: 6, perDeath: 1.5, max: 14, protect: 2 },
     damage: { variance: 0.08 },

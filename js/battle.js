@@ -355,7 +355,7 @@ class Battle {
     }
 
     /* ---------- 치유 / 보호막 ---------- */
-    healFactor(a) { let f = 1; for (const s of a.st) if (s.healMul !== undefined) f *= s.healMul; return Math.max(0, f); }
+    healFactor(a) { let f = this.duel && this.rule && this.rule.healMul != null ? this.rule.healMul : 1; for (const s of a.st) if (s.healMul !== undefined) f *= s.healMul; return Math.max(0, f); }          // 2대2 규칙 rule.healMul(예: 0.7) × 상태이상 치유 감소
     recover(a, amt) { const got = Math.min(amt * this.healFactor(a), a.maxHp - a.hp); if (got > 0) a.hp += got; return Math.max(0, got); }
     heal(src, a, amt, via) {
       if (!a.alive) return 0;

@@ -2079,3 +2079,41 @@
   .dl-sb { padding: 14px; }
 }
 
+
+
+/* ---------- 경기 화면(랭크전): 양옆 = 캐릭터 카드 사이에 채팅(왼쪽) · 담당관(오른쪽) ---------- */
+.dl-chat, .dl-offi { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; padding: 8px; border-radius: 14px; }
+.dl-chat > header { display: flex; align-items: center; justify-content: space-between; font: 700 11.5px var(--disp); color: #cfe3ff; }
+.dl-chat > header small { font-size: 9.5px; letter-spacing: .12em; color: #fb7185; }
+.dc-log { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(150,200,255,.4) transparent; }
+.dc-m { font-size: 11.5px; line-height: 1.4; word-break: break-word; color: #e6edff; animation: dc-in .25s ease-out; }
+.dc-m b { margin-right: 5px; font-size: 11px; }
+.dc-m.t0 b { color: #5ee7ff; } .dc-m.t1 b { color: #ff6ec7; } .dc-m.v b { color: #fbbf24; }
+.dc-m.sys { font-size: 10.5px; text-align: center; color: #94a3b8; }
+.dc-g { margin-right: 3px; padding: 0 3px; border: 1px solid currentColor; border-radius: 4px; font-size: 8.5px; font-style: normal; opacity: .8; }
+.dc-emo { display: flex; gap: 4px; }
+.dc-emo button { flex: 1; min-height: 30px; padding: 0; border: 1px solid rgba(150,200,255,.3); border-radius: 9px; background: rgba(20,28,56,.8); font-size: 14px; cursor: pointer; transition: transform .15s, border-color .15s; }
+.dc-emo button:hover { border-color: #5ee7ff; transform: translateY(-1px); }
+.dl-offi { padding: 6px; }
+.dl-of-fig { position: relative; display: grid; flex: 1; min-height: 0; place-items: center; overflow: hidden; border-radius: 10px; background: rgba(8,12,26,.5); cursor: pointer; }
+.dl-of-fig img { width: 100%; height: 100%; max-width: 736px; max-height: 1366px; object-fit: contain; object-position: center bottom; }
+.dl-of-fig.rx img { animation: dc-bounce .5s ease-out; }
+.dl-of-mood { position: absolute; top: 5px; right: 7px; font-size: 20px; font-style: normal; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.dl-of-name { position: absolute; top: 6px; left: 8px; padding: 1px 7px; border-radius: 99px; background: rgba(8,12,26,.65); font-size: 11px; color: #fff; }
+.dl-of-gif { position: absolute; top: 28px; left: 8px; padding: 0 6px; border-radius: 6px; background: rgba(251,191,36,.9); font-size: 10px; font-style: normal; font-weight: 700; color: #1a1205; }
+.dl-of-say { position: absolute; right: 5px; bottom: 5px; left: 5px; padding: 6px 8px; border-radius: 10px; background: rgba(20,28,60,.82); backdrop-filter: blur(4px); font-size: 11.5px; line-height: 1.45; color: #eaf0ff; pointer-events: none; }
+.dl-of-say.pop { animation: dc-pop .3s ease-out; }
+@keyframes dc-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes dc-bounce { 0% { transform: translateY(0); } 30% { transform: translateY(-8px) scale(1.03); } 100% { transform: translateY(0); } }
+@keyframes dc-pop { from { transform: scale(.96); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+@media (min-width: 721px) {
+  .dl-arena.live { grid-template-columns: 196px minmax(0, 1fr) 196px; }
+  .dl-arena.live .dl-side { display: flex; flex-direction: column; align-self: stretch; }
+  .dl-arena.live .dl-side > .dl-fc { flex: none; }
+  .dl-arena.live .dl-side > .dl-chat, .dl-arena.live .dl-side > .dl-offi { flex: 1; min-height: 170px; }
+  .dl-arena.live .dl-side > .dl-chat .dc-log { flex: 1 1 0px; height: 0; }          /* 채팅 내용이 많아져도 칸이 늘어나지 않게: 글 길이를 칸 높이 계산에서 빼고, 남는 공간만큼만 보여 주며 넘치면 스크롤 */
+  .dl-arena.live .dl-stage { align-self: center; }
+}
+@media (min-width: 721px) and (max-width: 900px) { .dl-arena.live { grid-template-columns: 150px minmax(0, 1fr) 150px; } }
+@media (max-width: 720px) { .dl-arena.live .dl-side > .dl-chat, .dl-arena.live .dl-side > .dl-offi { min-height: 150px; } .dc-log { max-height: 160px; } }
+@media (prefers-reduced-motion: reduce) { .dc-m, .dl-of-fig.rx img, .dl-of-say.pop { animation: none; } }

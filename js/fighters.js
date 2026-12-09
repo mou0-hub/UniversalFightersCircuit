@@ -256,9 +256,24 @@ looks: {
   };
 
   /* ================= 3. 크로우 ================= */
+  /* 크로우 리메이크. 수치(CR)는 키트 데이터이고, 언제 쏠지·어디로 던질지·다시 시전할지는 모두 그때그때의 상황 점수로 고릅니다.
+     - 어둠파장: 2번 충전. 쌓인 어둠(스킬 피해 증가)을 기다리는 가치와 지금 쏘는 가치를 비교하고, 충전이 가득 차 있거나 급할수록 바로 씁니다.
+     - 허상: 다시 시전하면 무기 자리로 순간이동합니다. 순간이동으로 얻을 피해·위험 회피·접근 가치와 지금 자리에 머무는 가치를 비교해, 안 쓸 수도 있습니다(엔진 recast 판단 위에서).
+     - 선택의 정확도는 선수 능력치(u.sq.pick/combo)가 정합니다. 언제 쓸지는 엔진(worth/intentVerdict/tryRecast)이 정하고 plan 은 그 판단을 우회하지 않습니다. */
+  const CR = { cap: 20, per: 0.05, ch: 2, rech: 6, slow: 1.5, slowAmt: 0.3, s1R: 26, line: 28, w: 4, s2R: 26, s2Len: 24, s2Rad: 8, win: 4.5, hellDur: 8, hellSpd: 1.25, hellLs: 0.35, hellRng: 3, hellArea: 1.3, hellRaw: 10, hellAp: 0.3 };      // 어둠 상한·중첩당 스킬 피해 · 어둠파장 충전 수/충전 시간/둔화(초·비율)/사거리/길이/폭 · 허상 사거리/길이/순간이동 반경/재시전 유예 · 지옥의 추종자 지속/이속배율/생명력흡수/기본공격 사거리 증가/스킬 범위 배율/추가 마법 피해
+  const crNq = (u, k) => (u.sq ? u.sq[k] : 0.5), crNz = (u, k) => (Math.random() * 2 - 1) * (1 - crNq(u, k));          // 선수 판단 품질 / 낮을수록 커지는 오판
+  const crSit = FKit.sit, crCc = u => (u.mem.cc === undefined ? CR.ch : u.mem.cc), crX = (b, u) => (b.has(u, 'hell') ? CR.hellArea : 1);
+  /* 표적 점수: 가치(체력 낮음·후열) + 아군을 누르는 정도 + 경로에 걸리는 적 − 거리. 조준 품질이 낮으면 점수 폭만큼 흔들림 */
+  const crPick = (b, u, L, range, extra) => {
+    const R = L.map(e => { const rg = (e.role && e.role.range) || 6; return { e, s: crSit.val(e) + 0.3 * b.friends(u).filter(a => a !== u && b.dist(a, e) <= rg + 3).length - b.dist(u, e) / (range * 2) + (extra ? extra(e) : 0) }; });
+    if (!R.length) return null;
+    const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    R.forEach(r => { r.s += crNz(u, 'pick') * sp; });
+    return R.reduce((a, r) => (r.s > a.s ? r : a));
+  };
   FD.crow = {
     id: 'crow', name: '크로우', role: 'warrior', color: '#6d28d9', title: '낫을 든 어둠의 추적자',
-    concept: '"어둠에 찢겨저 죽어라"',
+    concept: '\"어둠에 찢겨저 죽어라\"',
     stats: { hp: 980, mp: 230, aspd: 1.05, spd: 9.4, atk: 63, ap: 34, def: 28, res: 24, ten: 0.10, pen: 0.12, ls: 0.05, range: 6 },
     basic: { type: 'phys', atk: 1, ap: 0, proj: 'melee' }, ai: { front: true, threat: 0.9, style: { ult: 'open' } },
     tac: { act: ['rush'], fight: ['solo'], aim: ['back', 'weak'] },
@@ -303,33 +318,83 @@ looks: {
         '..........BBBBBBBBBBBB..........',
         '..........BBBBBBBBBBBB..........'],
             weapon: '4,-3,v;5,-3,v;21,-3,v;22,-3,v;4,-2,W;5,-2,W;21,-2,W;22,-2,W;2,-1,K;3,-1,W;4,-1,X;5,-1,x;6,-1,W;20,-1,W;21,-1,x;22,-1,X;23,-1,W;24,-1,K;25,-1,K;1,0,X;2,0,W;3,0,X;4,0,x;5,0,x;6,0,x;7,0,W;19,0,W;20,0,x;21,0,x;22,0,x;23,0,X;24,0,W;25,0,X;0,1,X;2,1,X;3,1,x;7,1,W;19,1,W;23,1,x;24,1,X;25,1,K;26,1,X;-1,2,x;2,2,x;3,2,K;6,2,x;7,2,x;19,2,x;20,2,x;24,2,x;25,2,K;27,2,x;2,3,K;3,3,K;7,3,v;19,3,v;24,3,K;25,3,K;2,4,g;3,4,K;24,4,g;25,4,K;2,5,K;3,5,K;24,5,K;25,5,K;2,6,K;3,6,K;24,6,K;25,6,K;2,7,K;3,7,K;24,7,K;25,7,K;2,8,g;3,8,K;24,8,g;25,8,K;2,9,K;3,9,K;24,9,K;25,9,K;2,10,K;3,10,K;24,10,K;25,10,K;2,17,K;3,17,K;24,17,K;25,17,K;2,18,K;3,18,K;24,18,K;25,18,K;2,19,K;3,19,K;24,19,K;25,19,K;2,20,g;3,20,K;24,20,g;25,20,K;2,21,K;3,21,K;24,21,K;25,21,K;2,22,K;3,22,K;24,22,K;25,22,K;2,23,K;3,23,K;24,23,K;25,23,K;2,24,g;3,24,K;24,24,g;25,24,K;2,25,K;3,25,K;24,25,K;25,25,K;2,26,K;3,26,K;24,26,K;25,26,K;2,27,K;3,27,K;24,27,K;25,27,K;2,28,x;3,28,x;24,28,x;25,28,x;2,29,x;24,29,x' },
-    passive: { name: '어둠의 흐름', desc: '기본 공격할 때마다 스킬 피해량이 5%씩 증가합니다(최대 10중첩). 스킬을 쓰면 초기화됩니다.',
-      init(b, u) { u.mem.n = 0; },
-      onBasic(b, u) { if (!b.has(u, 'hell')) u.mem.n = Math.min(10, u.mem.n + 1); },
-      skillMul(b, u) { return 1 + 0.05 * u.mem.n; },
-      onSkill(b, u, sk) { if (b.has(u, 'hell')) { u.mem.n = 10; return; } u.mem.n = sk.id === 'cr_s1' ? (u.mem.refund || 0) : 0; u.mem.refund = 0; },
-      tick(b, u) { if (b.has(u, 'hell')) u.mem.n = 10; u.gauge = { label: '어둠', val: u.mem.n, max: 10, color: '#a78bfa' }; } },
+    passive: { name: '어둠의 흐름', desc: '기본 공격할 때마다 스킬 피해량이 5%씩 증가합니다(최대 20중첩). 스킬을 쓰면 초기화됩니다(어둠파장은 소모한 중첩의 절반을 돌려받음).',
+      init(b, u) { u.mem.n = 0; u.mem.cc = CR.ch; u.mem.cn = 0; },
+      onBasic(b, u) { if (!b.has(u, 'hell')) u.mem.n = Math.min(CR.cap, u.mem.n + 1); },
+      skillMul(b, u) { return 1 + CR.per * u.mem.n; },
+      onSkill(b, u, sk) { if (b.has(u, 'hell')) { u.mem.n = CR.cap; return; } u.mem.n = sk.id === 'cr_s1' ? (u.mem.refund || 0) : 0; u.mem.refund = 0; },
+      onDealt(b, u, t, res, o) {                                              // 지옥의 추종자 중: 스킬·기본 공격마다 추가 마법 피해
+        if (!b.has(u, 'hell') || !o || o.crowEx || !(o.skill || o.basic) || !t || !t.alive) return;
+        b.deal(u, t, { type: 'magic', raw: b.raw(u, CR.hellRaw, 0, CR.hellAp), via: '지옥의 까마귀', splash: true, crowEx: true });
+      },
+      tick(b, u) {
+        const m = u.mem, hell = b.has(u, 'hell');
+        if (hell) u.mem.n = CR.cap;
+        if (crCc(u) < CR.ch) {                                                // 어둠파장 충전
+          if (!m.cn) m.cn = b.t + b.sec(CR.rech);
+          else if (b.t >= m.cn) { m.cc = crCc(u) + 1; m.cn = m.cc < CR.ch ? b.t + b.sec(CR.rech) : 0; }
+        }
+        if (m.wp && b.t >= m.wpEnd) { m.wp = null; m.wz = null; }             // 허상 무기가 사라짐
+        if (hell && m.baseR == null) { m.baseR = u.role.range; u.role.range = m.baseR + CR.hellRng; }
+        else if (!hell && m.baseR != null) { u.role.range = m.baseR; m.baseR = null; if (u.glow === '#7c3aed') u.glow = null; }
+        if (hell && b.t % 2 === 0) {                                          // 주변으로 발산되는 어둠 까마귀
+          const a = Math.random() * 6.283, d = 5 + Math.random() * 8, x = u.x + Math.cos(a) * d, y = u.y + Math.sin(a) * d;
+          b.emit({ type: 'beam', x1: u.x, y1: u.y, x2: x, y2: y, w: 1.2, color: '#4c1d95' }); if (b.t % 6 === 0) ring(b, x, y, 1.6, '#7c3aed');
+          if (b.t % 20 === 0) ring(b, u.x, u.y, 9 * CR.hellArea, '#6d28d9');
+        }
+        u.gauge = { label: '어둠 ' + m.n + ' · 장전 ' + crCc(u), val: m.n, max: CR.cap, color: hell ? '#c4b5fd' : '#a78bfa' };
+      } },
     skills: [
-      { id: 'cr_s1', stack: { self: u => u.mem.n, min: 4 }, name: '어둠파장', cost: 40, cd: 6, range: 26, sfx: 'nuke', desc: '어둠을 날려 직선상의 적에게 피해를 줍니다. 적중 시 소모한 중첩의 절반을 돌려받습니다.',
-        plan: foeIn(26),
+      { id: 'cr_s1', name: '어둠파장', cost: 40, cd: 0.6, range: 26, sfx: 'nuke', avail: (b, u) => crCc(u) > 0, desc: '어둠을 날려 직선상의 적에게 피해를 주고 둔화시킵니다. 2번까지 충전되어 연속으로 쓸 수 있고, 적중 시 소모한 중첩의 절반을 돌려받습니다. 쌓인 어둠이 클수록 피해가 크지만, 충전이 가득 차 있거나 급하면 기다리지 않고 씁니다.',
+        plan: (b, u, en) => {
+          const X = crX(b, u), foes = en.filter(e => !b.hidden(e)), ns = foes.filter(e => !e.struct), c = foes.filter(e => b.dist(u, e) <= CR.s1R * X); if (!c.length) return null;
+          const best = crPick(b, u, c, CR.s1R * X, e => { const ex = lineEnd(b, u, e, CR.line * X); return b.inLine(ns, u.x, u.y, ex.x, ex.y, CR.w * X).reduce((s, x) => s + crSit.val(x), 0) * 0.5; }); if (!best) return null;
+          const hpR = u.hp / u.maxHp, now = 1 + CR.per * u.mem.n, full = 1 + CR.per * CR.cap;
+          const urgency = crCc(u) >= CR.ch ? 1 : Math.max(Math.min(1, crSit.pressed(b, u, ns) * 0.5), 1 - hpR, best.e.hp < best.e.maxHp * 0.5 ? 0.6 : 0);      // 충전이 가득 차면 낭비하지 않음
+          return now / full * (1 + urgency) * (1 + crNz(u, 'combo') * 0.3) >= 1 ? { t: best.e } : null;                                            // 지금 쏘는 가치 vs 어둠을 더 쌓고 쏘는 가치
+        },
         cast(b, u, pl) {
-          const e = lineEnd(b, u, pl.t, 28); beam(b, u, e.x, e.y, 4, '#7c3aed');
-          const hs = b.inLine(b.foes(u), u.x, u.y, e.x, e.y, 4);
-          hs.forEach(x => hit(b, u, x, 'magic', b.raw(u, 38, 0.25, 0.75), '어둠파장', { path: true }));
-          u.mem.refund = hs.length ? Math.floor(u.mem.n / 2) : 0;
+          const X = crX(b, u), e = lineEnd(b, u, pl.t, CR.line * X); beam(b, u, e.x, e.y, CR.w * X, '#7c3aed');
+          const hs = b.inLine(b.foes(u), u.x, u.y, e.x, e.y, CR.w * X);
+          hs.forEach(x => { hit(b, u, x, 'magic', b.raw(u, 38, 0.25, 0.75), '어둠파장', { path: true }); if (x.alive && !x.struct) b.cc(u, x, 'slow', CR.slow, { amt: CR.slowAmt }); });
+          u.mem.refund = hs.length ? Math.floor(u.mem.n / 2) : 0; u.mem.cc = Math.max(0, crCc(u) - 1); if (!u.mem.cn) u.mem.cn = b.t + b.sec(CR.rech);
         } },
-      { id: 'cr_s2', name: '허상', cost: 45, cd: 9, range: 26, move: true, sfx: 'dash', desc: '무기를 던져 전방에 피해를 준 뒤, 무기가 있는 곳으로 순간이동하여 주변에 피해를 줍니다.',
-        plan: foeIn(26, 8),
+      { id: 'cr_s2', name: '허상', cost: 45, cd: 9, range: 26, move: true, sfx: 'dash', desc: '무기를 던져 직선상의 적에게 피해를 주고, 무기를 그 자리에 남깁니다. 잠시 안에 다시 시전하면 무기가 있는 곳으로 순간이동해 주변에 피해를 줍니다. 다시 시전할지는 순간이동의 이득(피해·위험 회피·접근)과 지금 자리의 가치를 비교해 정합니다.',
+        plan: (b, u, en) => {
+          const X = crX(b, u), foes = en.filter(e => !e.struct && !b.hidden(e)), c = foes.filter(e => { const d = b.dist(u, e); return d <= CR.s2R * X && d >= 8; }); if (!c.length) return null;
+          const best = crPick(b, u, c, CR.s2R * X, e => { const ex = lineEnd(b, u, e, CR.s2Len * X); return b.inLine(foes, u.x, u.y, ex.x, ex.y, 4 * X).reduce((s, x) => s + crSit.val(x), 0) * 0.4; }); return best ? { t: best.e } : null;
+        },
         cast(b, u, pl) {
-          const ox = u.x, oy = u.y, e = lineEnd(b, u, pl.t, 24); beam(b, u, e.x, e.y, 4, '#c4b5fd');
-          b.inLine(b.foes(u), ox, oy, e.x, e.y, 4).forEach(x => hit(b, u, x, 'phys', b.raw(u, 32, 0.75), '허상', { path: true }));
-          b.blink(u, e.x, e.y); ring(b, u.x, u.y, 8, '#7c3aed');
-          b.inCircle(b.foes(u), u.x, u.y, 8).forEach(x => hit(b, u, x, 'phys', b.raw(u, 22, 0.5), '허상', { splash: true }));
-        } }
+          const X = crX(b, u), ox = u.x, oy = u.y, e = lineEnd(b, u, pl.t, CR.s2Len * X); beam(b, u, e.x, e.y, 4 * X, '#c4b5fd');
+          b.inLine(b.foes(u), ox, oy, e.x, e.y, 4 * X).forEach(x => hit(b, u, x, 'phys', b.raw(u, 32, 0.75), '허상', { path: true }));
+          u.mem.wp = { x: e.x, y: e.y }; u.mem.wpEnd = b.t + b.sec(CR.win); ring(b, e.x, e.y, 3, '#a78bfa');
+          u.mem.wz = b.zone({ x: e.x, y: e.y, r: 3, dur: CR.win, owner: u, kind: 'fog', color: '#7c3aed', every: 0.5, onTick(z, bb) { if (!u.alive || !u.mem.wp) { z.until = bb.t; return; } ring(bb, z.x, z.y, 3, '#a78bfa'); } });
+          return { recast: CR.win };
+        },
+        recast: { move: true,
+          plan: (b, u, en) => {
+            const wp = u.mem.wp; if (!wp) return null;
+            const X = crX(b, u), rad = CR.s2Rad * X, foes = en.filter(e => !e.struct && !b.hidden(e)), hpR = u.hp / u.maxHp, rg = (u.role && u.role.range) || 6;
+            const go = foes.filter(e => b.dist(e, wp) <= rad).reduce((s, e) => s + crSit.val(e), 0);                             // 순간이동 폭발로 맞힐 가치
+            const stay = foes.filter(e => b.dist(u, e) <= rg + 2).reduce((s, e) => s + crSit.val(e), 0);                           // 지금 자리에서 계속 싸울 가치
+            const esc = Math.max(0, crSit.threat(b, u, foes) - crSit.threat(b, wp, foes)) * (1.2 - hpR);                           // 위험 회피 가치(체력이 낮을수록 큼)
+            const tg = u.target && u.target.alive ? u.target : null, gap = tg ? Math.max(0, b.dist(u, tg) - b.dist(wp, tg)) / CR.s2Len : 0;      // 표적에 가까워지는 가치
+            if ((go + esc + gap + 0.2) * (1 + crNz(u, 'combo') * 0.4) <= stay) return null;
+            const near = foes.reduce((a, e) => (!a || b.dist(e, wp) < b.dist(a, wp) ? e : a), null); return { t: near || tg };
+          },
+          cast(b, u) {
+            const wp = u.mem.wp, X = crX(b, u), rad = CR.s2Rad * X; u.mem.wp = null; if (u.mem.wz) { u.mem.wz.until = b.t; u.mem.wz = null; } if (!wp) return;
+            b.blink(u, wp.x, wp.y); ring(b, u.x, u.y, rad, '#7c3aed');
+            b.inCircle(b.foes(u), u.x, u.y, rad).forEach(x => hit(b, u, x, 'phys', b.raw(u, 30, 0.65), '허상 · 순간이동', { splash: true }));
+          } } }
     ],
-    ult: { id: 'cr_ult', name: '지옥의 추종자', cd: 36, range: 16, sfx: 'buff', desc: '8초간 중첩이 최대로 유지되고 스킬을 써도 사라지지 않습니다. 이 동안 피해를 주면 피해량에 비례해 체력을 회복합니다.',
+    ult: { id: 'cr_ult', name: '지옥의 추종자', cd: 36, range: 16, sfx: 'buff', desc: '8초간 주변으로 어둠 까마귀가 발산됩니다. 이 동안 어둠 중첩이 최대로 유지되고 스킬을 써도 사라지지 않으며, 이동속도·생명력 흡수·기본 공격 사거리·스킬 범위가 상승하고, 스킬이나 기본 공격마다 추가 마법 피해를 줍니다.',
       plan: anyIn(16),
-      cast(b, u) { u.mem.n = 10; b.buff(u, 'hell', 8, { name: '지옥의 추종자', add: { ls: 0.35 }, f: { hell: true } }); u.glow = '#7c3aed'; b.later(8, () => { if (!b.has(u, 'hell')) u.glow = null; }); } }
+      cast(b, u) {
+        u.mem.n = CR.cap; b.buff(u, 'hell', CR.hellDur, { name: '지옥의 추종자', add: { ls: CR.hellLs }, mul: { spd: CR.hellSpd }, f: { hell: true } }); u.glow = '#7c3aed';
+        ring(b, u.x, u.y, 12, '#6d28d9'); ring(b, u.x, u.y, 7, '#a78bfa');
+        for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, x = u.x + Math.cos(a) * 12, y = u.y + Math.sin(a) * 12; b.emit({ type: 'beam', x1: u.x, y1: u.y, x2: x, y2: y, w: 1.6, color: '#4c1d95' }); ring(b, x, y, 2, '#7c3aed'); }
+      } }
   };
 
   /* ================= 4. 검성 ================= */

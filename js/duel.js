@@ -11,7 +11,8 @@ if (!CONFIG.duelOfficer) { console.error('[duel] duel-officer.js 를 duel.js 보
 
 CONFIG.duel = {
   key: 'cosmic_duel_2v2_v1',
-  rule: { duel: true, pure: true, arenaScale: [0.7, 0.8], maxTicks: 2400, gap: 30, spread: 13, protect: 2.5, ultMul: 1.8, ultStart: 0.4, respawn: { base: 5, perDeath: 0.5, max: 9, protect: 2.5, overtime: 20 } },     // respawn = 부활제(킬 점수제 · 동점이면 연장) — 이 항목을 지우면 전멸전 · pure = true 면 전술·선수 성향·폼/멘탈 영향 없이 캐릭터 스킬·스탯만으로 전투(false 로 두면 AI 전술을 적용) · arenaScale = 맵 크기 비율 [가로, 세로] (1이면 리그와 같은 크기 · 작을수록 좁은 맵, 시작 간격 gap/spread 도 같은 비율로 줄어듦) · maxTicks 2400 = 120초(시간 종료 시 남은 체력 비율로 승패) · ultMul 궁극기 충전 배율(1=리그와 동일) · ultStart 시작 게이지 비율
+  rule: { duel: true, pure: true, healMul: 0.7, arenaScale: [0.7, 0.8], maxTicks: 2400, gap: 30, spread: 13, protect: 2.5, ultMul: 1.8, ultStart: 0.4, respawn: { base: 5, perDeath: 0.5, max: 9, protect: 2.5, overtime: 20 } },     // respawn = 부활제(킬 점수제 · 동점이면 연장) — 이 항목을 지우면 전멸전 · pure = true 면 전술·선수 성향·폼/멘탈 영향 없이 캐릭터 스킬·스탯만으로 전투(false 로 두면 AI 전술을 적용) · arenaScale = 맵 크기 비율 [가로, 세로] (1이면 리그와 같은 크기 · 작을수록 좁은 맵, 시작 간격 gap/spread 도 같은 비율로 줄어듦) · maxTicks 2400 = 120초(시간 종료 시 남은 체력 비율로 승패) · ultMul 궁극기 충전 배율(1=리그와 동일) · ultStart 시작 게이지 비율 · healMul 캐릭터가 주는 치유량 배율(0.7 = 30% 감소 · 1 이면 규칙 해제 · 대전과 균열침공 공통 · 생명력 흡수 포함, 자연 회복은 제외)
+  riftRule: { respawn: null, maxTicks: 7200 },                             // 균열침공 전용(대전 규칙 위에 덮어씀): respawn 없음 = 부활 없는 전멸전(한 듀오가 모두 쓰러지면 종료) · maxTicks = 시간 제한이 아니라 무한 대치 방지용 안전장치(7200틱 = 6분, 넘으면 남은 체력이 많은 쪽이 승리 · 동률이면 실패)
   ring: { start: 900, end: 3600, min: 0.35 },                              // 경기장 축소: start 틱부터 줄어들어 end 틱에 처음 반지름의 min 배가 됨 (20틱 = 1초)
   aiLevel: 'hard',                                                          // 양 팀 전술 생성 수준(easy/normal/hard/master) — 양쪽 동일
   cand: 7,                                                                // 대전 후보 수 (내가 먼저 1명을 고르면 나머지 3명은 AI가 같은 후보에서 고름)
@@ -104,6 +105,7 @@ CONFIG.duel = {
 
 const Duel = (() => {
   const C = CONFIG.duel, FD = id => CONFIG.fighters[id], $ = s => document.querySelector(s);
+  const healCut = () => Math.max(0, Math.round((1 - (C.rule.healMul == null ? 1 : C.rule.healMul)) * 100));          // 치유량 감소 규칙(%) — 0 이면 규칙 없음
   const pick1 = a => a[Math.floor(Math.random() * a.length)];
   const snd = (n, o) => { try { Sound.play(n, o); } catch (e) { /* 소리 없음 */ } };
   const bgm = n => { try { Sound.bgm(n); } catch (e) { /* 소리 없음 */ } };
@@ -612,9 +614,9 @@ const Duel = (() => {
     const g = gifNow(); if (!g || !gifOk() || gifBlob[g.key]) return;
     fetch(g.url).then(r => (r.ok ? r.blob() : (gifBad[g.key] = 1, null))).then(b => { if (b) gifBlob[g.key] = b; }).catch(() => { /* 미리받기 실패는 무시 */ });
   }
-  async function playGif() {
+  async function playGif(tgt) {
     const g = gifNow(); if (!g || !gifOk() || gifBusy) return;
-    const img = $('.dh-fig img'); if (!img) return;
+    const img = tgt || $('.dh-fig img'); if (!img) return;
     gifBusy = true;
     const png = img.getAttribute('src'), fig = img.parentNode, src = await gifSrc(g);
     if (!src) { gifBusy = false; return; }
@@ -721,7 +723,7 @@ const Duel = (() => {
     const h = D.h.filter(x => x.srv === srv.id).slice(0, 12);
     return h.length ? `<div class="dl-hist">${h.map(x => `<div class="dl-hrow ${x.w === 0 ? 'win' : x.w === 1 ? 'lose' : 'draw'}"><b>${x.w === 0 ? '승' : x.w === 1 ? '패' : '무'}</b>${duoImgs(x.a)}<em>vs</em>${duoImgs(x.b)}<small>${esc(x.rk || '')}</small><time>${new Date(x.t).toLocaleDateString('ko-KR')}</time></div>`).join('')}</div>` : '<p class="empty glass panel">이 서버의 전적이 아직 없어요.</p>';
   }
-  const guidePane = () => `<div class="dh-rules">${[['🎮', '내 선수가 먼저 고르기', `후보 ${C.cand}명 중 한 명을 먼저 고르면 동료 AI가 이어서 골라요. 상대 팀은 자기들 후보로 따로 고르고, 서로의 조합은 전투 시작 때 공개돼요`], ['🧠', '랭크에 맞는 AI', '동료와 상대는 이 서버 티어 수준이에요. 가끔 트롤을 만나거나, 티어에 안 맞는 고수가 동료가 되기도 해요'], ['🏆', '승급전 · 강등전', '이기면 RP가 오르고, 티어 경계에서는 3판 2선승 승급전이 열려요. 최하 구간에서 RP가 바닥나면 강등전이 열려요'], ['🎖', '담당관과 가까워지기', '여러 서버에서 랭크를 올릴수록 담당관과 가까워져요 — 조건은 구단 관리에서만 확인할 수 있어요']].map(([i, t, d]) => `<div class="dh-rule"><i>${i}</i><b>${t}</b><small>${d}</small></div>`).join('')}</div>`;
+  const guidePane = () => `<div class="dh-rules">${[['🎮', '내 선수가 먼저 고르기', `후보 ${C.cand}명 중 한 명을 먼저 고르면 동료 AI가 이어서 골라요. 상대 팀은 자기들 후보로 따로 고르고, 서로의 조합은 전투 시작 때 공개돼요`], ['🧠', '랭크에 맞는 AI', '동료와 상대는 이 서버 티어 수준이에요. 가끔 트롤을 만나거나, 티어에 안 맞는 고수가 동료가 되기도 해요'], ['🏆', '승급전 · 강등전', '이기면 RP가 오르고, 티어 경계에서는 3판 2선승 승급전이 열려요. 최하 구간에서 RP가 바닥나면 강등전이 열려요'], ['🎖', '담당관과 가까워지기', '여러 서버에서 랭크를 올릴수록 담당관과 가까워져요 — 조건은 구단 관리에서만 확인할 수 있어요'], ...(C.rule.healMul < 1 ? [['🩹', `치유량 ${Math.round((1 - C.rule.healMul) * 100)}% 감소`, '2대2 대전·균열침공 공통 규칙 — 캐릭터가 주는 치유량이 줄어들어요']] : [])].map(([i, t, d]) => `<div class="dh-rule"><i>${i}</i><b>${t}</b><small>${d}</small></div>`).join('')}</div>`;
   function pSlot(key) {
     const v = S.vs, p = v.players[key], id = v.picks[key], hid = key === 'a' || key === 'b', f = !hid && id && FD(id), R = f && roleOf(id), mine = key === 'me', team = mine || key === 'mate' ? 0 : 1;
     const now = v.phase === 'pick' ? mine : v.phase === 'ai' && v.next === key;
@@ -735,7 +737,7 @@ const Duel = (() => {
     return `<div class="dl-lobby"><section class="dl-lt t0"><header>내 팀</header><div>${pSlot('me')}${pSlot('mate')}</div></section><div class="dl-lvs"><i></i><b>VS</b><i></i></div><section class="dl-lt t1"><header>상대 팀</header><div>${pSlot('a')}${pSlot('b')}</div></section></div>
       <div class="dl-candhead"><b>후보 ${v.cand.length}명</b><small>${v.phase === 'pick' ? '먼저 한 명을 고르세요 — 상대는 우리 조합을 모른 채 고릅니다' : v.phase === 'ai' ? '다른 플레이어들이 고르는 중…' : '모든 픽이 끝났어요 — 상대 조합은 전투가 시작되면 공개돼요'}</small></div>
       <div class="dl-grid dl-cand">${tiles}</div>
-      <div class="dl-startbar"><div class="dl-startinfo"><b>${ready ? '전투 준비 완료' : '픽 진행 중'}</b><small>전투 시작과 ${Math.round(C.aug.at * CONFIG.battle.tickMs / 1000)}초에 증강 선택 · 제한 ${Math.round(C.rule.maxTicks * CONFIG.battle.tickMs / 60000)}분</small></div><button class="btn primary big dl-go" data-duel="start" ${ready ? '' : 'disabled'}>⚔ 전투 시작</button></div>`;
+      <div class="dl-startbar"><div class="dl-startinfo"><b>${ready ? '전투 준비 완료' : '픽 진행 중'}</b><small>전투 시작과 ${Math.round(C.aug.at * CONFIG.battle.tickMs / 1000)}초에 증강 선택 · 제한 ${Math.round(C.rule.maxTicks * CONFIG.battle.tickMs / 60000)}분${healCut() ? ` · 🩹 치유량 ${healCut()}% 감소` : ''}</small></div><button class="btn primary big dl-go" data-duel="start" ${ready ? '' : 'disabled'}>⚔ 전투 시작</button></div>`;
   }
   function rkRecapHTML() {
     const R = S.rk; if (!R) return '';
@@ -773,7 +775,7 @@ const Duel = (() => {
     const R = D.rift, run = R.cur, cfg = RC();
     if (!run) {
       const L = R.last, why = L ? ({ clear: `${cfg.floors}층 돌파!`, dead: '목숨을 모두 잃었어요', quit: '도중에 포기했어요' }[L.reason]) : '';
-      const rules = [['❤️', `목숨 ${cfg.lives}개`, '패배하면 1개 감소하고 같은 층에 재도전'], ['🎁', `${cfg.lifeEvery}층마다 목숨 +1`, `최대 ${cfg.lives}개 · ${cfg.bossEvery}층마다 보스층`], ['📜', '층마다 새 규칙', '역할 출전 금지 · 필수 같은 제약이 매 층 바뀌어요'], ['🔒', '한 층 재정비', '직전 층에 나간 두 명은 다음 층 출전 불가'], ['🔎', '적 조합 공개', '조합을 보고 내 듀오를 짭니다 · 데이터가 쌓이면 상성 힌트']];
+      const rules = [['❤️', `목숨 ${cfg.lives}개`, '패배하면 1개 감소하고 같은 층에 재도전'], ['🎁', `${cfg.lifeEvery}층마다 목숨 +1`, `최대 ${cfg.lives}개 · ${cfg.bossEvery}층마다 보스층`], ['📜', '층마다 새 규칙', '역할 출전 금지 · 필수 같은 제약이 매 층 바뀌어요'], ['⚔', '전멸전 · 시간 제한 없음', '부활 없이 한 듀오가 모두 쓰러지면 끝나요'], ['🔒', '한 층 재정비', '직전 층에 나간 두 명은 다음 층 출전 불가'], ['🔎', '적 조합 공개', '조합을 보고 내 듀오를 짭니다 · 데이터가 쌓이면 상성 힌트']].concat(C.rule.healMul < 1 ? [['🩹', `치유량 ${Math.round((1 - C.rule.healMul) * 100)}% 감소`, '2대2 공통 규칙 — 캐릭터가 주는 치유량이 줄어들어요']] : []);
       return `<div class="dh-rules">${rules.map(([i, t, d]) => `<div class="dh-rule"><i>${i}</i><b>${t}</b><small>${d}</small></div>`).join('')}</div>
         ${L ? `<div class="dh-last"><b>지난 침공</b><span>${L.cleared}층 돌파 · ${why}</span></div>` : ''}
         <div class="dh-cta"><p>적 능력치는 층이 깊어져도 그대로예요. 조합 싸움에 집중해요.</p><button class="btn primary big dl-go" data-duel="rstart">⛏ 침공 시작</button></div>`;
@@ -847,26 +849,26 @@ const Duel = (() => {
     return `<div class="dl-vcard t${t}">${ids.map(id => { const f = FD(id), R = roleOf(id); return `<div class="dl-vf" style="--ec:${f.color}">${sprite(id, 'big')}<b>${esc(f.name)}</b><small style="color:${R.color}">${R.icon} ${R.name}</small></div>`; }).join('')}</div>`;
   }
   function fightHTML() {
-    const duos = S.duos, o = C.officer, mob = window.innerWidth < 720, w = mob ? 720 : 1120, h = mob ? 600 : 640;
+    const duos = S.duos, o = C.officer, mob = window.innerWidth < 720, w = mob ? 720 : 1120, h = mob ? 600 : (S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined' ? 720 : 640);
     const pk = key2(duos[0]) + '>' + key2(duos[1]), pvr = (D.pv[key2(duos[0])] || {})[key2(duos[1])];
     const run = D.rift.cur, rift = S.game === 'rift' && run, m = rift ? riftMul(run.floor) : null;
     const note = rift ? `지하 ${run.floor}층${riftBoss(run.floor) ? ' · 보스층' : ''} ${[m.hp, m.atk, m.def].some(x => Math.abs(x - 1) > 0.001) ? ` — 적 체력 ${up(m.hp)} · 공격 ${up(m.atk)} · 방어 ${up(m.def)}` : ''}` : pvr ? `이 조합 대결 기록 ${pvr[0]}전 ${pvr[1]}승` : '이 조합끼리는 첫 대결';
-    const foeName = rift ? '균열 듀오' : S.rk ? '상대 팀' : '상대 듀오';
+    const foeName = rift ? '균열 듀오' : S.rk ? '상대 팀' : '상대 듀오', live = !!(S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined');
     const card = (t, i) => { const id = duos[t][i], f = FD(id); return `<div class="dl-fc t${t}" data-uid="${t}-${i}" data-duel="ult" style="--ec:${f.color}"><span class="dl-pt">${sprite(id)}<b class="dl-rez"></b></span><div class="dl-fc-b"><b>${esc(f.name)}</b><span class="dl-hp"><i></i><em>-</em></span><span class="dl-mp"><i></i></span><span class="dl-ul"><i></i><em>궁극기</em></span></div><i class="dl-ko">KO</i></div>`; };
     return `<section class="dl dl-fight">
-      <div class="dl-bar glass"><div class="dl-bt t0">${duos[0].map(i => sprite(i)).join('')}<b>${S.rk && S.game === 'versus' ? '내 팀' : '내 듀오'}</b></div><div class="dl-clock"><div class="dl-kscore"><b class="t0" id="dlK0">0</b><i>KILLS</i><b class="t1" id="dlK1">0</b></div><b id="dlClock">2:00</b><small>제한시간 · 킬 많은 팀 승리</small></div><div class="dl-bt t1"><b>${foeName}</b>${duos[1].map(i => sprite(i)).join('')}</div></div>
+      <div class="dl-bar glass"><div class="dl-bt t0">${duos[0].map(i => sprite(i)).join('')}<b>${S.rk && S.game === 'versus' ? '내 팀' : '내 듀오'}</b></div><div class="dl-clock"><div class="dl-kscore"><b class="t0" id="dlK0">0</b><i>KILLS</i><b class="t1" id="dlK1">0</b></div><b id="dlClock">${rift ? '0:00' : '2:00'}</b><small>${rift ? '경과 시간 · 한 팀이 전멸하면 종료' : '제한시간 · 킬 많은 팀 승리'}${healCut() ? ` · 🩹 치유 -${healCut()}%` : ''}</small></div><div class="dl-bt t1"><b>${foeName}</b>${duos[1].map(i => sprite(i)).join('')}</div></div>
       ${S.game === 'versus' ? `<div class="dl-augrow" id="dlAugs">${augRowHTML()}</div>` : ''}
-      <div class="dl-arena">
+      <div class="dl-arena${live ? ' live' : ''}">
       <div class="dl-stage glass" style="aspect-ratio:${w}/${h}"><canvas id="duelCv"></canvas>
         <div class="dl-ticker" id="dlTick"></div>
-        <div class="dl-intro ${S.intro ? '' : 'off'}" id="dlIntro"><div class="dl-intro-in"><div class="dl-vs-row">${vsCard(duos[0], 0)}<div class="dl-vsmark">VS</div>${vsCard(duos[1], 1)}</div><p class="dl-note">${note}</p><button class="btn primary big" data-duel="begin">전투 개시</button></div></div></div>
-        <div class="dl-cards"><div class="dl-side t0">${card(0, 0)}${card(0, 1)}</div><div class="dl-side t1">${card(1, 0)}${card(1, 1)}</div></div></div>
+        <div class="dl-intro ${S.intro ? '' : 'off'}" id="dlIntro"><div class="dl-intro-in"><div class="dl-vs-row">${vsCard(duos[0], 0)}<div class="dl-vsmark">VS</div>${vsCard(duos[1], 1)}</div><p class="dl-note">${note}</p>${healCut() ? `<p class="dl-note warn">🩹 이 경기는 치유량 ${healCut()}% 감소 — 치유 스킬과 생명력 흡수가 모두 줄어들어요</p>` : ''}<button class="btn primary big" data-duel="begin">전투 개시</button></div></div></div>
+        <div class="dl-cards"><div class="dl-side t0">${card(0, 0)}${live ? DuelChat.chatHTML() : ''}${card(0, 1)}</div><div class="dl-side t1">${card(1, 0)}${live ? DuelChat.officerHTML({ name: officerName(), pic: officerPic(), gif: gifOk() }) : ''}${card(1, 1)}</div></div></div>
       <div class="dl-ctrl glass"><button class="btn" data-duel="pause" id="dlPause" disabled>일시정지</button>${[1, 2, 4].map((s, i) => `<button class="btn dl-spd ${i === 0 ? 'on' : ''}" data-duel="speed" data-s="${s}">${s}x</button>`).join('')}<button class="btn" data-duel="auto" id="dlAuto">궁극기 ${D.auto ? '자동' : '수동'}</button></div>
       <p class="dl-hint">${D.auto ? '궁극기는 AI가 알아서 씁니다. 수동으로 바꾸면 내 파이터 카드를 눌러 직접 발동해요.' : '궁극기가 준비되면 내 파이터 카드를 눌러 발동하세요.'}</p></section>`;
   }
   function hud(b) {
-    battleRef = b;
-    const c = $('#dlClock'); if (c) c.textContent = b.clockText();
+    battleRef = b; if (S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined') DuelChat.frame(b);
+    const c = $('#dlClock'); if (c) { const el = Math.floor(b.t * CONFIG.battle.tickMs / 1000); c.textContent = b.dr ? b.clockText() : `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`; }          // 전멸전(균열침공)은 경과 시간
     const K = [0, 0]; b.units.forEach(u => { if (u.team < 2 && !u.struct) K[u.team] += u.kills || 0; });
     [0, 1].forEach(t => { const e = $('#dlK' + t); if (e && e.textContent !== String(K[t])) { e.textContent = K[t]; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } });
     document.querySelectorAll('.dl-fc').forEach(el => {
@@ -876,7 +878,7 @@ const Duel = (() => {
       el.querySelector('.dl-hp i').style.width = hp * 100 + '%'; el.querySelector('.dl-hp em').textContent = Math.ceil(u.hp);
       el.querySelector('.dl-hp').classList.toggle('low', hp < 0.3); el.querySelector('.dl-mp i').style.width = mp * 100 + '%';
       el.querySelector('.dl-ul i').style.width = up * 100 + '%'; el.querySelector('.dl-ul em').textContent = rdy ? '궁극기 준비!' : '궁극기';
-      const rz = !u.alive && u.respawnAt > b.t ? Math.ceil((u.respawnAt - b.t) * CONFIG.battle.tickMs / 1000) : 0;
+      const rz = b.dr && !u.alive && u.respawnAt > b.t ? Math.ceil((u.respawnAt - b.t) * CONFIG.battle.tickMs / 1000) : 0;
       el.classList.toggle('rz', rz > 0); el.querySelector('.dl-rez').textContent = rz || '';
       el.classList.toggle('dead', !u.alive); el.classList.toggle('rdy', rdy && el.classList.contains('t0') && !D.auto);
     });
@@ -891,9 +893,10 @@ const Duel = (() => {
   function mountFight() {
     const cv = $('#duelCv'); if (!cv) return;
     const mob = window.innerWidth < 720;
-    Arena.mount(cv, { duel: true, w: mob ? 720 : 1120, h: mob ? 600 : 640 });
+    Arena.mount(cv, { duel: true, w: mob ? 720 : 1120, h: mob ? 600 : (S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined' ? 720 : 640) });
     Arena.prepare(S.teams || mkTeams(S.duos, S.lv), Object.assign({}, S.rule || C.rule), { hud, log: ticker, end: res => finish(res), ult: id => Arena.castUlt(id), aug: onAugTime }, { manual: [!D.auto, false] });
     Arena.setSpeed(1);
+    if (S.rk && S.game === 'versus' && typeof DuelChat !== 'undefined') { const P = S.rk.players; DuelChat.start({ players: [[P.me, P.mate], [P.a, P.b]], stage: stageNo() }); preGif(); }
   }
 
   /* ---------- 증강: 선택창 · 보유 표시 ---------- */
@@ -953,6 +956,7 @@ const Duel = (() => {
   }
 
   function finish(res) {
+    if (typeof DuelChat !== 'undefined') DuelChat.stop();
     if (S.game === 'rift') return riftFinish(res);
     closeAug();
     S.vs = null;
@@ -1089,7 +1093,7 @@ const Duel = (() => {
     rgo() {
       const run = D.rift.cur; if (!run || S.rp.length !== 2) return;
       const bad = riftRules(run).find(r => !ruleOk(r, S.rp)); if (bad) { UI.toast(`층 규칙을 맞춰주세요: ${ruleText(bad)}`, 'warn'); return; }
-      S.game = 'rift'; S.teams = null; S.rk = null; S.duos = [S.rp.slice(), run.enemy.slice()]; S.rule = Object.assign({}, C.rule, { foe: riftMul(run.floor) }); S.lv = [C.aiLevel, riftAI(run.floor)];
+      S.game = 'rift'; S.teams = null; S.rk = null; S.duos = [S.rp.slice(), run.enemy.slice()]; S.rule = Object.assign({}, C.rule, C.riftRule, { foe: riftMul(run.floor) }); S.lv = [C.aiLevel, riftAI(run.floor)];
       S.stage = 'fight'; S.intro = true; S.res = null; UI.go('duel'); window.scrollTo(0, 0);
     },
     rnext() { S.stage = 'lobby'; S.tab = 'rift'; S.enter = true; const r = D.rift.cur; if (r && riftBoss(r.floor)) S.say = officerLine('riftBoss'); UI.go('duel'); window.scrollTo(0, 0); },
@@ -1127,6 +1131,8 @@ const Duel = (() => {
     poke() { const st = stageUL(), sec = (st && st.lines && st.lines.secret) || []; sayTo(sec.length && Math.random() < 0.3 ? pick1(sec) : officerLine(greetKind(), D.me.streak)); },
     dtab(el) { S.dtab = el.dataset.k; refresh(); }, dsort(el) { S.dsort = el.dataset.k; refresh(); }, dsel(el) { S.dsel = el.dataset.id; refresh(); },
     wipe() { if (confirm('2대2 투기장의 전적·조합·상성·균열침공 기록을 모두 지울까요? (리그 데이터는 그대로입니다)')) { const sk = D.ou && D.ou.sk; D = blank(); if (sk) D.ou.sk = sk; save(); refresh(); } },          // 돈 주고 산 사진은 남김
+    ofgif(el) { playGif(el.querySelector('img')); },
+    cemo(el) { if (typeof DuelChat !== 'undefined') DuelChat.emote(el.dataset.e); },
     begin() { S.intro = false; const el = $('#dlIntro'); if (el) el.classList.add('off'); if (S.game === 'versus' && battleRef && battleRef.augOn) openAug(0); else startFight(); },
     pause(el) { const on = el.dataset.on !== '1'; el.dataset.on = on ? '1' : ''; Arena.setPaused(on); el.textContent = on ? '계속' : '일시정지'; },
     speed(el) { Arena.setSpeed(Number(el.dataset.s)); document.querySelectorAll('.dl-spd').forEach(b => b.classList.toggle('on', b === el)); },

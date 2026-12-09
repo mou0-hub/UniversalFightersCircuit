@@ -785,11 +785,45 @@ const Arena = (() => {
     ctx.restore();
   }
 
+  /* ---------- 3대3 카메라: 싸움이 벌어지는 곳으로 확대 · 시점 이동 (2대2 투기장과 같은 방식) ----------
+     CONFIG.battle.cam 으로 조절: on(끄면 예전처럼 맵 전체) · mode 'fight' = 가장 가까이 맞붙은 적끼리와 그 주변 유닛에 맞춤 / 'all' = 살아 있는 유닛 전부 · zmax 최대 확대 · pad 유닛 둘레 여유 · minW/minH 최소 화면 크기(맵 단위) · focus 맞붙은 곳 주변 몇 칸까지 함께 비출지 · follow 따라가는 속도(0~1) */
+  const CAMC = () => Object.assign({ on: true, mode: 'fight', zmax: 1.6, pad: 40, minW: 90, minH: 60, focus: 40, follow: 0.07 }, (CONFIG.battle && CONFIG.battle.cam) || {});
+  function camBox(alpha, C) {
+    const us = battle.units.filter(u => !u.struct && u.alive && !battle.gone(u) && u.team <= 2); if (!us.length) return null;
+    const pos = u => ({ x: lerp(u.px, u.x, alpha), y: lerp(u.py, u.y, alpha) });
+    let set = us;
+    if (C.mode === 'fight') {
+      let best = null, bd = 1e9;
+      for (const p of us) if (p.team === 0) for (const q of us) if (q.team === 1) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < bd) { bd = d; best = [p, q]; } }
+      if (best) { const cx = (best[0].x + best[1].x) / 2, cy = (best[0].y + best[1].y) / 2; set = us.filter(u => Math.hypot(u.x - cx, u.y - cy) <= C.focus + bd / 2); }
+    }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    set.forEach(u => { const q = pos(u); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+    return { x0, y0, x1, y1 };
+  }
+  /* 카메라를 한 걸음 옮기고, 확대 중이면 true — 이때 맵 영역만 잘라서 확대해 그림 */
+  function stepCam(alpha) {
+    const A = AR(), C = CAMC(); if (!C.on) { cam = null; return false; }
+    let tx = A.w / 2, ty = A.h / 2, tz = 1; const b = camBox(alpha, C);
+    if (b) { const vw = Math.max(C.minW, b.x1 - b.x0 + C.pad), vh = Math.max(C.minH, b.y1 - b.y0 + C.pad); tz = clamp(Math.min(A.w / vw, A.h / vh), 1, C.zmax); tx = (b.x0 + b.x1) / 2; ty = (b.y0 + b.y1) / 2; }
+    if (!cam) cam = { x: A.w / 2, y: A.h / 2, z: 1 };
+    const k = fast ? 1 : C.follow; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
+    const hw = A.w / (2 * cam.z), hh = A.h / (2 * cam.z); cam.x = clamp(cam.x, hw, A.w - hw); cam.y = clamp(cam.y, hh, A.h - hh);
+    return cam.z > 1.004;
+  }
+
   function render(alpha, t) {
     if (battle && battle.duel) return renderDuel(alpha, t);
     if (!staticCv) staticCv = buildStatic();
     ctx.drawImage(staticCv, 0, 0);
     if (!battle) return;
+    const zoomed = stepCam(alpha);
+    if (zoomed) {          // 맵 영역만 확대: 배경(바닥·도로)을 같은 배율로 다시 깔고 그 위에 유닛·효과를 그림
+      const A = AR(), fw = A.w * SC, fh = A.h * SC;
+      ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, PAD.t, fw, fh); ctx.clip();
+      ctx.translate(PAD.l + fw / 2, PAD.t + fh / 2); ctx.scale(cam.z, cam.z); ctx.translate(-(PAD.l + cam.x * SC), -(PAD.t + cam.y * SC));
+      ctx.drawImage(staticCv, 0, 0);
+    }
     ctx.save(); ctx.translate(PAD.l, PAD.t);
     drawMapGround(t);
     drawZones(t);
@@ -798,6 +832,7 @@ const Arena = (() => {
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     drawFx(t);
     ctx.restore();
+    if (zoomed) ctx.restore();
     drawScore();
     drawSide(t);
   }

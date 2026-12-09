@@ -396,7 +396,7 @@
   FD.press = {
     id: 'press', name: '프레스', role: 'hunter', color: '#fde047', title: '빛의 포를 쓰는 천계전사',
     concept: '"신성한 빛! 어둠 척결!"',
-    stats: { hp: 710, mp: 300, aspd: 0.95, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 22, crit: 0.10, critDmg: 1.5 },
+    stats: { hp: 710, mp: 300, aspd: 0.95, spd: 8.2, atk: 54, ap: 40, def: 16, res: 17, ten: 0.05, pen: 0.10, ls: 0, range: 23, crit: 0.10, critDmg: 1.5 },
     basic: { type: 'phys', atk: 0.8, ap: 0.4, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 0.9, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'near'] },
   look: { res: 2, pal: { w: '#f8fafc', W: '#cbd5e1', v: '#94a3b8', l: '#fef9c3', y: '#fde047', Y: '#f59e0b', G: '#b45309', g: '#fbbf24', h: '#fde68a', H: '#eab308', s: '#f2c9a0', S: '#c98f5f', a: '#fde1c4', c: '#67e8f9', C: '#0891b2', k: '#475569', b: '#92400e', K: '#1e293b' },
@@ -468,7 +468,7 @@
   FD.jade = {
     id: 'jade', name: '제이드', role: 'hunter', color: '#22d3ee', title: '사이버네틱 진압대',
     concept: '"제이드 진압기동 출격대기."',
-    stats: { hp: 690, mp: 200, aspd: 1.15, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 22, crit: 0.15, critDmg: 1.5 },
+    stats: { hp: 690, mp: 200, aspd: 1.15, spd: 7.8, atk: 52, ap: 0, def: 14, res: 18, ten: 0.05, pen: 0.12, ls: 0, range: 25, crit: 0.15, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 0.95, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry'] },
     look: { res: 2,
@@ -618,7 +618,7 @@
   FD.biomachine = {
     id: 'biomachine', name: '바이오머신', role: 'hunter', color: '#f97316', title: '비밀기업 전투개체',
     concept: '"살상모드 가동."',
-    stats: { hp: 820, mp: 200, aspd: 1.0, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 13, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 820, mp: 200, aspd: 1.0, spd: 8.0, atk: 56, ap: 20, def: 20, res: 21, ten: 0.10, pen: 0.08, ls: 0.1, range: 19, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { kite: 5, threat: 1.1, style: { ult: 'open' } },
     tac: { act: ['basic', 'rush'], fight: ['coop'], pos: ['front', 'none'] },
     look: { pal: { o: '#ea580c', O: '#9a3412', g: '#64748b', G: '#334155', r: '#ef4444', k: '#0f172a', y: '#facc15', w: '#e2e8f0' },
@@ -687,7 +687,7 @@
   FD.frost = {
     id: 'frost', name: '프로스트', role: 'hunter', color: '#67e8f9', title: '얼음 결정의 사수',
     concept: '"더이상 우리를 괴롭히지 마!!"',
-    stats: { hp: 740, mp: 260, aspd: 1.0, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 18, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 260, aspd: 1.0, spd: 7.8, atk: 50, ap: 20, def: 12, res: 11, ten: 0, pen: 0.08, ls: 0, range: 21, crit: 0.05, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['near', 'weak'] },
     look: {
@@ -773,7 +773,7 @@
   FD.shining = {
     id: 'shining', name: '샤이닝', role: 'hunter', color: '#fde047', title: '빛을 다루는 천계의 고위천사',
     concept: '"감히 누가 이 위대한 힘에 대적하는가?"',
-    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 13, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.0, atk: 40, ap: 56, def: 14, res: 22, ten: 0, pen: 0.08, ls: 0, range: 22, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { pal: { g: '#fcd34d', G: '#f59e0b', w: '#f8fafc', W: '#cbd5e1', s: '#fde4d0', y: '#fef08a', e: '#38bdf8' },
@@ -972,7 +972,7 @@
   FD.itrain = {
     id: 'itrain', name: '이트레인', role: 'hunter', color: '#22d3ee', title: '외계 전투구체',
     concept: '"공허가 부른다..."',
-    stats: { hp: 740, mp: 280, aspd: 1.0, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 15, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 740, mp: 280, aspd: 1.0, spd: 7.5, atk: 48, ap: 40, def: 20, res: 14, ten: 0, pen: 0.08, ls: 0, range: 23, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.5, ap: 0.5, proj: 'bolt' }, ai: { backline: true, kite: 11, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['support', 'coop'], pos: ['cover'], aim: ['near', 'carry'] },
     look: { pal: { m: '#475569', M: '#1e293b', p: '#7c3aed', P: '#a78bfa', e: '#22d3ee', E: '#ecfeff', g: '#4ade80' },
@@ -1032,7 +1032,7 @@
   FD.grainger = {
     id: 'grainger', name: '그레인져', role: 'hunter', color: '#a855f7', title: '어둠에 잠식된 궁수',
     concept: '"모든것을 끝내고 돌아갈게..."',
-    stats: { hp: 730, mp: 230, aspd: 1.05, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 24, crit: 0.12, critDmg: 1.6 },
+    stats: { hp: 730, mp: 230, aspd: 1.05, spd: 8.2, atk: 60, ap: 0, def: 15, res: 15, ten: 0, pen: 0.15, ls: 0.06, range: 25, crit: 0.12, critDmg: 1.6 },
     basic: rangedBasic, ai: { backline: true, kite: 14, threat: 1.05, style: { ult: 'finish' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'solo'], pos: ['cover'], aim: ['carry', 'weak'] },
     look: { pal: { h: '#1f1b2e', H: '#3b2a5a', s: '#cbd5e1', e: '#a855f7', b: '#4c1d95', B: '#7c3aed', t: '#e9d5ff', k: '#0a0612', c: '#2e1065', C: '#4c1d95' },
@@ -1183,7 +1183,7 @@
   FD.oba = {
     id: 'oba', name: '오바', role: 'warrior', color: '#f97316', title: '무적무패의 프로레슬러',
     concept: '\"내 앞에서 무릎 꿇어라!\"',
-    stats: { hp: 1000, mp: 220, aspd: 0.9, spd: 7.8, atk: 63, ap: 0, def: 34, res: 24, ten: 0.12, pen: 0.05, ls: 0.28, range: 6 },
+    stats: { hp: 1000, mp: 220, aspd: 0.9, spd: 8.1, atk: 63, ap: 0, def: 34, res: 24, ten: 0.12, pen: 0.05, ls: 0.28, range: 6 },
     basic: meleeBasic, ai: { front: true, threat: 1.0, style: { engage: true, ult: 'finish' } },
     tac: { act: ['rush', 'basic'], fight: ['solo', 'coop'], aim: ['near', 'weak'] },
     look: { res: 2, pal: { h: '#111827', s: '#6b4423', a: '#8a5a33', S: '#3f2614', e: '#f8fafc', k: '#0b0f19', o: '#f97316', O: '#fde047', g: '#fbbf24', G: '#b45309', t: '#ea580c', T: '#9a3412', r: '#dc2626', b: '#1f2937', B: '#4b5563', m: '#7f1d1d' },
@@ -1353,7 +1353,7 @@
   FD.renegade = {
     id: 'renegade', name: '레니게이드', role: 'mage', color: '#a78bfa', title: '마법의 칼을 벼리는 타락천사',
     concept: '\"신이 버린 게 아니다, 내가 버린 것이다\"',
-    stats: { hp: 840, mp: 300, aspd: 0.92, spd: 8.2, atk: 24, ap: 66, def: 26, res: 24, ten: 0.06, pen: 0.10, ls: 0.10, range: 6.5 },
+    stats: { hp: 840, mp: 300, aspd: 0.92, spd: 8.2, atk: 24, ap: 66, def: 26, res: 24, ten: 0.06, pen: 0.10, ls: 0.21, range: 10.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'melee' }, ai: { threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['rush', 'basic'], fight: ['solo', 'coop'], aim: ['weak', 'near'] },
     look: { res: 2, pal: { n: '#0c0814', N: '#241a3c', V: '#4c1d95', v: '#a78bfa', h: '#f4d36a', H: '#fff3b0', s: '#f6d9bd', S: '#d9a87c', w: '#f8fafc', W: '#cbd5e1', y: '#fbbf24', Y: '#fff7c2', p: '#8b5cf6', k: '#0b0818', r: '#ef4444', m: '#9a3412' },
@@ -1568,7 +1568,7 @@
   FD.peg = {
     id: 'peg', name: '펙', role: 'hunter', color: '#f472b6', title: '펩맨의 자칭 사이드킥',
     concept: '\"펩맨 님! 제가 도와드릴게요!\"',
-    stats: { hp: 760, mp: 280, aspd: 1.0, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 20, crit: 0.08, critDmg: 1.5 },
+    stats: { hp: 760, mp: 280, aspd: 1.0, spd: 8.4, atk: 46, ap: 38, def: 16, res: 16, ten: 0, pen: 0.08, ls: 0, range: 23, crit: 0.08, critDmg: 1.5 },
     basic: rangedBasic, ai: { backline: true, kite: 11, threat: 0.9, style: { peel: true, stick: 'carry', ult: 'save' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop', 'support'], pos: ['cover'], aim: ['carry', 'near'] },
     look: { res: 2, pal: { h: '#2a1a14', H: '#5b3a2e', s: '#f6d9bd', S: '#e0b896', M: '#dc2626', N: '#7f1d1d', e: '#f8fafc', m: '#e11d48', b: '#0f766e', B: '#14b8a6', w: '#f8fafc', W: '#99f6e4', p: '#f472b6', g: '#64748b', X: '#cbd5e1', y: '#fde047', k: '#111827' },
@@ -2223,7 +2223,7 @@
   FD.rumi = {
     id: 'rumi', name: '루미', role: 'hunter', color: '#5eead4', title: '씬시티의 정령 악동',
     concept: '"마르카느? 내가 먼저 주웠으니까 내 거야!"',
-    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.2, atk: 32, ap: 62, def: 13, res: 18, ten: 0, pen: 0.08, ls: 0, range: 18, crit: 0.05, critDmg: 1.5 },
+    stats: { hp: 700, mp: 300, aspd: 1.0, spd: 8.2, atk: 32, ap: 62, def: 13, res: 18, ten: 0, pen: 0.08, ls: 0, range: 20, crit: 0.05, critDmg: 1.5 },
     basic: { type: 'magic', atk: 0.3, ap: 0.7, proj: 'bolt' }, ai: { backline: true, kite: 12, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['coop'], pos: ['none', 'cover'], aim: ['carry', 'weak'] },
     look: { res: 2,
@@ -2477,7 +2477,7 @@
   };
 
   /* ================= 57. 유나 ================= */
-  const YU = { arm: 650, back: 0.25, regen: 0.025, idle: 4, heal: 0.5, brkT: 1.2, brkDR: 0.7, def: 0.6, spd: 1.18, dealt: 0.035, abs: 0.05 };      // 장갑 체력 · 재장착 문턱 · 초당 재생률 · 피격 없음 대기(초) · 치유→장갑 전환율 · 파열 직후 보호(시간/피해배율) · 탈갑 방어·저항/이속 배율 · 궁 충전(준 피해/흡수 피해)
+  const YU = { arm: 650, back: 0.4, regen: 0.025, idle: 4, heal: 0.5, brkT: 1.2, brkDR: 0.7, tough: 1.3, def: 0.6, spd: 1.35, rng: 7, rearm: 400, dealt: 0.035, abs: 0.05 };      // 장갑 체력 · 재장착 시 장갑량(비율) · [장갑 중] 초당 재생률 · 피격 없음 대기(초) · 치유→장갑 전환율 · 파열 직후 보호(시간/피해배율) · 장갑 방어·저항 배율 · 탈갑 방어·저항/이속 배율 · 탈갑 사거리 증가량 · 탈갑 후 재장착까지 적에게 입혀야 하는 피해량(클레드 용기 게이지식) · 궁 충전(준 피해/흡수 피해)
   const yuArm = u => u.st.find(s => s.key === 'shield_중장갑');
   const yuArmV = u => { const s = yuArm(u); return s && s.shield > 0 ? s.shield : 0; };
   const yuWear = (b, u, v, quiet) => { b.shield(u, u, v, 9999, '중장갑'); b.setForm(u, 'armor'); if (!quiet) ring(b, u.x, u.y, 6, '#22d3ee'); };
@@ -2567,32 +2567,33 @@
         '..........DPPPPDDPPPPD..........',
         '..........DppcC..CcppD..........'],
       weapon: '' } },
-    passive: { name: '중갑소녀', desc: '체력이 본체와 장갑으로 나뉘어 있습니다. 피해는 보호막 → 장갑 → 본체 순으로 들어가고, 본체 체력은 낮습니다. 장갑이 모두 닳으면 장갑이 사라져 방어력·저항력이 크게 줄지만 이동속도가 오릅니다(탈갑). 피격이 없는 동안 장갑이 서서히 차고, 치유를 받으면 치유량의 일부가 장갑으로 들어갑니다. 장갑이 일정량 차면 다시 장착됩니다. 장갑이 받은 피해와 준 피해는 펄스 에너지로 쌓입니다.',
+    passive: { name: '중갑소녀', desc: '체력이 본체와 장갑으로 나뉘어 있습니다. 피해는 보호막 → 장갑 → 본체 순으로 들어가고, 본체 체력은 낮습니다. 장갑을 두르고 있는 동안은 방어력·저항력이 크게 오릅니다. 장갑이 모두 닳으면 장갑이 사라져(탈갑) 방어력·저항력이 크게 줄지만 이동속도가 크게 오르고 사거리가 길어집니다. 탈갑 상태에서 적에게 일정량의 피해를 입히면 장갑을 다시 두르고, 이때 장갑은 최대치의 일부만 돌아옵니다. 맞기만 해서는 차지 않습니다. 장갑을 두르고 있을 때는 피격이 없는 동안 장갑이 서서히 차고, 치유를 받으면 치유량의 일부가 장갑으로 들어갑니다. 장갑이 받은 피해와 준 피해는 펄스 에너지로 쌓입니다.',
       init(b, u) { u.mem.ch = 0; u.mem.pend = 0; u.mem.lastHp = u.hp; u.mem.born = 0; },
-      stat(b, u, k, v) { if (u.form === 'bare') { if (k === 'def' || k === 'res') return v * YU.def; if (k === 'spd') return v * YU.spd; } return v; },
+      stat(b, u, k, v) { if (u.form === 'bare') { if (k === 'def' || k === 'res') return v * YU.def; if (k === 'spd') return v * YU.spd; } else if (k === 'def' || k === 'res') return v * YU.tough; return v; },          // 장갑: 방어·저항 ↑ / 탈갑: 방어·저항 ↓, 이속 ↑
       onHurt(b, u, src, res) { if (u.form === 'armor') u.mem.ch = Math.min(100, (u.mem.ch || 0) + (res.absorbed || 0) * YU.abs); },
-      onDealt(b, u, t, res) { if (u.form === 'armor') u.mem.ch = Math.min(100, (u.mem.ch || 0) + (res.dealt || 0) * YU.dealt); },
+      onDealt(b, u, t, res) { if (u.form === 'armor') u.mem.ch = Math.min(100, (u.mem.ch || 0) + (res.dealt || 0) * YU.dealt); else u.mem.pend = Math.min(YU.rearm, (u.mem.pend || 0) + (res.dealt || 0)); },
       tick(b, u) {
         const m = u.mem; if (!u.alive) return;
         if (!m.born) { m.born = 1; yuWear(b, u, YU.arm, true); }
         const arm = yuArm(u), calm = b.t - (u.hitT || -9999) > b.sec(YU.idle);
-        if (m.lastHp != null && u.hp > m.lastHp + 0.01) m.heal = (m.heal || 0) + (u.hp - m.lastHp) * YU.heal;      // 치유량 일부를 장갑으로
+        if (m.lastHp != null && u.hp > m.lastHp + 0.01) m.heal = (m.heal || 0) + (u.hp - m.lastHp) * YU.heal;      // 치유량 일부를 장갑으로 (장갑 중에만)
         m.lastHp = u.hp;
-        const add = (m.heal || 0) + (calm ? YU.arm * YU.regen / 20 : 0); m.heal = 0;
         if (u.form === 'armor') {
+          const add = (m.heal || 0) + (calm ? YU.arm * YU.regen / 20 : 0); m.heal = 0;
           if (!arm || arm.shield <= 0) { m.pend = 0; b.setForm(u, 'bare'); b.buff(u, 'yu_brk', YU.brkT, { name: '파열 충격', f: { dmgIn: YU.brkDR } }); ring(b, u.x, u.y, 8, '#f472b6'); }
           else if (add) arm.shield = Math.min(YU.arm, arm.shield + add);
         } else {
-          m.pend = (m.pend || 0) + add;
-          if (m.pend >= YU.arm * YU.back) { const v = m.pend; m.pend = 0; yuWear(b, u, v); }
+          m.heal = 0;
+          if ((m.pend || 0) >= YU.rearm) { m.pend = 0; yuWear(b, u, YU.arm * YU.back); }          // 적에게 입힌 피해가 쌓이면 재장착 (맞기만 해서는 차지 않음)
         }
         /* 위치 성향: 장갑·체력·아군 전열 유무·주변 위협으로 연속 계산 (고정 전환 없음) */
         const foes = sit.foes(b, u), armR = yuArmV(u) / YU.arm, hpR = u.hp / u.maxHp, others = sit.mates(b, u).filter(a => a !== u);
         const stance = armR * 0.9 + hpR * 0.3 + (others.some(a => a.role && a.role.front) ? 0 : 0.35) - sit.threat(b, u, foes) * 0.12;
         u.role.front = stance >= 0.5; u.role.backline = !u.role.front; u.role.kite = Math.max(0, Math.min(9, (0.65 - stance) * 14));
         u.glow = u.form === 'armor' ? null : '#f472b6';
+        u.role.range = u.f.stats.range + (u.form === 'bare' ? YU.rng : 0);          // 탈갑: 사거리 증가 (7 → 14)
         const armed = u.form === 'armor';
-        u.gauge = { label: armed ? `장갑 ${Math.round(armR * 100)}% · 펄스 ${Math.round(m.ch || 0)}%` : `탈갑 · 재생 ${Math.round(Math.min(1, (m.pend || 0) / (YU.arm * YU.back)) * 100)}%`, val: armed ? Math.round(yuArmV(u)) : Math.round(m.pend || 0), max: armed ? YU.arm : Math.round(YU.arm * YU.back), color: armed ? '#22d3ee' : '#f472b6' };
+        u.gauge = { label: armed ? `장갑 ${Math.round(armR * 100)}% · 펄스 ${Math.round(m.ch || 0)}%` : `탈갑 · 재장착 ${Math.round(Math.min(1, (m.pend || 0) / YU.rearm) * 100)}%`, val: armed ? Math.round(yuArmV(u)) : Math.round(m.pend || 0), max: armed ? YU.arm : YU.rearm, color: armed ? '#22d3ee' : '#f472b6' };
       } },
     forms: {
       armor: [
@@ -2895,7 +2896,7 @@
   FD.ordo = {
     id: 'ordo', name: '오르도', role: 'hunter', color: '#60a5fa', title: '거대 석궁의 시골 퇴마사',
     concept: '\"이 숲의 경계는 내가 지켜. 넘어오면... 쏜다.\"',
-    stats: { hp: 740, mp: 260, aspd: 0.8, spd: 8.4, atk: 61, ap: 26, def: 18, res: 18, ten: 0.04, pen: 0.10, ls: 0, range: 22, crit: 0.08, critDmg: 1.5 },
+    stats: { hp: 740, mp: 260, aspd: 0.8, spd: 8.4, atk: 61, ap: 26, def: 18, res: 18, ten: 0.04, pen: 0.10, ls: 0, range: 23, crit: 0.08, critDmg: 1.5 },
     basic: { type: 'phys', atk: 1.0, ap: 0, proj: 'xbow' }, ai: { backline: true, kite: 13, threat: 1.0, style: { ult: 'open' } },
     tac: { act: ['basic', 'retreat'], fight: ['solo', 'coop'], pos: ['cover'], aim: ['weak', 'near'] },
     look: { res: 2, pal: { h: '#0f172a', H: '#27406b', s: '#f1d3b8', S: '#d4a98a', e: '#f1f5f9', k: '#020617', M: '#f1f5f9', m: '#b9c4d4', r: '#b91c1c', R: '#7f1d1d', Q: '#ef4444', y: '#e0b341', w: '#7c4a24', W: '#b07a45', n: '#334155', N: '#7b8aa3', g: '#7dd3fc', G: '#e0f7ff', p: '#e9dcc0', b: '#fca5a5' },
@@ -3020,7 +3021,8 @@
   /* 스킬 수치(피해·충전·사거리·재시전 유예)는 키트 데이터이고, 언제·누구에게·어디로의 판단은 전부 상황 점수입니다.
      - 어떤 태세로 갈지(이탈/침투)는 기존 AI 가 정한 의도(u.mind.it: survive/peel/engage/trade)를 따르고, 의도가 없으면 상황 점수(sit.lean)로 정합니다.
      - 위치·표적을 고르는 정확도는 선수 능력치가 정합니다: u.sq.pick(조준) · esc(위치선정) · ult(궁극기). 값이 낮을수록 점수에 오판이 섞입니다.
-     - 스킬을 '지금' 쓸지는 엔진(battle.js worth/intentVerdict)이 정합니다. 캐릭터 코드는 그 판단을 우회하지 않습니다. */
+     - 스킬을 '지금' 쓸지는 엔진(battle.js worth/intentVerdict)이 정합니다. 캐릭터 코드는 그 판단을 우회하지 않습니다.
+     - 교란 판단: 위협(주변 압박·최근 피해 속도)·퇴로(점멸/엣지커터 초기화)·재진입 각도를 한 번 읽어 세 스킬이 함께 씁니다. 정해진 순서 없이 파고들기/빠지기/돌아 들어오기가 상황에서 나옵니다. */
   const NH = { exec: 0.45, cutT: 2.5, ecMax: 3, ecT: 7, ecLen: 12, ecR: 14, silT: 0.5, blinkR: 30, spdUp: 1.2, ultR: 30, ultRad: 7, ultHold: 5, ultCd: 48 };
   const nhEc = u => (u.mem.ec === undefined ? NH.ecMax : u.mem.ec);
   const nhReveal = u => { u.st = u.st.filter(s => s.key !== 'nh_stealth'); };
@@ -3030,10 +3032,25 @@
   const nearest = (b, u, L) => L.reduce((a, e) => (b.dist(u, e) < b.dist(u, a) ? e : a));
   const nhRing = (x, y, radii, n) => { const o = []; radii.forEach(r => { for (let k = 0; k < n; k++) { const a = k * 2 * Math.PI / n; o.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }); } }); return o; };
 
-  /* 후퇴(−1) … 돌입(+1): 위험·기회(sit.lean)에 '남은 충전'을 반영 — 충전이 없으면 돌입할 이유가 줄고, 판단 품질만큼 오판 */
+  /* ---------- 교란 판단: 한 번 읽은 전장 상황을 세 스킬이 같이 씁니다 ----------
+     니히르의 역할은 '파고들어 베고, 빠지고, 다른 각도에서 다시 나타나는' 교란입니다. 정해진 순서(점멸→엣지커터→점멸)는 없고, 아래 세 가지 읽기 값이 매 순간 서로를 바꿉니다.
+       · 위협: 주변 적의 사거리 압박 + 최근 2.5초에 깎인 체력 비율(빠르게 깎일수록 물러남) + 내 체력
+       · 퇴로: 점멸이 준비됐으면 최대, 점멸이 쿨타임이어도 엣지커터를 적에게 맞혀 초기화할 수 있으면 중간, 둘 다 없으면 없음(퇴로가 없으면 더 조심)
+       · 재진입: 직전 착지점과 다른 각도를 선호해 같은 자리로 반복해서 오지 않음 */
+  const nhReady = e => Object.keys(e.cds || {}).filter(k => (e.cds[k] || 0) <= 0).length + (e.ultCd <= 0 ? 1 : 0);      // 적이 바로 쓸 수 있는 스킬 수 → 침묵으로 끊을 가치
+  const nhIso = (b, e, foes) => 1 / (1 + foes.filter(x => x !== e && b.dist(x, e) <= 10).length);                          // 외톨이일수록 1에 가까움(혼자 떨어진 적을 노림)
+  const nhEsc = (b, u) => (!(u.cds.nh_s2 > 0) ? 1 : nhEc(u) > 0 ? 0.6 : 0);                                              // 퇴로 확보 정도
+  const nhRead = (b, u) => {
+    const m = u.mem; if (m.rd && m.rd.t === b.t) return m.rd;
+    const foes = sit.foes(b, u).filter(e => !b.hidden(e));
+    return (m.rd = { t: b.t, foes, loss: b.recentDps(u, 2.5) * 2.5 / u.maxHp, esc: nhEsc(b, u), th: sit.threat(b, u, foes) });
+  };
+  const nhNote = (b, u) => { u.mem.last = { x: u.x, y: u.y, t: b.t }; };                                                   // 착지점 기록(다음에 다른 각도로 오기 위해)
+
+  /* 후퇴(−1) … 돌입(+1): 위험·기회(sit.lean)에 '최근 피해 속도'·'퇴로'·'남은 충전'을 반영 — 판단 품질(key)만큼 오판 */
   const nhLean = (b, u, foes, tg, key) => {
-    const base = sit.lean(b, u, foes, tg), cap = nhEc(u) / NH.ecMax;
-    return Math.max(-1, Math.min(1, base - (1 - cap) * (1 + base) / 2 + nz(u, key)));
+    const R = nhRead(b, u), base = sit.lean(b, u, foes, tg), cap = nhEc(u) / NH.ecMax;
+    return Math.max(-1, Math.min(1, base - R.loss * 2 - (1 - cap) * (1 + base) / 2 + (R.esc - 0.5) * 0.4 + nz(u, key)));
   };
   /* 태세: 기존 AI 의도가 있으면 그것을 따르고(survive=이탈, 그 외=침투), 없으면 상황 점수로 정합니다. 이탈은 실제 위협이 있을 때만. */
   const nhMode = (b, u, foes, tg, key) => {
@@ -3041,31 +3058,42 @@
     const mode = it === 'survive' ? (th > 0 ? 'flee' : null) : it ? (tg ? 'strike' : null) : (lean < 0 && th > 0 ? 'flee' : tg ? 'strike' : null);
     return mode ? { mode, lean } : null;
   };
-  /* 표적: 체력이 낮고 후열일수록·가까울수록 가치↑(sit.val). 조준 품질(pick)이 낮으면 점수 폭만큼 흔들려 엉뚱한 표적을 고를 수 있음 */
+  /* 표적 가치: 체력 낮음·후열(sit.val) + 침묵으로 끊을 스킬 수 + 외톨이 + 현재 표적 유지 − 거리 */
+  const nhTv = (b, u, e, all, range) => sit.val(e) + 0.35 * Math.min(2, nhReady(e)) / 2 + 0.4 * nhIso(b, e, all) + (e === u.target ? 0.2 : 0) - b.dist(u, e) / range;
   const nhPick = (b, u, en, range, min) => {
     const c = en.filter(e => { const d = b.dist(u, e); return d <= range && d >= (min || 0) && !b.hidden(e); }), pool = c.filter(e => !e.struct), L = pool.length ? pool : c; if (!L.length) return null;
-    const R = L.map(e => ({ e, s: sit.val(e) - b.dist(u, e) / range })), sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
+    const all = en.filter(e => !e.struct && !b.hidden(e));
+    const R = L.map(e => ({ e, s: nhTv(b, u, e, all, range) })), sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
     R.forEach(r => { r.s += nz(u, 'pick') * sp; });
     return { t: R.reduce((a, r) => (r.s > a.s ? r : a)).e };
   };
-  /* 후보 지점 점수: 안전(적 사거리에서 멀수록) · 기회(가치 높은 적에 가까울수록) · 아군 근접(아군이 압박받을수록 비중↑).
+  /* 후보 지점 점수: 안전(적 사거리에서 멀수록) · 기회(가치 높은 적에 가까울수록) · 아군 근접(아군이 압박받을수록 비중↑) · 재진입(직전 착지점과 다를수록).
      각 항목을 후보끼리 0~1 로 정규화하고, 가중치는 lean 에서 연속적으로 나옵니다. 위치선정 품질(esc)이 낮으면 점수가 흔들립니다. */
   const nhSpots = (b, u, foes, cands, lean) => {
     const ms = sit.mates(b, u).filter(a => a !== u), cen = ms.length ? { x: ms.reduce((s, a) => s + a.x, 0) / ms.length, y: ms.reduce((s, a) => s + a.y, 0) / ms.length } : null;
-    const wc = ms.length ? sit.pressed(b, u, foes) / ms.length : 0, rg = u.role.range || 6;
+    const wc = ms.length ? sit.pressed(b, u, foes) / ms.length : 0, rg = u.role.range || 6, ls = u.mem.last, rec = ls ? Math.max(0, 1 - (b.t - ls.t) / b.sec(8)) : 0;
     const R = cands.filter(p => sit.open(b, p.x, p.y)).map(p => ({
       p,
       safe: foes.length ? Math.min(...foes.map(e => Math.hypot(e.x - p.x, e.y - p.y) - ((e.role && e.role.range) || 6))) : 0,
       opp: foes.length ? Math.max(...foes.map(e => sit.val(e) / (1 + Math.hypot(e.x - p.x, e.y - p.y) / rg))) : 0,
-      coh: cen ? -Math.hypot(cen.x - p.x, cen.y - p.y) : 0
+      coh: cen ? -Math.hypot(cen.x - p.x, cen.y - p.y) : 0,
+      nov: ls ? Math.min(1, Math.hypot(ls.x - p.x, ls.y - p.y) / (rg * 3)) * rec + (1 - rec) * 0.5 : 0.5
     }));
     if (!R.length) return null;
     const nrm = k => { const v = R.map(r => r[k]), lo = Math.min(...v), hi = Math.max(...v); return r => (hi > lo ? (r[k] - lo) / (hi - lo) : 0.5); };
-    const fs = nrm('safe'), fo = nrm('opp'), fc = nrm('coh');
-    R.forEach(r => { r.s = (1 - lean) / 2 * fs(r) + (1 + lean) / 2 * fo(r) + wc * fc(r); });
+    const fs = nrm('safe'), fo = nrm('opp'), fc = nrm('coh'), fn = nrm('nov');
+    R.forEach(r => { r.s = (1 - lean) / 2 * fs(r) + (1 + lean) / 2 * fo(r) + wc * fc(r) + 0.2 * fn(r); });
     const sp = Math.max(...R.map(r => r.s)) - Math.min(...R.map(r => r.s));
     R.forEach(r => { r.s += nz(u, 'esc') * sp; });
     return R.reduce((a, r) => (r.s > a.s ? r : a)).p;
+  };
+  /* 점멸 도착지: 이탈이면 사방의 안전한 곳 / 침투면 표적 주변(다른 적에게 가장 덜 노출되는 곳, 대개 등 뒤) */
+  const nhBlinkSpot = (b, u, foes, t, mode, lean) => {
+    const L = NH.blinkR, rg = u.role.range || 6;
+    const cands = mode === 'flee' ? nhRing(u.x, u.y, [0.4, 0.7, 1].map(f => f * L), 16) : nhRing(t.x, t.y, [rg * 0.5], 8).filter(p => Math.hypot(p.x - u.x, p.y - u.y) <= L);
+    let p = nhSpots(b, u, foes, cands, lean);
+    if (!p && mode === 'flee') { const d = b.dir(u, t); p = b.clampPos(u.x - d.x * L * 0.5, u.y - d.y * L * 0.5); }
+    return p;
   };
   /* 스텔스 지속: 가장 가까운 적이 따라잡기까지 걸리는 시간(이탈) / 내가 표적에 닿기까지 걸리는 시간(침투) — 상황에서 계산 */
   const nhHide = (b, u, mode, foes, t) => {
@@ -3136,11 +3164,28 @@
     skills: [
       { id: 'nh_s1', name: '엣지커터', tags: ['gapclose'], cost: 18, cd: 0.8, range: NH.ecR, sfx: 'dash',
         avail: (b, u) => nhEc(u) > 0,
-        desc: '전방으로 짧게 돌진해 경로의 적을 베어 피해를 주고 아주 잠깐 침묵시킵니다. 최대 3번까지 충전되며 연속으로 쓸 수 있습니다. 적에게 적중하면 점멸의 재사용 대기시간이 초기화됩니다.',
-        plan: (b, u, en) => nhPick(b, u, en, NH.ecR, 0),
+        desc: '전방으로 짧게 돌진해 경로의 적을 베어 피해를 주고 아주 잠깐 침묵시킵니다. 최대 3번까지 충전되며 연속으로 쓸 수 있습니다. 적에게 적중하면 점멸의 재사용 대기시간이 초기화됩니다. 표적뿐 아니라 착지점도 고릅니다: 표적 앞에서 멈출지, 관통해서 등 뒤로 빠질지는 착지점의 노출·재진입 각도로 정하고, 점멸이 쿨타임이면 점멸을 초기화해 빠지기 위한 수단으로도 씁니다.',
+        plan: (b, u, en) => {
+          const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
+          const tg0 = nhPick(b, u, en, NH.ecR, 0); if (!tg0) return null;
+          const M = nhMode(b, u, foes, tg0.t, 'pick'); if (!M) return null;
+          const blinkUp = !(u.cds.nh_s2 > 0), reset = blinkUp ? 0 : (M.lean < 0 ? 1 : 0.4);                          // 점멸이 쿨타임이면 맞혀서 초기화할 가치
+          if (M.mode === 'flee' && (blinkUp || !reset)) return null;                                                    // 이탈은 점멸이 맡고, 점멸이 없을 때만 '맞혀서 초기화 후 빠지기'로 씀
+          const w = (1 - M.lean) / 2, all = foes.filter(e => !e.struct), C = [];
+          foes.filter(e => !e.struct && b.dist(u, e) <= NH.ecR).forEach(e => {
+            [1.6, -3].forEach(gap => {                                                                                  // 앞에서 멈춤 / 관통해서 등 뒤로
+              const p = dashTo(b, u, e, NH.ecLen, gap); if (!sit.open(b, p.x, p.y)) return;
+              const ls = u.mem.last, nov = ls ? Math.min(1, Math.hypot(ls.x - p.x, ls.y - p.y) / 12) : 0.5;
+              C.push({ e, p, gap, s: (0.3 + (1 + M.lean) / 2) * nhTv(b, u, e, all, NH.ecR) + reset - w * 0.8 * sit.threat(b, p, foes) + 0.15 * nov });
+            });
+          });
+          if (!C.length) return null;
+          const sp = Math.max(...C.map(c => c.s)) - Math.min(...C.map(c => c.s)); C.forEach(c => { c.s += nz(u, 'pick') * sp; });
+          const best = C.reduce((a, c) => (c.s > a.s ? c : a)); return { t: best.e, x: best.p.x, y: best.p.y, gap: best.gap, mode: M.mode };
+        },
         cast(b, u, pl) {
-          const t = pl.t, ox = u.x, oy = u.y, e = dashTo(b, u, t, NH.ecLen, 1.6);
-          b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 4, '#22d3ee'); slash(b, ox, oy + 1.2, u.x, u.y + 1.2, 2, '#e0fbff');
+          const t = pl.t, ox = u.x, oy = u.y, e = pl.x !== undefined && sit.open(b, pl.x, pl.y) ? { x: pl.x, y: pl.y } : dashTo(b, u, t, NH.ecLen, 1.6);
+          b.slide(u, e.x, e.y); slash(b, ox, oy, u.x, u.y, 4, '#22d3ee'); slash(b, ox, oy + 1.2, u.x, u.y + 1.2, 2, '#e0fbff'); nhNote(b, u);
           u.mem.ec = Math.max(0, nhEc(u) - 1); if (!u.mem.nr) u.mem.nr = b.t + b.sec(NH.ecT);
           const list = b.inLine(b.foes(u), ox, oy, u.x, u.y, 3.2); if (t.alive && !list.includes(t) && b.dist(u, t) <= 4) list.push(t);
           let n = 0;
@@ -3152,27 +3197,26 @@
           if (n && u.cds.nh_s2 > 0) { u.cds.nh_s2 = 0; ring(b, u.x, u.y, 3, '#a5f3fc'); }
         } },
       { id: 'nh_s2', name: '점멸', tags: ['escape', 'gapclose'], cost: 30, cd: 12, range: NH.blinkR, move: true, sfx: 'dash',
-        desc: '지정 위치로 순간이동하고 잠시 은신합니다. 위험하다고 판단하면 적의 사거리에서 가장 안전한 곳으로 빠지고, 기회라고 판단하면 표적 주변에서 다른 적에게 가장 덜 노출되는 곳(대개 등 뒤)으로 파고듭니다. 엣지커터가 적에게 적중하면 재사용 대기시간이 초기화됩니다.',
+        desc: '지정 위치로 순간이동하고 잠시 은신합니다. 위험하다고 판단하면 적의 사거리에서 가장 안전한 곳으로 빠지고, 기회라고 판단하면 표적 주변에서 다른 적에게 가장 덜 노출되는 곳(대개 등 뒤)으로 파고듭니다. 표적이 엣지커터 범위 안이어도, 곧장 돌진하는 길이 다른 적에게 더 노출되면 점멸로 돌아 들어갑니다. 엣지커터가 적에게 적중하면 재사용 대기시간이 초기화됩니다.',
         plan: (b, u, en) => {
           const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
           const tg = nhPick(b, u, en, NH.blinkR, 0), M = nhMode(b, u, foes, tg ? tg.t : nearest(b, u, foes), 'esc'); if (!M) return null;
           if (M.mode === 'flee') return { t: nearest(b, u, foes), mode: 'flee', lean: M.lean };
-          if (!tg || nhEc(u) < 1 || b.dist(u, tg.t) <= NH.ecR) return null;          // 침투: 쓸 충전이 있고, 엣지커터로는 닿지 않는 표적일 때만
-          return { t: tg.t, mode: 'strike', lean: M.lean };
+          if (!tg || nhEc(u) < 1) return null;                                                                          // 침투: 파고든 뒤 벨 충전이 있을 때만
+          if (b.dist(u, tg.t) > NH.ecR) return { t: tg.t, mode: 'strike', lean: M.lean };                                // 엣지커터로 닿지 않는 표적
+          const direct = sit.threat(b, dashTo(b, u, tg.t, NH.ecLen, 1.6), foes), p = nhBlinkSpot(b, u, foes, tg.t, 'strike', M.lean);
+          return p && sit.threat(b, p, foes) * (1 + nz(u, 'esc')) < direct ? { t: tg.t, mode: 'strike', lean: M.lean, p } : null;      // 돌아 들어가는 쪽이 덜 노출될 때만
         },
         cast(b, u, pl) {
-          const t = pl.t, foes = sit.foes(b, u).filter(e => !b.hidden(e)), ox = u.x, oy = u.y, L = NH.blinkR, rg = u.role.range || 6;
-          const cands = pl.mode === 'flee' ? nhRing(u.x, u.y, [0.4, 0.7, 1].map(f => f * L), 16) : nhRing(t.x, t.y, [rg * 0.5], 8).filter(p => Math.hypot(p.x - u.x, p.y - u.y) <= L);
-          let p = nhSpots(b, u, foes, cands, pl.lean);
-          if (!p && pl.mode === 'flee') { const d = b.dir(u, t); p = b.clampPos(u.x - d.x * L * 0.5, u.y - d.y * L * 0.5); }
-          if (!p) return;
-          b.blink(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 3, '#22d3ee'); ring(b, ox, oy, 3, '#0e7490'); ring(b, u.x, u.y, 4, '#22d3ee');
+          const t = pl.t, foes = sit.foes(b, u).filter(e => !b.hidden(e)), ox = u.x, oy = u.y;
+          const p = pl.p && sit.open(b, pl.p.x, pl.p.y) ? pl.p : nhBlinkSpot(b, u, foes, t, pl.mode, pl.lean); if (!p) return;
+          b.blink(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 3, '#22d3ee'); ring(b, ox, oy, 3, '#0e7490'); ring(b, u.x, u.y, 4, '#22d3ee'); nhNote(b, u);
           nhHide(b, u, pl.mode, foes, t);
           if (pl.mode === 'strike') u.cds.nh_s1 = 0;                               // 파고든 직후 바로 벨 수 있게
         } }
     ],
     ult: { id: 'nh_ult', name: '소리없는 죽음', tags: ['escape', 'gapclose'], cd: NH.ultCd, range: NH.ultR, sfx: 'pierce',
-      desc: '자신 주변의 지정 위치로 분신 영혼을 보내 주변의 적을 세 번 벱니다. 잠시 안에 다시 시전하면 그 위치로 순간이동해 주변에 큰 피해와 침묵을 줍니다. 본체는 분신이 베는 동안 은신합니다. 위험하다고 판단하면 안전한 곳에 분신을 보내 탈출 수단으로, 기회라고 판단하면 가치 높은 적이 모인 곳에 보내 암살 수단으로 씁니다. 재시전은 그 위치가 지금 자리보다 이득인지 다시 판단해서 합니다.',
+      desc: '자신 주변의 지정 위치로 분신 영혼을 보내 주변의 적을 세 번 벱니다. 잠시 안에 다시 시전하면 그 위치로 순간이동해 주변에 큰 피해와 침묵을 줍니다. 본체는 분신이 베는 동안 은신합니다. 위험하다고 판단하면 안전한 곳에 분신을 보내 탈출 수단으로, 기회라고 판단하면 가치 높은 적이 모인 곳에 보내 암살 수단으로 씁니다. 재시전은 그 위치가 지금 자리보다 이득인지(분신 주변 적의 가치·침묵으로 끊을 스킬·두 지점의 위협)를 다시 판단해서 합니다.',
       plan: (b, u, en) => {
         const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
         const near = nearest(b, u, foes), M = nhMode(b, u, foes, near, 'ult'); if (!M) return null;
@@ -3193,22 +3237,22 @@
         return { recast: NH.ultHold };
       },
       /* 재시전: 분신 위치로 가는 것이 지금 자리에 있는 것보다 이득인지 비교합니다.
-         위험(그 지점·현재 지점의 위협 × 내 체력 부담)과 이득(분신 주변 적의 가치)을 판단 품질(ult)만큼 오차를 두고 견줍니다. */
+         위험(그 지점·현재 지점의 위협 × 내 체력 부담)과 이득(분신 주변 적의 가치 + 침묵으로 끊을 스킬)을 판단 품질(ult)만큼 오차를 두고 견줍니다. */
       recast: { move: true,
         plan: (b, u, en) => {
           const m = u.mem.ph; if (!m) return null;
           const foes = sit.foes(b, u).filter(e => !b.hidden(e)); if (!foes.length) return null;
-          const g = { x: m.x, y: m.y }, w = (1 + (1 - u.hp / u.maxHp)) * (1 + nz(u, 'ult'));
+          const g = { x: m.x, y: m.y }, R = nhRead(b, u), w = (1 + (1 - u.hp / u.maxHp) + R.loss) * (1 + nz(u, 'ult'));
           const there = sit.threat(b, g, foes) * w, here = sit.threat(b, u, foes) * w;
           if (m.mode === 'feint') return there < here ? { t: nearest(b, u, foes) } : null;
           const c = foes.filter(e => Math.hypot(e.x - g.x, e.y - g.y) <= NH.ultRad); if (!c.length) return null;
-          const gain = c.reduce((s, e) => s + sit.val(e), 0) * (1 + nz(u, 'ult'));
+          const gain = c.reduce((s, e) => s + sit.val(e) + 0.35 * Math.min(2, nhReady(e)) / 2, 0) * (1 + nz(u, 'ult'));
           return gain > there ? { t: c.reduce((a, e) => (sit.val(e) > sit.val(a) ? e : a)) } : null;
         },
         cast(b, u) {
           const m = u.mem.ph; u.mem.ph = null; if (!m) return;
           const ox = u.x, oy = u.y, R = NH.ultRad, p = b.clampPos(m.x, m.y);
-          b.blink(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 5, '#e0fbff'); ring(b, u.x, u.y, R, '#a5f3fc');
+          b.blink(u, p.x, p.y); slash(b, ox, oy, u.x, u.y, 5, '#e0fbff'); ring(b, u.x, u.y, R, '#a5f3fc'); nhNote(b, u);
           b.inCircle(b.foes(u), u.x, u.y, R).forEach(e => {
             if (b.hidden(e)) return;
             hit(b, u, e, 'phys', b.raw(u, 56, 1.15), '소리없는 죽음', { splash: true });
@@ -3223,7 +3267,7 @@
      - 거리 유지(카이팅)는 위험·기회(sit.lean)에 '촉수 준비도'를 반영해 연속적으로 정합니다. 촉수가 많을수록 가까이서 싸울 이유가 커집니다.
      - 표적을 고르는 정확도는 선수 능력치가 정합니다: u.sq.pick(조준) · esc(위치선정) · ult(궁극기). 값이 낮을수록 점수에 오판이 섞입니다.
      - 스킬을 '지금' 쓸지는 엔진(battle.js worth/intentVerdict/stack)이 정합니다. 쐐기는 촉수 수를 stack 으로 알려 주어, 선수의 콤보 판단력(combo)만큼 촉수가 모이길 기다립니다. */
-  const MA = { max: 100, per: 20, nMax: 5, basic: 6, skill: 16, idle: 3, decayFight: 0.6, decayRest: 14, toxT: 4, toxEvery: 0.5, toxBase: 1, toxK: 0.05, toxCorr: 0.5, tent: [2, 0.075], bloomT: 5.5, bloomMin: 60, bloomMul: 1.6, bloomEvery: 0.4, bloomHit: [3, 0.11], kiteHi: 15, kiteLo: 6 };      // 잠식도 최대 · 촉수 1개당 잠식도 · 최대 촉수 · 기본공격/스킬당 잠식 · 전투 판정(초) · 전투중/비전투 감소(초당) · 중독 지속/틱 간격/기본/주문력계수/잠식 보정 · 촉수 피해 · 개화 지속/최소 잠식/피해배율/타격 간격/타격 피해 · 거리 유지 최대/최소(촉수 준비·위험 판단으로 연속 조절)
+  const MA = { max: 100, per: 20, nMax: 5, basic: 6, skill: 16, idle: 3, decayFight: 0.6, decayRest: 14, toxT: 4, toxEvery: 0.5, toxBase: 1, toxK: 0.05, toxCorr: 0.5, tent: [2, 0.075], tentMul: 0.7, bloomT: 5.5, bloomMin: 60, bloomMul: 1.6, bloomEvery: 0.4, bloomHit: [3, 0.11], kiteHi: 15, kiteLo: 6 };      // 잠식도 최대 · 촉수 1개당 잠식도 · 최대 촉수 · 기본공격/스킬당 잠식 · 전투 판정(초) · 전투중/비전투 감소(초당) · 중독 지속/틱 간격/기본/주문력계수/잠식 보정 · 촉수 피해 · 가시촉수 피해 배율(너프) · 개화 지속/최소 잠식/피해배율/타격 간격/타격 피해 · 거리 유지 최대/최소(촉수 준비·위험 판단으로 연속 조절)
   const maQ = (u, k) => (u.sq ? u.sq[k] : 0.5);                                 // 선수의 판단 품질 0~1
   const maZ = (u, k) => (Math.random() * 2 - 1) * (1 - maQ(u, k));              // 품질이 낮을수록 커지는 오판(점수 폭에 곱해 씀)
   const maIntent = (b, u) => { const s = u.mind && u.mind.it; return s && b.t - s.at <= b.sec(CONFIG.mind.intent.fresh) ? s.v : null; };
@@ -3237,7 +3281,7 @@
   const maTox = (b, u, t) => { if (!t || !t.alive || t.struct) return; (u.mem.tox || (u.mem.tox = {}))[t.id] = { t, until: b.t + b.sec(MA.toxT) }; b.cc(u, t, 'poison', MA.toxT); };
   const maLash = (b, u, t, n, k) => {
     if (!t || !t.alive || b.hidden(t) || n <= 0) return;
-    for (let i = 0; i < n; i++) { const p = maPos(b, u, i, n); slash(b, p.x, p.y, t.x, t.y, 1.3, '#c026d3'); hit(b, u, t, 'magic', b.raw(u, MA.tent[0], 0, MA.tent[1]) * k, '가시촉수', { noPassive: true, splash: true }); }
+    for (let i = 0; i < n; i++) { const p = maPos(b, u, i, n); slash(b, p.x, p.y, t.x, t.y, 1.3, '#c026d3'); hit(b, u, t, 'magic', b.raw(u, MA.tent[0], 0, MA.tent[1]) * k * MA.tentMul, '가시촉수', { noPassive: true, splash: true }); }
     maTox(b, u, t);
   };
   const maReady = (b, u) => maN(b, u) / MA.nMax;
@@ -3305,7 +3349,7 @@
         '.........g.g.v.g.v.g..u.........'
 ],
       weapon: '' },
-    passive: { name: '어둠중독', desc: '마라크네에게 피해를 받은 적은 4초 동안 중독되어(마나 회복 감소) 0.5초마다 지속 피해를 입습니다(잠식도가 높을수록 강해짐). 마라크네는 공격할 때마다 잠식도가 오르고, 잠식도 20마다 주변에 가시촉수가 1개씩(최대 5개) 생겨 기본 공격 때 같은 대상을 함께 공격합니다. 잠식도는 전투가 끝나면 빠르게 줄어듭니다. 얼마나 가까이서 싸울지·누구를 노릴지는 전장 상황(위협·아군 교전·표적 체력·촉수 준비도)과 선수의 판단력으로 정해집니다.',
+    passive: { name: '어둠중독', desc: '마라크네에게 피해를 받은 적은 4초 동안 중독되어(마나 회복 감소) 0.5초마다 지속 피해를 입습니다(잠식도가 높을수록 강해짐). 마라크네는 공격할 때마다 잠식도가 오르고, 잠식도 20마다 주변에 가시촉수가 1개씩(최대 5개) 생겨 기본 공격 때 같은 대상을 함께 공격합니다. 잠식도는 전투가 끝나면 빠르게 줄어듭니다. 가시촉수가 주는 피해는 70%로 적용됩니다. 얼마나 가까이서 싸울지·누구를 노릴지는 전장 상황(위협·아군 교전·표적 체력·촉수 준비도)과 선수의 판단력으로 정해집니다.',
       init(b, u) { u.mem.c = 0; u.mem.cT = 0; u.mem.tox = {}; },
       onBasic(b, u, t) { maGain(b, u, MA.basic); maLash(b, u, t, maN(b, u), maMul(b, u)); },
       onSkill(b, u, sk, slot) { if (slot !== 'ult') maGain(b, u, MA.skill); },
@@ -3324,7 +3368,7 @@
         }
         if (maBloom(b, u) && b.t % b.sec(MA.bloomEvery) === 0) {
           const pool = sit.foes(b, u).filter(e => b.dist(u, e) <= 20 && !b.hidden(e)).sort((a, c) => sit.val(c) - sit.val(a));
-          for (let i = 0; i < n && pool.length; i++) { const x = pool[i % pool.length], p = maPos(b, u, i, n); slash(b, p.x, p.y, x.x, x.y, 1.5, '#e879f9'); hit(b, u, x, 'magic', b.raw(u, MA.bloomHit[0], 0, MA.bloomHit[1]) * MA.bloomMul, '폭주 촉수', { noPassive: true, splash: true }); maTox(b, u, x); }
+          for (let i = 0; i < n && pool.length; i++) { const x = pool[i % pool.length], p = maPos(b, u, i, n); slash(b, p.x, p.y, x.x, x.y, 1.5, '#e879f9'); hit(b, u, x, 'magic', b.raw(u, MA.bloomHit[0], 0, MA.bloomHit[1]) * MA.bloomMul * MA.tentMul, '폭주 촉수', { noPassive: true, splash: true }); maTox(b, u, x); }
         }
         const foes = sit.foes(b, u);
         if (foes.length) { const tg = u.target && u.target.alive ? u.target : b.nearest(u, foes), lean = maLean(b, u, foes, tg); u.role.kite = MA.kiteHi + (MA.kiteLo - MA.kiteHi) * (1 + lean) / 2; }
@@ -3340,7 +3384,7 @@
           const n = maN(b, u), pool = foes.filter(x => b.dist(u, x) <= 30 && !b.hidden(x)).sort((a, c) => b.dist(u, a) - b.dist(u, c));
           for (let i = 0; i < n && pool.length; i++) {
             const x = pool[i % pool.length], p = maPos(b, u, i, n); slash(b, p.x, p.y, x.x, x.y, 1.6, '#c026d3'); ring(b, x.x, x.y, 2.5, '#a21caf');
-            hit(b, u, x, 'magic', b.raw(u, 8, 0, 0.18), '가시촉수', { noPassive: true, splash: true }); b.cc(u, x, 'root', 0.7); maTox(b, u, x);
+            hit(b, u, x, 'magic', b.raw(u, 8, 0, 0.18) * MA.tentMul, '가시촉수', { noPassive: true, splash: true }); b.cc(u, x, 'root', 0.8); maTox(b, u, x);
           }
           if (n) u.mem.away = b.t + b.sec(1.6);
         } },
@@ -3354,7 +3398,7 @@
           const n = maN(b, u), pool = foes.filter(x => b.dist(u, x) <= 26 && !b.hidden(x)).sort((a, c) => sit.val(c) - sit.val(a));
           for (let i = 0; i < n && pool.length; i++) {
             const x = i === 0 && pl.t.alive ? pl.t : pool[i % pool.length], p = maPos(b, u, i, n); slash(b, p.x, p.y, x.x, x.y, 2.2, '#a855f7');
-            hit(b, u, x, 'magic', b.raw(u, 10, 0, 0.24), '촉수쐐기', { noPassive: true, splash: true }); maTox(b, u, x);
+            hit(b, u, x, 'magic', b.raw(u, 10, 0, 0.24) * MA.tentMul, '촉수쐐기', { noPassive: true, splash: true }); maTox(b, u, x);
           }
           if (n) u.mem.away = b.t + b.sec(1.0);
         } }

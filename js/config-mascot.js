@@ -374,6 +374,7 @@ CONFIG.mascot.look = {
     { name: '이쁜척', desc: '저 어때요? 이뻐요?', price: 6000 },
     { name: '가벼운뽀뽀', desc: '자 감독님 내꺼 이리와봐요', price: 7000 },
     { name: '수줍은 윙크', desc: '오늘 그냥 가시게요?', price: 8000 },
-    { name: '마구 뽀뽀', desc: '너무 좋아요 진짜', price: 9000 }
+    { name: '마구 뽀뽀', desc: '너무 좋아요 진짜', price: 9000 },
+    { name: '애교부리기', desc: '저 더 귀여워해주세요~', price: 10000 }
   ]
 };
