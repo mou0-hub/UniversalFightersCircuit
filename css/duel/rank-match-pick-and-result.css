@@ -1,0 +1,227 @@
+/* ============ 준비(픽) 화면 ============ */
+.dl-lobby {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.dl-lt {
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dl-edge);
+  border-radius: var(--dl-r);
+  background: var(--dl-glass), rgba(12, 16, 34, .72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+.dl-lt.t0 {
+  border-color: rgba(103, 232, 249, .38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 36px -22px var(--dl-a);
+}
+
+.dl-lt.t1 {
+  border-color: rgba(244, 114, 182, .38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 36px -22px var(--dl-b);
+}
+
+.dl-lt > header {
+  font: 700 12px var(--disp);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.dl-pl {
+  gap: 3px;
+  min-height: 0;
+  padding: 10px 6px;
+  border-radius: 14px;
+}
+
+.dl-pl header {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dl-pl img {
+  width: 44px;
+  height: 55px;
+}
+
+.dl-lvs b {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--dl-edge);
+  border-radius: 50%;
+  background: var(--dl-glass), rgba(12, 16, 34, .9);
+  font-size: 13px;
+  box-shadow: 0 0 22px -6px var(--dl-v);
+}
+
+.dl-candhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 0 2px;
+}
+
+.dl-candhead small {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.dl-tile {
+  border-color: var(--dl-edge);
+  border-radius: 18px;
+  background: var(--dl-glass), rgba(14, 19, 40, .85);
+}
+
+.dl-tile.sel {
+  border-color: var(--ec);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ec) 24%, transparent), transparent 80%), rgba(14, 19, 40, .92);
+}
+
+.dl-startbar {
+  bottom: calc(var(--tab-total, 72px) + 8px);
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--dl-edge);
+  border-radius: 20px;
+  background: rgba(10, 14, 30, .82);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+.dl-go {
+  min-width: 132px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--dl-a), var(--dl-v));
+}
+
+@media (max-width: 760px) {
+  .dl-lobby {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .dl-lvs {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+  }
+
+  .dl-lvs i {
+    display: none;
+  }
+
+  .dl-lt {
+    padding: 8px 6px;
+  }
+
+  .dl-lt > header {
+    padding-right: 0;
+  }
+
+  .dl-lt > div {
+    gap: 5px;
+  }
+
+  .dl-pl {
+    padding: 8px 3px;
+  }
+
+  .dl-pl header b {
+    font-size: 11.5px;
+  }
+
+  .dl-pl strong {
+    font-size: 11.5px;
+  }
+
+  .dl-startbar {
+    padding: 8px 8px 8px 14px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .dl-lobby {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .dl-lvs {
+    position: static;
+    transform: none;
+  }
+
+  .dl-pl {
+    padding: 6px 4px;
+  }
+
+  .dl-pl img {
+    width: 34px;
+    height: 43px;
+  }
+
+  .dl-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+
+  .dl-startbar {
+    bottom: calc(var(--tab-total, 0px) + 6px);
+    padding: 6px 6px 6px 14px;
+  }
+
+  .dl-startinfo small {
+    display: block;
+  }
+
+  .dl-go {
+    min-height: 42px;
+  }
+}
+
+/* ============ 결과 화면 ============ */
+.dl-banner {
+  padding: clamp(16px, 4vh, 28px) 16px clamp(14px, 3vh, 22px);
+}
+
+.dl-sb {
+  padding: clamp(12px, 3vw, 18px);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .dl-banner {
+    gap: 2px;
+    padding: 12px 16px;
+  }
+
+  .dl-banner h2 {
+    font-size: clamp(30px, 9vh, 48px);
+  }
+
+  .dl-sb-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dl-actions {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .dl-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-ctrl .btn,
+  .dl-intro {
+    transition: none;
+  }
+}
+

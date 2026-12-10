@@ -1,0 +1,76 @@
+/* ---------- 배경: 오로라 메시 + 미세 노이즈 + 비네팅 ---------- */
+
+.space {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: radial-gradient(1100px 640px at 8% -12%, #141d4d 0%, transparent 62%), radial-gradient(800px 520px at 100% 0%, #2a1452 0%, transparent 58%), radial-gradient(700px 500px at 50% 120%, #0b2a3a 0%, transparent 60%), linear-gradient(180deg, #070a15, #04060e);
+}
+
+.space::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: .035;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.space::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.45) 100%);
+  pointer-events: none;
+}
+
+.nebula {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0%, transparent 65%);
+  filter: blur(90px);
+  opacity: .22;
+  will-change: transform;
+  animation: drift 40s ease-in-out infinite alternate;
+}
+
+.n1 {
+  --c: #3b82f6;
+  top: -14vmax;
+  left: -12vmax;
+}
+
+.n2 {
+  --c: #a855f7;
+  right: -14vmax;
+  bottom: -10vmax;
+  animation-duration: 38s;
+}
+
+.n3 {
+  --c: #ec4899;
+  top: 38%;
+  left: 40%;
+  width: 30vmax;
+  height: 30vmax;
+  opacity: .1;
+  animation-duration: 56s;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  opacity: .38;
+  animation: twinkle 4s ease-in-out infinite;
+}
+
+@media (max-width: 720px) {
+  .nebula {
+    filter: blur(60px);
+  }
+}

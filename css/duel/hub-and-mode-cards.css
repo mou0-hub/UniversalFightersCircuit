@@ -1,0 +1,645 @@
+/* ---------- 허브 · 배너 · 항목 (속성 순서: Concentric CSS) ---------- */
+.dh {
+  gap: 22px;
+  width: 100%;
+}
+
+.dh-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.dh-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  
+}
+
+.dh-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(6,9,20,.94) 0%, rgba(6,9,20,.7) 42%, rgba(6,9,20,.18) 100%),
+    linear-gradient(0deg, rgba(6,9,20,.8) 0%, transparent 55%);
+}
+
+.dh-eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .26em;
+  color: var(--c, var(--dl-a));
+  text-shadow: 0 1px 3px rgba(0,0,0,.8);
+}
+
+/* ---------- 허브 배너 ---------- */
+.dh-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  min-height: clamp(460px, 50vh, 650px);
+  border: 1px solid var(--line-hi);
+  border-radius: 30px;
+  background:
+    radial-gradient(900px circle at 85% 0%, rgba(94,231,255,.2), transparent 60%),
+    radial-gradient(700px circle at 10% 100%, rgba(167,139,250,.22), transparent 60%),
+    #0a0f1f;
+  box-shadow: 0 40px 80px -40px rgba(94,231,255,.35), 0 1px 0 rgba(255,255,255,.08) inset;
+}
+
+.dh-officer {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: clamp(200px, 22vw, 280px);
+}
+
+.dh-officer img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(167,139,250,.24), rgba(94,231,255,.14));
+  object-fit: cover;
+  object-position: center top;
+  box-shadow: 0 24px 48px -20px rgba(0,0,0,.75);
+}
+
+.dh-officer .dh-say {
+  width: 100%;
+  padding: 12px 14px;
+}
+
+.dh-officer .dh-say span {
+  min-height: 3.2em;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.dh-banner.has-ofr {
+  min-height: clamp(380px, 48vh, 480px);
+}
+
+.dh-banner.has-ofr .dh-banner-body {
+  width: calc(100% - clamp(200px, 22vw, 280px) - 24px);
+}
+
+.dh-hero-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(700px, 100%);
+  padding: clamp(24px, 4.6vw, 64px);
+}
+
+.dh-hero h1 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: clamp(38px, 6.4vw, 78px);
+  line-height: 1.04;
+  color: #fff;
+  text-shadow: 0 3px 4px rgba(0,0,0,.6), 0 0 40px rgba(94,231,255,.35);
+}
+
+.dh-say {
+  display: grid;
+  gap: 4px;
+  width: min(520px, 100%);
+  padding: 14px 18px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 18px;
+  background: rgba(10,14,30,.6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  transition: border-color .25s var(--ease), transform .25s var(--ease);
+}
+
+.dh-say b {
+  font-size: 13px;
+  color: var(--dl-a);
+}
+
+.dh-say small {
+  margin-left: 6px;
+  font-weight: 400;
+  color: rgba(234,240,255,.65);
+}
+
+.dh-say span {
+  min-height: 3em;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.dh-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, 100%);
+}
+
+.dh-rank > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.dh-rank b {
+  font-size: 20px;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,.7);
+}
+
+.dh-rank span {
+  font-size: 13px;
+  color: rgba(234,240,255,.75);
+}
+
+.dh-meter {
+  display: block;
+  overflow: hidden;
+  height: 9px;
+  border-radius: 99px;
+  background: rgba(255,255,255,.18);
+}
+
+.dh-meter u {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--dl-a), var(--dl-v));
+  box-shadow: 0 0 14px var(--dl-a);
+  transition: width .8s var(--ease);
+}
+
+.dh-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dh-stats li {
+  padding: 10px 16px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 14px;
+  background: rgba(10,14,30,.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.dh-stats small {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(234,240,255,.7);
+}
+
+.dh-stats b {
+  font-size: 18px;
+  color: #fff;
+}
+
+.dh-stats em {
+  margin-left: 6px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  color: rgba(234,240,255,.65);
+}
+
+/* ---------- 모드 카드 ---------- */
+.dh-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 16px;
+}
+
+.dh-mode {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 6px;
+  align-content: end;
+  overflow: hidden;
+  min-height: 250px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background:
+    radial-gradient(500px circle at 80% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 60%),
+    linear-gradient(160deg, rgba(20,28,56,.95), rgba(10,14,30,.95));
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  transition: transform .4s var(--ease), border-color .3s, box-shadow .4s;
+}
+
+.dh-mode .dh-bg::after {
+  background: linear-gradient(0deg, rgba(6,9,20,.92) 0%, rgba(6,9,20,.45) 60%, rgba(6,9,20,.15) 100%);
+}
+
+.dh-mode > :not(.dh-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+.dh-ico {
+  position: absolute !important;
+  top: 22px;
+  left: 24px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 18px;
+  background: rgba(255,255,255,.1);
+  backdrop-filter: blur(10px);
+  font-size: 28px;
+}
+
+.dh-mt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dh-mt b {
+  font-family: var(--disp);
+  font-size: 26px;
+  text-shadow: 0 2px 6px rgba(0,0,0,.6);
+}
+
+.dh-mt small {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(234,240,255,.8);
+}
+
+.dh-meta {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c);
+}
+
+.dh-mode s {
+  position: absolute !important;
+  right: 24px;
+  bottom: 24px;
+  font-size: 24px;
+  text-decoration: none;
+  color: rgba(255,255,255,.7);
+  transition: transform .3s var(--ease);
+}
+
+/* ---------- 하위 화면 배너 ---------- */
+.dh-banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  min-height: clamp(280px, 38vh, 420px);
+  border: 1px solid var(--line-hi);
+  border-radius: 28px;
+  background:
+    radial-gradient(800px circle at 85% 0%, color-mix(in srgb, var(--c) 32%, transparent), transparent 60%),
+    linear-gradient(160deg, rgba(20,28,56,.95), #0a0f1f);
+  box-shadow: 0 36px 70px -40px color-mix(in srgb, var(--c) 60%, #000), 0 1px 0 rgba(255,255,255,.08) inset;
+}
+
+.dh-banner-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(760px, 100%);
+  padding: clamp(22px, 4vw, 52px);
+}
+
+.dh-banner h2 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: clamp(32px, 5vw, 58px);
+  line-height: 1.08;
+  color: #fff;
+  text-shadow: 0 3px 4px rgba(0,0,0,.6);
+}
+
+.dh-banner p {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgba(234,240,255,.85);
+  text-shadow: 0 1px 3px rgba(0,0,0,.7);
+}
+
+.dh-back {
+  padding: 7px 14px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 99px;
+  background: rgba(10,14,30,.55);
+  backdrop-filter: blur(10px);
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: background .2s, transform .25s var(--ease);
+}
+
+/* ---------- 항목(하위 메뉴) 카드 ---------- */
+.dh-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.dh-item {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--glass);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .3s var(--ease), border-color .3s, background .3s, box-shadow .3s;
+}
+
+.dh-item i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--glass-hi);
+  font-size: 22px;
+  font-style: normal;
+}
+
+.dh-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dh-item b {
+  font-size: 15px;
+}
+
+.dh-item small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dh-item.on {
+  border-color: var(--c, var(--dl-a));
+  background: color-mix(in srgb, var(--c, var(--dl-a)) 14%, transparent);
+  box-shadow: 0 12px 28px -16px var(--c, var(--dl-a)), inset 0 0 0 1px color-mix(in srgb, var(--c, var(--dl-a)) 35%, transparent);
+}
+
+.dh-item.on i {
+  background: color-mix(in srgb, var(--c, var(--dl-a)) 28%, transparent);
+}
+
+.dh-pane {
+  display: grid;
+  gap: 16px;
+}
+
+/* ---------- 균열침공 소개 ---------- */
+.dh-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.dh-rule {
+  display: grid;
+  gap: 5px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--glass);
+}
+
+.dh-rule i {
+  font-size: 28px;
+  font-style: normal;
+}
+
+.dh-rule b {
+  font-size: 16px;
+}
+
+.dh-rule small {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.dh-last {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px dashed var(--line-hi);
+  border-radius: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.dh-last b {
+  color: var(--text);
+}
+
+.dh-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 26px;
+  border: 1px solid color-mix(in srgb, var(--c, #ff6ec7) 40%, transparent);
+  border-radius: 22px;
+  background: linear-gradient(120deg, color-mix(in srgb, #ff6ec7 16%, transparent), rgba(10,14,30,.6));
+}
+
+.dh-cta p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ---------- 호버 · 눌림 ---------- */
+@media (hover: hover) {
+  .dh-mode:hover {
+    border-color: var(--c);
+    box-shadow: 0 24px 50px -22px var(--c);
+    transform: translateY(-8px);
+  }
+
+  .dh-mode:hover s {
+    transform: translateX(6px);
+  }
+
+  .dh-item:hover {
+    border-color: var(--line-hi);
+    background: var(--glass-hi);
+    transform: translateY(-3px);
+  }
+
+  .dh-say:hover {
+    border-color: var(--dl-a);
+    transform: translateY(-2px);
+  }
+
+  .dh-back:hover {
+    background: rgba(255,255,255,.14);
+    transform: translateX(-3px);
+  }
+}
+
+.dh-mode:active, .dh-item:active {
+  transform: scale(.98);
+}
+
+/* ---------- 진입 모션 ---------- */
+.dh.enter > * {
+  animation: dhUp .7s var(--ease) both;
+}
+
+.dh.enter > :nth-child(2) {
+  animation-delay: .08s;
+}
+
+.dh.enter > :nth-child(3) {
+  animation-delay: .16s;
+}
+
+.dh.enter .dh-mode {
+  animation: dhUp .7s var(--ease) both;
+  animation-delay: calc(.12s + var(--i, 0) * 90ms);
+}
+
+@keyframes dhUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 900px) {
+  .dh-modes {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  .dh-mode {
+    min-height: 220px;
+    padding-top: 96px;
+  }
+
+}
+
+@media (max-width: 900px) {
+  .dh-banner.has-ofr {
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 0;
+  }
+
+  .dh-banner.has-ofr .dh-banner-body {
+    width: 100%;
+    padding-bottom: 16px;
+  }
+
+  .dh-officer {
+    position: relative;
+    order: 1;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+    padding: 0 clamp(22px, 4vw, 52px) clamp(22px, 4vw, 52px);
+  }
+
+  .dh-officer img {
+    flex: none;
+    width: 92px;
+    height: 116px;
+  }
+
+  .dh-officer .dh-say {
+    flex: 1;
+    align-content: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .dh {
+    gap: 16px;
+  }
+
+  .dh-hero {
+    min-height: 480px;
+    border-radius: 24px;
+  }
+
+  .dh-banner {
+    min-height: 250px;
+    border-radius: 24px;
+  }
+
+  .dh-items {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+
+  .dh-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .dh-item small {
+    display: none;
+  }
+
+  .dh-cta .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dh.enter > *, .dh.enter .dh-mode {
+    animation: none;
+  }
+}
+

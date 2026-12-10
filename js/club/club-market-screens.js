@@ -2,7 +2,7 @@
 
 const ProUI = (() => {
   const G = () => Game.G, FD = id => CONFIG.fighters[id], money = n => Pros.money(n);
-  const st = { tab: 'fa', grade: 'all', cTab: 'goal' };
+  const st = { tab: 'fa', grade: 'all', cTab: 'goal', sel: null };
   const GR = ['S', 'A', 'B', 'C'];
   const flipped = new Set();                       // 뒤집어 둔 카드 키 '위치:선수id' (같은 선수라도 선발 / 선수단 / 시장 카드는 따로 뒤집힘)
   const tier = v => (v >= 90 ? 's' : v >= 75 ? 'a' : v >= 60 ? 'b' : 'c');
@@ -47,6 +47,7 @@ const ProUI = (() => {
       <div class="pro-main"><h4>${p.nick}<small>${p.real} · ${p.nation ? Pros.nationName(p.nation) + ' · ' : ''}${p.age}세</small>${ra ? `<span class="rare-badge ${ra.id}">${ra.icon} ${ra.name}</span>` : ''}</h4>
         <div class="pro-pref"><span title="선호 역할군">${r.icon} ${r.name}</span><span title="선호 플레이">🎮 ${Pros.styleName(p.style)}</span><span class="pro-favs" title="선호 캐릭터">${p.favs.map(pmini).join('')}</span></div>
         <div class="pro-tags">${tags(pv)}</div></div>
+      <div class="pro-ovr"><b>${p.ovr}</b><small>잠재 ${p.pot != null ? p.pot : p.ovr}</small></div>
       <div class="pro-stat"><div><small>능력</small><b>${p.ovr}</b><span class="pot-line">잠재 <b>${p.pot != null ? p.pot : p.ovr}</b></span></div>
         <div><small>폼 ${pv.form != null ? pv.form : '-'}</small>${bar(pv.form != null ? pv.form : 50, (pv.form != null && pv.form < 40) ? 'bad' : '')}</div>
         <div><small>멘탈 ${pv.mental}</small>${bar(pv.mental, pv.mental < 45 ? 'bad' : '')}</div>
@@ -57,18 +58,48 @@ const ProUI = (() => {
     return `<div class="pro-flip ${on ? 'flipped' : ''}" data-fk="${fk}" title="클릭하면 세부 능력치를 볼 수 있습니다"><div class="pro-inner">${front}${backFace(p)}</div></div>`;
   }
 
+  /* ---------- 선수단 보드: 선발 3 + 2대2 슬롯 / 보유선수 썸네일 스트립 / 선택 선수 상세 ---------- */
+  const roleIco = p => (CONFIG.roles[p.role] || {}).icon || '';
+  const dlId = () => { const c = G().club; return c.duelPro && c.roster.includes(c.duelPro) ? c.duelPro : null; };
+  function chip(p, from) {
+    const m = Club.mood(G(), p), cls = m.score < 45 ? 'bad' : m.score >= 75 ? 'good' : '';
+    return `<div class="rb-chip ${st.sel === p.id ? 'sel' : ''}" style="--gc:${gcol(p)}" data-pid="${p.id}" data-from="${from}" role="button" tabindex="0" aria-label="${p.nick} ${p.ovr}">
+      <span class="rb-g">${gname(p)}</span><b class="rb-n">${p.nick}</b><span class="rb-o">${p.ovr}</span>
+      <span class="rb-r">${roleIco(p)}<i class="rb-mood ${cls}" title="만족도 ${m.score}"></i>${p.years <= 1 ? '<i class="rb-warn" title="계약 임박">⏳</i>' : ''}${dlId() === p.id ? '<i class="rb-dl" title="2대2 출전">2v2</i>' : ''}</span></div>`;
+  }
+  const slotBox = (label, key, p) => `<div class="rb-slot ${p ? 'on' : ''} ${key === 'dl' ? 'dl' : ''}" data-slot="${key}"><span class="rb-sl">${label}</span>${p ? chip(p, key) : '<div class="rb-empty"><b>＋</b><small>비어 있음</small></div>'}</div>`;
+
+  function rosterBoard(g, lu, ros, tiles) {
+    const c = g.club, dp = dlId() ? Pros.get(g, dlId()) : null;
+    const luIds = lu.filter(Boolean).map(p => p.id), benchList = ros.filter(p => !luIds.includes(p.id)).sort((a, b) => b.ovr - a.ovr);
+    if (!st.sel || !ros.some(p => p.id === st.sel)) st.sel = (lu.find(Boolean) || benchList[0] || {}).id || null;
+    const sp = st.sel ? Pros.get(g, st.sel) : null;
+    let detail = '<p class="empty">선수를 선택하면 상세 정보가 여기에 표시됩니다.</p>';
+    if (sp) {
+      const cur = lu.findIndex(x => x && x.id === sp.id), rOver = cur >= 0 && Club.payroll(g) - Club.capSal(sp) + Club.capSal(sp, Market.renewSalary(sp)) > Club.cap(g);
+      const seg = `<span class="rb-seg">${[0, 1, 2].map(i => `<button class="btn small ${cur === i ? 'primary' : ''}" data-act="proSlot" data-id="${sp.id}" data-slot="${i}">${i + 1}번</button>`).join('')}<button class="btn small ${dlId() === sp.id ? 'primary' : ''}" data-act="duelPro" data-id="${sp.id}" title="2대2 투기장 선수로 배치">2대2</button></span>`;
+      const out = cur >= 0 ? `<button class="btn small ghost" data-act="proMove" data-id="${sp.id}" data-from="${cur}" data-to="bench">선발 빼기</button>` : '';
+      const more = (sp.years <= 1 ? `<button class="btn small ${sp.refused === g.season ? 'dis' : ''}" data-act="proRenew" data-id="${sp.id}" title="재계약금 ${money(Market.renewFee(sp))} · 새 연봉 ${money(Market.renewSalary(sp))}${rOver ? ' · 캡 초과 → 사치세 부과' : ''}">${sp.refused === g.season ? '재계약 거부됨' : '재계약' + (rOver ? ' ⚠' : '')}</button>` : '')
+        + `${out}<button class="btn small ghost" data-act="proSell" data-id="${sp.id}" title="판매 대금 ${money(Market.sellPrice(sp))}">판매</button><button class="btn small ghost" data-act="proRelease" data-id="${sp.id}">방출</button>`;
+      detail = card(sp, `${seg}<span class="rb-more-act">${more}</span>`, { scope: 'ro', extra: (sp.years <= 1 ? '<span class="ptag bad">계약 임박</span> ' : '') + ((sp.tn || 0) > 0 ? `<span class="ptag">보유 ${sp.tn}시즌 · 캡 ${money(Club.capSal(sp))}</span> ` : '') + moodChip(sp) });
+    }
+    return `<div class="rb-grid">
+      <div class="rb-left">
+        <div class="glass panel rb-panel"><div class="rb-hd"><h3>선발 라인업 <small>1번→2번→3번 픽 담당</small></h3><button class="btn small" data-act="proAuto">자동 채우기</button></div>
+          <div class="rb-board ${st.sel ? 'has-sel' : ''}">${[0, 1, 2].map(i => slotBox(`${i + 1}번`, i, lu[i])).join('')}${slotBox('2대2', 'dl', dp)}</div>
+          <div class="rb-benchwrap" data-slot="bench"><div class="rb-hd sub"><h3>보유 선수 <small>${benchList.length}명 · 좌우로 넘겨 보기</small></h3></div>
+            <div class="rb-bench">${benchList.map(p => `<div class="rb-bi">${chip(p, 'bench')}</div>`).join('') || '<p class="rb-none">대기 선수가 없습니다. 이적시장에서 영입하세요.</p>'}</div></div>
+          <p class="rb-tip">선수를 <b>꾹 눌러 끌어서</b> 자리에 놓거나, 선수를 누른 뒤 빈 자리를 눌러 배치하세요. 선발끼리 끌면 자리가 바뀌고, 선발을 보유 선수 쪽으로 끌면 빠집니다.</p>${ros.length < 3 ? '<p class="note">경기를 하려면 최소 3명이 필요합니다.</p>' : ''}</div>
+        ${tiles}
+      </div>
+      <div class="rb-right"><div class="glass panel rb-panel rb-detail"><div class="rb-hd"><h3>선택한 선수 <small>카드를 누르면 세부 능력치</small></h3></div>${detail}</div></div></div>`;
+  }
+
   function club() {
     const g = G(), c = g.club, ros = Club.roster(g), lu = Club.lineup(g), rank = League.rankOf(g, 'player'), fi = Club.fanInfo(g);
     const exp = Club.ownerPay(g, rank).reduce((s, x) => s + x.v, 0), pay = Club.payroll(g), wage = Club.wage(g), net = exp - wage, ci = Club.capInfo(g), capV = ci.cap, capLeft = capV - pay;
     const tile = (k, v, sub, cls) => `<div class="dc-tile ${cls || ''}"><small>${k}</small><b>${v}</b><span>${sub || ''}</span></div>`;
-    const slots = [0, 1, 2].map(i => { const p = lu[i];
-      return `<div class="slot ${p ? 'on' : ''}"><div class="slot-n">${i + 1}번</div>${p ? card(p, `<button class="btn small ghost" data-act="proClear" data-slot="${i}">빼기</button>`, { cls: 'compact', scope: 'lu' }) : `<p class="slot-empty">선수를 배치하세요<br><small>아래 선수단에서 [${i + 1}번]을 누르세요</small></p>`}</div>`; }).join('');
-    const dpId = c.duelPro && ros.some(p => p.id === c.duelPro) ? c.duelPro : null, dp = dpId ? Pros.get(g, dpId) : null;
-    const duelSlot = `<div class="glass panel"><h3>🎮 2대2 선수 <small>2대2 투기장 랭크전에 출전하는 선수 (3명 라인업과 별개)</small></h3><div class="lineup"><div class="slot ${dp ? 'on' : ''}"><div class="slot-n">2대2</div>${dp ? card(dp, '<button class="btn small ghost" data-act="duelProClear">빼기</button>', { cls: 'compact', scope: 'dl' }) : '<p class="slot-empty">선수를 배치하세요<br><small>아래 선수단에서 [2대2]를 누르세요</small></p>'}</div></div></div>`;
-    const list = ros.map(p => { const cur = lu.findIndex(x => x && x.id === p.id), rOver = cur >= 0 && Club.payroll(g) - Club.capSal(p) + Club.capSal(p, Market.renewSalary(p)) > Club.cap(g);
-      const btns = [0, 1, 2].map(i => `<button class="btn small ${cur === i ? 'primary' : ''}" data-act="proSlot" data-id="${p.id}" data-slot="${i}">${i + 1}번</button>`).join('') + `<button class="btn small ${dpId === p.id ? 'primary' : ''}" data-act="duelPro" data-id="${p.id}" title="2대2 투기장 선수로 배치">2대2</button>`
-        + (p.years <= 1 ? `<button class="btn small ${p.refused === g.season ? 'dis' : ''}" data-act="proRenew" data-id="${p.id}" title="재계약금 ${money(Market.renewFee(p))} · 새 연봉 ${money(Market.renewSalary(p))}${rOver ? ' · 캡 초과 → 사치세 부과' : ''}">${p.refused === g.season ? '재계약 거부됨' : '재계약' + (rOver ? ' ⚠' : '')}</button>` : '') + `<button class="btn small ghost" data-act="proSell" data-id="${p.id}" title="판매 대금 ${money(Market.sellPrice(p))}">판매</button><button class="btn small ghost" data-act="proRelease" data-id="${p.id}">방출</button>`;
-      return card(p, btns, { scope: 'ro', extra: (p.years <= 1 ? '<span class="ptag bad">계약 임박</span> ' : '') + ((p.tn || 0) > 0 ? `<span class="ptag">보유 ${p.tn}시즌 · 캡 반영 ${money(Club.capSal(p))}</span> ` : '') + moodChip(p) }); }).join('');
+    const dpId = dlId();
     const fin = c.finance ? `<div class="glass panel"><h3>지난 시즌 정산 (시즌 ${c.finance.season})</h3><ul class="notes">${c.finance.income.map(x => `<li>${x.k} <b>+${money(x.v)}</b></li>`).join('')}<li>선수단 연봉 <b>−${money(c.finance.cost)}</b></li><li>셀러리캡 <b>${money(Math.round(c.finance.avgPay || c.finance.cost))} / ${money(c.finance.cap || Club.cap(g))}</b></li>${c.finance.tax ? `<li>사치세 <b>−${money(c.finance.tax)}</b></li>` : ''}${c.finance.pen ? `<li>최소 연봉 미달 벌금 <b>−${money(c.finance.pen)}</b></li>` : ''}${c.finance.capTo ? `<li>다음 시즌 셀러리캡 <b>${money(c.finance.capTo)}</b></li>` : ''}${(c.finance.growth || []).map(x => `<li>${x.nick} 성장 <b>${x.from} → ${x.to}</b> (잠재 ${x.pot})${x.promoted ? ` · ${x.oldGrade}→${x.grade}급 승급` : ''}</li>`).join('')}${(c.finance.left || []).map(x => `<li>${x.nick} 이적 → ${x.to} (${x.why})</li>`).join('')}<li>자금 ${money(c.finance.before)} → <b>${money(c.finance.after)}</b></li></ul></div>` : '';
     const sp = c.pendingSponsor;
     const spBox = sp ? `<div class="glass panel" style="border-color:var(--gold)"><h3>📣 스폰서 제안</h3>
@@ -91,11 +122,11 @@ const ProUI = (() => {
     const chCard = x => `<div class="ch-item ${x.finished ? 'done' : ''} ${x.ready ? 'ready' : ''}"><b>${x.icon} ${x.name}</b><small>${x.desc}</small>${bar(Math.round(Math.min(1, x.value / x.n) * 100))}<em>${x.finished ? '모든 단계 달성' : `${nf(Math.min(x.value, x.n))}/${nf(x.n)} · 보상 ${money(x.reward)}`}</em>
       <div class="ch-foot"><small>${x.claimed}/${x.total}단계</small>${x.finished ? '' : `<button class="btn small ${x.ready ? 'primary' : 'dis'}" ${x.ready ? '' : 'disabled'} data-act="chClaim" data-id="${x.id}">보상받기</button>`}</div></div>`;
     const chBody = `<div class="glass panel"><h3>🏅 도전과제 <small>${chs.reduce((t, x) => t + x.claimed, 0)}/${chs.reduce((t, x) => t + x.total, 0)}단계</small></h3><div class="ch-grid">${chs.map(chCard).join('')}</div></div>`;
-    const rosterBody = `<div class="glass panel team-head"><div><h2>👥 선수단 관리</h2><p>이적시장·FA 시장에서 프로게이머를 영입해 3명을 라인업(1·2·3번)에 배치하세요. 1번 선수가 첫 번째 픽, 2번이 두 번째 픽, 3번이 세 번째 픽 파이터를 맡습니다. 선수의 등급(C~S)이 높을수록 전투 AI가 정교합니다. 선수단은 최대 ${CONFIG.club.maxRoster}명까지 두고, 셀러리캡은 선발 3명에게만 적용됩니다(한 구단에서 오래 뛸수록 캡 반영 연봉이 줄어듭니다).</p></div><div class="pro-act"><button class="btn" data-act="proAuto">라인업 자동 채우기</button></div></div>
-      <div class="dc-tiles">${tile('구단 자금', money(c.funds), '시즌 종료 시 정산', c.funds < 0 ? 'neg' : '')}${tile('선발 연봉 / 셀러리캡', money(pay), `선수단 ${ros.length}/${CONFIG.club.maxRoster}명 (총 연봉 ${money(wage)}) · 상한 ${money(capV)}${ci.grow > 0.0005 ? ` (+${(ci.grow * 100).toFixed(0)}%${ci.atMax ? ' 한계' : ''})` : ''} · ${capLeft >= 0 ? '여유 ' + money(capLeft) : '초과 ' + money(-capLeft)}${capBar(pay, capV)}<small class="cap-note">${capLeft < 0 ? `사치세 예상 시즌당 ${money(ci.taxNow)} · ` : ''}재계약 한도 ${money(ci.hard)} · 최소 연봉 ${money(ci.floor)}</small>`, capLeft < 0 ? 'neg' : '')}${tile('예상 구단주 지급', money(exp), `현재 ${rank}위 기준`)}${tile('예상 순수익', (net >= 0 ? '+' : '') + money(net), '지급 − 선수단 총 연봉', net < 0 ? 'neg' : 'pos')}${tile('팬 수', fi.fans.toLocaleString('ko-KR') + '명', `최대 ${fi.max.toLocaleString('ko-KR')}명 · 이번 시즌 ${fi.seasonGain >= 0 ? '+' : ''}${fi.seasonGain.toLocaleString('ko-KR')}`)}${tile('이번 시즌 티켓 수입', money(fi.tix), `${fi.games}경기 · 경기당 평균 ${money(fi.avg)} · 관중 ${Math.round(fi.fill * 100)}% (수용 ${fi.stadium.toLocaleString('ko-KR')}명)`)}</div>
-      <div class="lineup">${slots}</div>
-      ${duelSlot}
-      <div class="glass panel"><h3>선수단 <small>${ros.length}명</small></h3>${list || '<p class="empty">선수가 없습니다. 이적시장에서 영입하세요.</p>'}${ros.length < 3 ? '<p class="note">경기를 하려면 최소 3명이 필요합니다.</p>' : ''}</div>${typeof Feedback !== 'undefined' ? Feedback.panel(g) : ''}${fin}`;
+    const kpi = (k, v, sub, cls, extra) => `<div class="rb-k ${cls || ''}"><small>${k}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}${extra || ''}</div>`;
+    const tiles = `<div class="glass panel rb-panel"><div class="rb-kpis">${kpi('구단 자금', money(c.funds), '시즌 종료 시 정산', c.funds < 0 ? 'neg' : '')}${kpi('선발 연봉 / 캡', `${money(pay)}<em> / ${money(capV)}</em>`, capLeft >= 0 ? '여유 ' + money(capLeft) : '초과 ' + money(-capLeft), capLeft < 0 ? 'neg' : '', capBar(pay, capV))}${kpi('예상 순수익', (net >= 0 ? '+' : '') + money(net), '지급 − 총 연봉', net < 0 ? 'neg' : 'pos')}${kpi('선수단', `${ros.length}<em> / ${CONFIG.club.maxRoster}명</em>`, '총 연봉 ' + money(wage))}</div>
+      <details class="rb-fold"><summary>구단 지표 · 규칙 더보기</summary><div class="dc-tiles">${tile('예상 구단주 지급', money(exp), `현재 ${rank}위 기준`)}${tile('팬 수', fi.fans.toLocaleString('ko-KR') + '명', `최대 ${fi.max.toLocaleString('ko-KR')}명 · 이번 시즌 ${fi.seasonGain >= 0 ? '+' : ''}${fi.seasonGain.toLocaleString('ko-KR')}`)}${tile('시즌 티켓 수입', money(fi.tix), `${fi.games}경기 · 평균 ${money(fi.avg)} · 관중 ${Math.round(fi.fill * 100)}%`)}${tile('캡 상세', `상한 ${money(capV)}${ci.grow > 0.0005 ? ` (+${(ci.grow * 100).toFixed(0)}%${ci.atMax ? ' 한계' : ''})` : ''}`, `${capLeft < 0 ? `사치세 예상 시즌당 ${money(ci.taxNow)} · ` : ''}재계약 한도 ${money(ci.hard)} · 최소 연봉 ${money(ci.floor)}`)}</div>
+      <p class="note">이적시장·FA 시장에서 프로게이머를 영입해 3명을 라인업(1·2·3번)에 배치하세요. 1번이 첫 번째 픽, 2번이 두 번째 픽, 3번이 세 번째 픽 파이터를 맡고, 등급(C~S)이 높을수록 전투 AI가 정교합니다. 선수단은 최대 ${CONFIG.club.maxRoster}명, 셀러리캡은 선발 3명에게만 적용되며 한 구단에서 오래 뛸수록 캡 반영 연봉이 줄어듭니다. 2대2 선수는 3명 라인업과 별개로 2대2 투기장 랭크전에 출전합니다.</p></details></div>`;
+    const rosterBody = `<h2 class="rb-title">👥 선수단 관리</h2>${rosterBoard(g, lu, ros, tiles)}${typeof Feedback !== 'undefined' ? Feedback.panel(g) : ''}${fin}`;
     const tabs = [['goal', '🎯 시즌 목표'], ['roster', '👥 선수단 관리'], ['fac', '🏟 구장 꾸미기'], ['ch', '🏅 도전과제' + (rdy ? ` 🔔${rdy}` : '')], ['officer', '🎖 담당관' + (typeof Duel !== 'undefined' && Duel.hasNew() ? ' 🔔' : '')]];
     if (!tabs.some(t => t[0] === st.cTab)) st.cTab = 'goal';
     const officerBox = () => (typeof Duel !== 'undefined' ? `<div class="dl">${Duel.officerBookHTML(true)}</div>` : '<p class="empty glass panel">2대2 투기장 데이터가 없습니다.</p>');          // 2대2 담당관 해금 목록 (리그 세이브와 별개 데이터)
@@ -152,6 +183,70 @@ const ProUI = (() => {
     w.classList.toggle('flipped', on);
     if (on) flipped.add(fk); else flipped.delete(fk);
   });
+
+  /* ---------- 선수단 보드 상호작용: 길게 눌러 드래그(터치) / 끌기(마우스) / 탭으로 선택·배치 ---------- */
+  const rbx = { d: null, timer: 0, sup: false, ghost: null, over: null };
+  const benchEl = () => document.querySelector('.rb-bench');
+  function rbAct(name, ds) {
+    const b = benchEl(), x = b ? b.scrollLeft : 0, y = window.scrollY;
+    Game.act(name, { dataset: ds });
+    const nb = benchEl(); if (nb) nb.scrollLeft = x; window.scrollTo(0, y);
+  }
+  function rbSelect(id) { st.sel = id; const b = benchEl(), x = b ? b.scrollLeft : 0, y = window.scrollY; UI.refresh(); const nb = benchEl(); if (nb) nb.scrollLeft = x; window.scrollTo(0, y); }
+  function rbDrop(id, from, to) {
+    if (!to || String(from) === String(to)) return;
+    if (to === 'dl') return rbAct('duelPro', { id });
+    if (from === 'dl') return to === 'bench' ? rbAct('duelProClear', {}) : rbAct('proMove', { id, from: 'bench', to });
+    if (to === 'bench' && from === 'bench') return;
+    rbAct('proMove', { id, from, to });
+  }
+  function rbZone(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest ? (el.closest('.rb-slot') || el.closest('.rb-benchwrap')) : null; }
+  function rbStart() {
+    const d = rbx.d; if (!d || d.on) return; d.on = true;
+    const r = d.c.getBoundingClientRect(), g = d.c.cloneNode(true);
+    g.className = 'rb-chip rb-ghost'; g.style.cssText += `;width:${r.width}px;height:${r.height}px;left:0;top:0`; document.body.appendChild(g); rbx.ghost = g; d.w = r.width; d.h = r.height;
+    d.c.classList.add('drag-src'); document.body.classList.add('rb-dragging');
+    if (navigator.vibrate) navigator.vibrate(10);
+    rbMove(d.lx, d.ly);
+  }
+  function rbMove(x, y) {
+    const d = rbx.d; if (!d || !d.on) return;
+    rbx.ghost.style.transform = `translate(${x - d.w / 2}px, ${y - d.h / 2 - 14}px) scale(1.08) rotate(-2deg)`;
+    const z = rbZone(x, y); if (z !== rbx.over) { if (rbx.over) rbx.over.classList.remove('over'); rbx.over = z; if (z) z.classList.add('over'); }
+  }
+  function rbEnd(drop) {
+    clearTimeout(rbx.timer); const d = rbx.d; rbx.d = null;
+    if (rbx.over) rbx.over.classList.remove('over');
+    const z = rbx.over; rbx.over = null;
+    if (!d || !d.on) return;
+    if (rbx.ghost) rbx.ghost.remove(); rbx.ghost = null; d.c.classList.remove('drag-src'); document.body.classList.remove('rb-dragging');
+    rbx.sup = true; setTimeout(() => { rbx.sup = false; }, 60);
+    if (drop && z) rbDrop(d.id, d.from, z.dataset.slot);
+  }
+  document.addEventListener('pointerdown', e => {
+    const c = e.target.closest && e.target.closest('.rb-chip:not(.rb-ghost)'); if (!c || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const touch = e.pointerType !== 'mouse';
+    rbx.d = { c, id: c.dataset.pid, from: c.dataset.from, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, on: false, touch };
+    if (touch) rbx.timer = setTimeout(rbStart, 240);
+  });
+  document.addEventListener('pointermove', e => {
+    const d = rbx.d; if (!d) return; d.lx = e.clientX; d.ly = e.clientY;
+    const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    if (!d.on) { if (d.touch) { if (dist > 9) { clearTimeout(rbx.timer); rbx.d = null; } } else if (dist > 5) rbStart(); }
+    else rbMove(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', () => rbEnd(true));
+  document.addEventListener('pointercancel', () => rbEnd(false));
+  document.addEventListener('touchmove', e => { if (rbx.d && rbx.d.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.rb-chip')) e.preventDefault(); });
+  document.addEventListener('click', e => {
+    if (rbx.sup) return;
+    const c = e.target.closest && e.target.closest('.rb-chip');
+    if (c) { rbSelect(c.dataset.pid); return; }
+    const slot = e.target.closest && e.target.closest('.rb-slot:not(.on)');
+    if (slot && st.sel) { const cur = Club.lineup(G()).findIndex(x => x && x.id === st.sel); rbDrop(st.sel, cur >= 0 ? cur : (dlId() === st.sel ? 'dl' : 'bench'), slot.dataset.slot); }
+  });
+  document.addEventListener('keydown', e => { const c = e.target.closest && e.target.closest('.rb-chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rbSelect(c.dataset.pid); } });
   UI.onStatus(g => {
     let c = document.getElementById('fundsChip');
     if (!c) { c = document.createElement('span'); c.id = 'fundsChip'; c.className = 'pill'; const ref = document.getElementById('seasonChip'); ref.parentNode.insertBefore(c, ref); }

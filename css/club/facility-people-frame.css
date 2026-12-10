@@ -1,0 +1,152 @@
+/* ---------- 구장 꾸미기 ---------- */
+
+.fac-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fac-mgr {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+/* 인물 이미지 프레임: 기준 비율 928 : 1152 (세로 4 : 5 가까이) */
+
+.fac-mgr-img {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  aspect-ratio: 928 / 1152;
+  min-height: 180px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(110, 231, 255, .08), rgba(139, 92, 246, .12));
+  font-size: 64px;
+}
+
+.fac-mgr-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.fac-mgr-slide {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 10px 8px 0;
+}
+
+.fac-mgr-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(110, 231, 255, .08);
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text);
+  transition: border-color .15s ease;
+  cursor: pointer;
+}
+
+.fac-mgr-list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.fac-th {
+  position: relative;
+  display: block;
+  flex: 0 0 calc((100% - 24px) / 5);
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(110, 231, 255, .08), rgba(139, 92, 246, .14));
+  transition: border-color .15s ease;
+  cursor: pointer;
+}
+
+.fac-mgr-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+}
+
+.fac-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fac-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fac-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fac-pop-fx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.fac-pop-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  text-align: center;
+}
+
+.ob-main {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: 26px 26px 0;
+  overflow-y: auto;
+}
+
+.ob-an {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 768 / 1376;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+}
+

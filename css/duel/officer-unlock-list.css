@@ -1,0 +1,255 @@
+/* 담당관 해금 목록 (구단 관리에서도 그대로 사용 가능) */
+.dl-ob {
+  --dl-a: #5ee7ff;
+  --dl-b: #ff6ec7;
+  --dl-v: #a78bfa;
+  --dl-g: #fde68a;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dl-ob-head {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+}
+
+.dl-ob-fig {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 128px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-hi);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, .35);
+  font-size: 34px;
+}
+
+.dl-ob-fig img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.dl-ob-fig span {
+  opacity: 0;
+}
+
+.dl-ob-fig.empty span {
+  opacity: 1;
+}
+
+.dl-ob-info {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dl-ob-info b {
+  font-size: 17px;
+}
+
+.dl-ob-info p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dl-ob-info em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--dl-g);
+}
+
+.dl-ob-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.dl-ob-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--glass);
+}
+
+.dl-ob-card.on {
+  border-color: color-mix(in srgb, #fbbf24 38%, transparent);
+}
+
+.dl-ob-card.lock {
+  opacity: .78;
+}
+
+.dl-ob-card.new {
+  box-shadow: 0 0 26px -8px #fbbf24;
+  animation: dl-pop .5s var(--ease) both;
+}
+
+.dl-ob-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dl-ob-card header b {
+  font-size: 15px;
+}
+
+.dl-ob-card header i {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dl-ob-card.on header i {
+  background: rgba(251, 191, 36, .18);
+  color: #fde68a;
+}
+
+.dl-ob-card.new header i {
+  background: linear-gradient(90deg, #fb7185, #f59e0b);
+  color: #fff;
+}
+
+.dl-ob-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.dl-ob-card ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-ob-card li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.dl-ob-card li em {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgba(160, 180, 255, .12);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dl-ob-card li.mask span {
+  filter: blur(3px);
+  user-select: none;
+}
+
+/* 모바일: 바텀시트 · 세로 카드 */
+@media (max-width: 720px) {
+  .dl-aug {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .dl-aug-in {
+    gap: 12px;
+    width: 100%;
+    max-height: 92dvh;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .dl-aug-in h3 {
+    font-size: 18px;
+  }
+
+  .dl-aug-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .dl-ac {
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 12px;
+    padding: 14px;
+  }
+
+  .dl-ac-tier {
+    grid-column: 1 / -1;
+  }
+
+  .dl-ac-ico {
+    font-size: 34px;
+    text-align: center;
+  }
+
+  .dl-augres-c {
+    grid-template-columns: 1fr;
+  }
+
+  .dl-unlock {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dl-unlock .btn {
+    grid-column: 1 / -1;
+  }
+
+  .dl-ob-head {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .dl-ob-fig {
+    width: 72px;
+    height: 96px;
+  }
+
+  .dl-ob-list {
+    grid-template-columns: 1fr;
+  }
+
+  .dl-cand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-ac,
+  .dl-ac::after,
+  .dl-tile.rv,
+  .dh-mode > .dh-new,
+  .dl-ob-card.new,
+  .dl-unlock {
+    animation: none;
+  }
+}
+

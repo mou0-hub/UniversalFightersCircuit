@@ -1,0 +1,43 @@
+/* ---------- 경기 중 지휘 패널 정리: 설명 최소화 · 여백 확대 · 탭과 버튼 사이 간격 ---------- */
+
+.cmd {
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.cmd-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+
+#cmdBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cmd-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmd-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.cmd-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.cmd-btn small {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .cmd {
+    padding: 12px;
+  }
+}

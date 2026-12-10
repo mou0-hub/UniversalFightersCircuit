@@ -1,0 +1,115 @@
+/* ---------- 캐릭터 카드 ---------- */
+
+.cc-rar {
+  letter-spacing: 2px;
+  color: var(--rc);
+}
+
+.cc-ovr {
+  color: var(--muted);
+}
+
+.cc-ovr b {
+  font-family: var(--disp);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cc-thumb {
+  display: grid;
+  place-items: center;
+  height: 124px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 78%, color-mix(in srgb, var(--ec) 48%, transparent), transparent 70%), rgba(255,255,255,.04);
+}
+
+.cc-thumb img {
+  width: 84px;
+  height: 108px;
+  filter: drop-shadow(0 6px 8px rgba(0,0,0,.55));
+  transition: transform .3s var(--ease);
+}
+
+@media (hover: hover) {
+  .char-card:hover .cc-thumb img {
+    transform: translateY(-4px) scale(1.07);
+  }
+}
+
+.cc-name {
+  font-size: 17px;
+}
+
+.cc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  font-size: 11px;
+  color: #fff;
+}
+
+.cc-planet {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cc-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat {
+  display: grid;
+  grid-template-columns: 26px 1fr 46px;
+  align-items: center;
+  gap: 6px;
+}
+
+.sn {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sb {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255,255,255,.1);
+}
+
+.sb i {
+  display: block;
+  width: var(--p);
+  height: 100%;
+  border-radius: 5px;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+}
+
+.sv {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.cc-actions .btn {
+  flex: 1;
+}
+

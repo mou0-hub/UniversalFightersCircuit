@@ -1,0 +1,409 @@
+/* ---------- 모바일(앱) 공통: 성능 · 터치 · 바텀시트 ---------- */
+
+@media (max-width: 900px) {
+  /* 중첩 블러는 모바일 GPU 부담이 커서 바깥 한 겹만 유지 */
+
+  .glass .glass,
+  .glass .toast,
+  .glass .modal-x {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .glass {
+    --blur: 12px;
+  }
+
+  /* 터치 기기에서는 hover 잔상이 남지 않게 */
+
+  .fcard:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .modal {
+    align-items: end;
+    padding: max(10px, var(--safe-t)) 0 0;
+  }
+
+  #modal .modal-box {
+    width: 100%;
+    max-width: none;
+    padding-bottom: calc(22px + var(--safe-b));
+    border-bottom: 0;
+    border-radius: 26px 26px 0 0;
+    animation: sheetUp .38s var(--ease);
+  }
+
+  #modal .modal-box.lgm {
+    padding-bottom: 0;
+  }
+
+  .res-head h2 {
+    font-size: 30px;
+  }
+
+  .reveal-grid .char-card {
+    width: calc(50% - 7px);
+    max-width: 210px;
+  }
+}
+
+@media (max-width: 720px) {
+  .panel {
+    padding: 14px 14px;
+  }
+
+  .slots {
+    grid-template-columns: 1fr;
+  }
+
+  .hero {
+    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .btn {
+    padding: 9px 14px;
+  }
+
+  h2 {
+    font-size: 1.15em;
+  }
+
+  .rule {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  /* 카드/그리드 간격 정리 */
+
+  .fcard-grid,
+  .team-grid,
+  .lg-grid {
+    gap: 10px;
+  }
+}
+
+.lg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .lg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  /* 텍스트 줄바꿈 안정화 */
+
+  .nav-btn,
+  .pill,
+  .btn {
+    overflow-wrap: break-word;
+  }
+
+  .vol {
+    display: none;
+    width: 52px;
+  }
+
+  #modal .modal-box {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #modal .modal-actions {
+    flex-wrap: wrap;
+  }
+
+  #modal .modal-actions .btn {
+    flex: 1 1 140px;
+  }
+
+  /* 리그 선택(팀 고르기) 팝업: 목록만 스크롤, 닫기 버튼은 하단 고정 */
+
+  #modal .modal-box.lgm {
+    padding: 0;
+    overflow: hidden;
+    height: calc(100vh - var(--safe-t) - 56px);
+    height: calc(100dvh - var(--safe-t) - 56px);
+    max-height: none;
+  }
+
+  #modal .lgm-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
+  #modal .lgm-banner {
+    min-height: 88px;
+  }
+
+  #modal .lgm-code {
+    top: 12px;
+    left: 16px;
+    font-size: 30px;
+  }
+
+  #modal .lgm-vname {
+    bottom: 10px;
+    left: 16px;
+    font-size: 16px;
+  }
+
+  #modal .lgm-main {
+    gap: 10px;
+    min-height: 0;
+    padding: 14px 14px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #modal .lgm-main header h2 {
+    font-size: 22px;
+  }
+
+  #modal .lgm-main header p {
+    font-size: 12px;
+  }
+
+  #modal .lgm-h {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    font-size: 14px;
+  }
+
+  #modal .lgm-teams {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  #modal .lgm-team {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  #modal .lgm-team b {
+    overflow-wrap: anywhere;
+  }
+
+  #modal .logo-b {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  #modal .lgm-main footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: auto -14px 0;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(10,14,32,.96);
+  }
+
+  #modal .lgm-main footer small {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 11px;
+  }
+
+  #modal .lgm-main footer .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* 파이터 도감 상세: 화살표는 박스 아래 두 모서리로 */
+
+  #modal .modal-box.cxd-box {
+    align-self: start;
+    height: calc(100vh - 84px);
+    height: calc(100dvh - 84px);
+    padding: 12px;
+  }
+
+  #modal .cx-arrow {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: 56px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 28px;
+    transform: none;
+  }
+
+  #modal .cx-arrow.prev {
+    left: 14px;
+  }
+
+  #modal .cx-arrow.next {
+    right: 14px;
+  }
+
+  /* 뉴스 팝업 */
+
+  #modal .modal-box.newsm {
+    width: 100%;
+    height: calc(100vh - 20px);
+    height: calc(100dvh - 20px);
+    padding: 12px;
+  }
+
+  body .status {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-left: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* 표는 줄바꿈 대신 패널 안에서 가로 스크롤 */
+
+  .glass.panel {
+    overflow-x: auto;
+  }
+
+  /* 리그 선택 화면 */
+
+  .lg-grid,
+  .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mgr-card > div {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .mgr-card .btn,
+  .cur-run .btn {
+    flex: 1 1 100%;
+  }
+
+  /* 경기 시작 오버레이: 긴 규칙 설명은 숨기고 시작 버튼이 항상 보이게 */
+
+  .arena-overlay {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .arena-overlay h2 span {
+    font-size: 13px;
+  }
+}
+
+.ob-rec header b {
+  font-size: 16px;
+}
+
+.ti-meta dd small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+
+/* 모바일 키보드가 열리면 하단 탭바는 숨겨 입력창을 가리지 않게 */
+
+@media (max-width: 900px) {
+  .kbd .tab-bar {
+    transform: translateY(160%);
+    pointer-events: none;
+  }
+
+  .tab-bar {
+    transition: transform .3s var(--ease);
+  }
+}
+
+/* ---------- 어떤 화면에서도 잘리지 않게: 공통 안전망 ---------- */
+
+.view,
+.view > *,
+.glass,
+.panel,
+.modal-box {
+  min-width: 0;
+}
+
+.view img:not(.px),
+.view canvas,
+.view video,
+.modal-box img:not(.px) {
+  max-width: 100%;
+}
+
+.pc-name span,
+.tn-in span,
+.club-team,
+.pmini + * {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  /* 구단 상단 카드: 로고·이름·자금을 한 줄에 컴팩트하게 */
+
+  .pro-view .team-head {
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .pro-view .club-main {
+    gap: 10px;
+  }
+
+  .pro-view .club-main > :first-child {
+    flex: none;
+    width: 48px;
+    height: 48px;
+  }
+
+  .pro-view .club-main h2 {
+    font-size: 15px;
+  }
+
+  .pro-view .mk-funds b {
+    font-size: 16px;
+  }
+
+  .pro-view .dc-tabs {
+    margin-bottom: 0;
+  }
+
+  /* 화면 높이가 낮은 가로 모드: 세로 여백 축소 */
+
+  .pro-view {
+    gap: 8px;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .app {
+    gap: 10px;
+    padding-top: 8px;
+  }
+
+  .panel {
+    padding: 10px 12px;
+  }
+
+  .modal-box {
+    max-height: 100dvh;
+    padding: 16px;
+  }
+}

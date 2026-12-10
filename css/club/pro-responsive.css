@@ -1,0 +1,112 @@
+/* 상단 상태 칩 */
+
+#repChip.spon {
+  outline: 1px solid var(--gold);
+}
+
+@media (max-width: 720px) {
+  #fanChip {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  #repChip {
+    display: none;
+  }
+
+  .pc-main {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  }
+
+  .pc-grade b {
+    font-size: 28px;
+  }
+
+  .ps-info > div {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
+
+/* 태블릿 이상 */
+
+@media (min-width: 721px) {
+  .pro-view {
+    gap: 14px;
+  }
+
+  .pro-card {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+
+  .pro-card.compact {
+    grid-template-columns: 1fr;
+  }
+
+  .pc-main {
+    grid-column: 1;
+  }
+
+  .pc-tags {
+    grid-column: 1 / -1;
+  }
+
+  .pc-foot {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pc-act .btn {
+    flex: 0 0 auto;
+  }
+
+  .pro-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+}
+
+/* 데스크톱 */
+
+@media (min-width: 1101px) {
+  .pro-card {
+    grid-template-columns: minmax(240px, 1.3fr) minmax(200px, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .pc-foot {
+    grid-column: auto;
+    order: 0;
+  }
+
+  .pc-tags {
+    grid-column: 1 / -1;
+  }
+
+  .pro-card.compact {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 마우스 환경: 더 촘촘하게 + hover */
+
+@media (hover: hover) {
+  button.pc-main:hover .pc-go {
+    color: var(--acc);
+  }
+
+  .pk-row:hover,
+  .cy-row:hover {
+    border-color: var(--line-hi);
+  }
+
+  .slot-empty:hover {
+    color: var(--text);
+  }
+}
+

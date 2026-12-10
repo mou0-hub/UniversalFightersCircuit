@@ -1,0 +1,76 @@
+/* ---------- 모바일 레이아웃 보강 ---------- */
+
+/* 모달 닫기 버튼 (모바일·태블릿에서만 표시) */
+
+.modal-x {
+  display: none;
+}
+
+.cmd.off {
+  opacity: .45;
+  pointer-events: none;
+}
+
+.cmd-cp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cmd-pip {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--acc);
+  border-radius: 50%;
+}
+
+.cmd-pip.on {
+  background: var(--acc);
+  box-shadow: 0 0 8px var(--acc);
+}
+
+.cmd-tabs .chip.dead {
+  opacity: .4;
+}
+
+.cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+@media (hover: hover) {
+  .cmd-btn:hover:not(:disabled) {
+    border-color: var(--acc);
+  }
+}
+
+.cmd-btn.on {
+  border-color: var(--acc);
+  background: rgba(94,231,255,.16);
+}
+
+.cmd-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.cmd-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.opp.clk {
+  cursor: pointer;
+  transition: box-shadow .25s var(--ease), transform .25s var(--ease);
+}
+
+@media (hover: hover) {
+  .opp.clk:hover {
+    box-shadow: 0 0 0 1px var(--acc), 0 12px 30px -16px var(--acc);
+    transform: translateY(-2px);
+  }
+}
+

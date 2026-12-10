@@ -230,6 +230,20 @@ const Club = (() => {
     if (after > cap(G) && after > before) return { ok: false, msg: `셀러리캡 초과로 선발에 넣을 수 없습니다. (선발 연봉 합 ${Pros.money(after)} / 상한 ${Pros.money(cap(G))})` };
     G.club.lineup = lu; return { ok: true };
   }
+  /* 드래그 배치: from = 'bench' | 슬롯번호, to = 슬롯번호 | 'bench'. 슬롯끼리는 서로 교체, 선발 → 벤치는 빼기 */
+  function moveSlot(G, id, from, to) {
+    if (!G.club.roster.includes(id)) return { ok: false, msg: '선수단에 없는 선수입니다.' };
+    const old = G.club.lineup.slice(), lu = old.slice();
+    if (to === 'bench') { const i = lu.indexOf(id); if (i >= 0) lu[i] = null; }
+    else {
+      const t = +to, other = lu[t], fi = lu.indexOf(id);
+      if (other === id) return { ok: true };
+      lu[t] = id; if (fi >= 0) lu[fi] = other || null;                   // 선발끼리면 자리 교체, 벤치에서 왔으면 기존 선수는 벤치로
+    }
+    const pay = l => l.reduce((s, x) => { const p = x && Pros.get(G, x); return s + (p ? capSal(p) : 0); }, 0), after = pay(lu), before = pay(old);
+    if (after > cap(G) && after > before) return { ok: false, msg: `셀러리캡 초과로 배치할 수 없습니다. (선발 연봉 합 ${Pros.money(after)} / 상한 ${Pros.money(cap(G))})` };
+    G.club.lineup = lu; return { ok: true };
+  }
   function clearSlot(G, slot) { G.club.lineup[slot] = null; }
   function autoFill(G) {
     const free = roster(G).filter(p => !G.club.lineup.includes(p.id)).sort((a, b) => b.ovr - a.ovr), lu = G.club.lineup.slice();
@@ -688,6 +702,7 @@ const Club = (() => {
   const done = (r) => { if (r && r.msg) UI.toast(r.msg, r.ok ? 'good' : 'warn'); Game.save(); UI.refresh(); };
   const actions = {
     proSlot(el) { const g = Game.G; done(setSlot(g, el.dataset.id, +el.dataset.slot)); },
+    proMove(el) { done(moveSlot(Game.G, el.dataset.id, el.dataset.from, el.dataset.to)); },
     proClear(el) { clearSlot(Game.G, +el.dataset.slot); done(); },
     proAuto() { autoFill(Game.G); done(); },
     proSign(el) { done(Market.signFA(Game.G, el.dataset.id)); },
@@ -722,5 +737,5 @@ const Club = (() => {
     chClaim(el) { done(claimChallenge(Game.G, el.dataset.id)); }
   };
 
-  return { afterMatch, champPay, fanTitle, fanInfo, ensureFans, capInfo, hardCap, capFloor, renewRoom, cap, capLeft, mood, trackGame, moveCheck, promoLines, startAllowed, carryPlan, carryDefault, tierOf, init, seasonSetup, migrate, challenges, checkChallenges, claimChallenge, allGoals, goalReward, ensureRoster, roster, lineup, ready, brains, moods, payroll, wage, capSal, setSlot, autoFill, ownerPay, settle, assignGoal, goalProgress, checkPressure, evaluateGoal, trySponsor, acceptSponsor, declineSponsor, actions };
+  return { afterMatch, champPay, fanTitle, fanInfo, ensureFans, capInfo, hardCap, capFloor, renewRoom, cap, capLeft, mood, trackGame, moveCheck, promoLines, startAllowed, carryPlan, carryDefault, tierOf, init, seasonSetup, migrate, challenges, checkChallenges, claimChallenge, allGoals, goalReward, ensureRoster, roster, lineup, ready, brains, moods, payroll, wage, capSal, setSlot, moveSlot, autoFill, ownerPay, settle, assignGoal, goalProgress, checkPressure, evaluateGoal, trySponsor, acceptSponsor, declineSponsor, actions };
 })();

@@ -1,0 +1,28 @@
+/* ============ 허브 · 항목 화면: 휴대폰 가로(높이 520px↓)에서 한 화면에 더 많이 보이게 ============ */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dh-hero {
+    min-height: clamp(260px, 78dvh, 360px);
+    border-radius: 24px;
+  }
+
+  .dh-hero h1 {
+    font-size: clamp(30px, 8dvh, 44px);
+  }
+
+  .dh-banner,
+  .dh-banner.has-ofr {
+    min-height: clamp(200px, 60dvh, 300px);
+    border-radius: 24px;
+  }
+
+  .dh-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .dh-mode {
+    min-height: 170px;
+    padding-top: 64px;
+    border-radius: 22px;
+  }
+}

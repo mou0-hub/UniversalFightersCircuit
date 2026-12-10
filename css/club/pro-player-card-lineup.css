@@ -1,0 +1,232 @@
+/* 선수 카드 (한 줄 요약형) */
+
+.pro-card {
+  position: relative;
+  display: grid;
+  gap: var(--pc-gap);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gc);
+  border-radius: var(--pc-r);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gc) 12%, transparent), rgba(255,255,255,.03) 45%);
+}
+
+.pro-card.rare-perfect {
+  box-shadow: 0 0 0 1px rgba(253,224,71,.45), 0 0 26px rgba(244,114,182,.28);
+}
+
+.pro-card.rare-ace {
+  box-shadow: 0 0 18px rgba(251,191,36,.18);
+}
+
+.pc-main {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+div.pc-main {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+
+button.pc-main {
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button.pc-main:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+
+.pc-grade {
+  text-align: center;
+}
+
+.pc-grade b {
+  font-family: var(--disp);
+  font-size: 32px;
+  line-height: 1;
+  color: var(--gc);
+  text-shadow: 0 0 16px var(--gc);
+}
+
+.pc-id {
+  min-width: 0;
+}
+
+.pc-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.pc-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-id small {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-ovr {
+  text-align: right;
+}
+
+.pc-ovr b {
+  display: block;
+  font-family: var(--disp);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.pc-ovr small {
+  font-size: 11px;
+  color: #c084fc;
+}
+
+.pc-go {
+  font-size: 22px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.pc-vits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pc-vit small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pc-vit b {
+  margin-left: 2px;
+  color: var(--text);
+}
+
+.pc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  order: 1;
+}
+
+.pc-foot {
+  display: grid;
+  gap: 8px;
+  order: 2;
+}
+
+.pc-money b {
+  display: block;
+  font-size: 15px;
+}
+
+.pc-money small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pc-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pc-act .btn {
+  flex: 1 1 auto;
+  min-height: var(--pc-hit);
+}
+
+.pro-card.compact {
+  grid-template-columns: 1fr;
+  padding: 10px;
+}
+
+.pro-card.compact .pc-vits,
+.pro-card.compact .pc-money {
+  display: none;
+}
+
+/* 라인업 */
+
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
+}
+
+.slot {
+  position: relative;
+  padding: 16px 8px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  background: rgba(255,255,255,.02);
+}
+
+.slot.on {
+  border-style: solid;
+  background: rgba(110,231,255,.05);
+}
+
+.slot-n {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  z-index: 1;
+  padding: 1px 12px;
+  border-radius: 99px;
+  background: var(--acc);
+  font-family: var(--disp);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--acc-ink);
+}
+
+.slot-empty {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.slot-empty b {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--acc);
+}
+
+.slot-empty small {
+  font-size: 12px;
+}
+

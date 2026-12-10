@@ -1,0 +1,198 @@
+/* ---------- 리그 선택 / 트로피 ---------- */
+
+.select-view,
+.trophy-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lg-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  min-width: 0;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .25s var(--ease), border-color .25s, background .25s;
+}
+
+@media (hover: hover) {
+  .lg-card:hover {
+    border-color: var(--c);
+    background: var(--glass-hi);
+    transform: translateY(-3px);
+  }
+}
+
+.lg-card.on {
+  border-color: var(--c);
+  background: var(--glass-hi);
+  box-shadow: 0 0 0 1px var(--c) inset, 0 8px 24px -10px var(--c);
+}
+
+.lg-card b {
+  font-family: var(--disp);
+  font-size: 18px;
+  color: var(--c);
+}
+
+.lg-card small {
+  color: var(--muted);
+}
+
+.lg-card small i {
+  font-style: normal;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+
+.lg-card em {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.lg-short {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-family: var(--disp);
+  font-size: 12px;
+  color: var(--c);
+  opacity: .7;
+}
+
+.lg-tr {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  font-size: 13px;
+  color: var(--gold);
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+
+.team-pick {
+  padding: 12px 10px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+
+@media (hover: hover) {
+  .team-pick:hover {
+    border-color: var(--acc);
+    background: var(--glass-hi);
+    transform: translateY(-2px);
+  }
+}
+
+.cur-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cur-run small {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.tr-sums {
+  display: flex;
+  gap: 12px;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  text-align: center;
+}
+
+.tr-sum span {
+  font-size: 34px;
+}
+
+.tr-sum b {
+  display: block;
+  font-family: var(--disp);
+  font-size: 26px;
+  color: var(--gold);
+}
+
+.tr-sum small {
+  color: var(--muted);
+}
+
+.tr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  min-width: 0;
+  border-radius: 10px;
+  background: var(--glass);
+}
+
+.tr-list em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.tr-list small {
+  color: var(--muted);
+}
+
+.tag.intl {
+  padding: 0 6px;
+  border: 1px solid rgba(110,231,255,.4);
+  border-radius: 6px;
+  background: rgba(110,231,255,.16);
+  color: var(--acc);
+  font-size: 11px;
+}
+
+.br-team.bye {
+  font-style: italic;
+  opacity: .45;
+}
+
+.br-team small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.dim {
+  color: var(--muted);
+  opacity: .5;
+}
+

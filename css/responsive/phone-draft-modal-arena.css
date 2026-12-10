@@ -1,0 +1,331 @@
+@media (max-width: 720px) {
+  .arena-overlay .rule {
+    display: none;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* 능력치 막대: 3~4글자 라벨이 두 줄로 꺾이지 않게 */
+
+  .stat {
+    grid-template-columns: 46px 1fr 46px;
+  }
+
+  .stat .sn {
+    white-space: nowrap;
+  }
+
+  .team-head > div,
+  .shop-head > div {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  .team-head > .btn,
+  .shop-head > .btn {
+    flex: 1 1 100%;
+  }
+
+  body .draft-view .dr-team {
+    padding: 8px;
+  }
+
+  body .draft-view .dr-slot {
+    gap: 6px;
+    min-height: 64px;
+    padding: 8px;
+  }
+
+  body .draft-view .dr-slot .dr-pick {
+    width: 44px;
+  }
+
+  body .draft-view .dr-slot .dr-pick img.px {
+    max-width: 100%;
+    height: auto;
+  }
+
+  body .draft-view .dr-slot .dr-favs {
+    font-size: 10.5px;
+  }
+
+  .cmd-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ti {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .ti-art {
+    min-height: 200px;
+  }
+
+  .ob-sum {
+    grid-template-columns: 1fr;
+  }
+
+  .ob-sum > div + div {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .fac-lv {
+    padding: 0 4px;
+    font-size: 8px;
+  }
+
+  .ob-box,
+  #modal .modal-box.ob-box {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+  }
+
+  .ob-wrap {
+    display: block;
+    height: auto;
+  }
+
+  .ob-main .modal-actions {
+    margin: 16px -14px 0;
+    padding: 12px 14px;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  .nebula {
+    animation: none;
+  }
+
+  .app {
+    gap: 10px;
+    padding-top: calc(var(--safe-t) + 8px);
+    padding-right: max(10px, var(--safe-r));
+    padding-left: max(10px, var(--safe-l));
+  }
+
+  .logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .col {
+    gap: 10px;
+  }
+
+  .hero-main {
+    gap: 12px;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .chip {
+    padding: 6px 13px;
+  }
+
+  .tab {
+    padding: 8px 16px;
+  }
+
+  .tbl {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    font-size: 12.5px;
+  }
+
+  .tbl .tn {
+    white-space: nowrap;
+  }
+
+  .bracket {
+    margin: 0 -4px;
+    padding: 0 4px 8px;
+    scroll-snap-type: x proximity;
+  }
+
+  .fcard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+    gap: 10px;
+  }
+
+  .fcard {
+    padding: 12px 8px;
+  }
+
+  .fcard:hover {
+    transform: none;
+  }
+
+  .reveal-grid {
+    gap: 10px;
+  }
+
+  .reveal-grid .char-card {
+    width: min(210px, calc(50% - 5px));
+  }
+
+  /* 모달: 하단 시트. 위쪽 56px 는 닫기 버튼 영역으로 비워 둠 */
+
+  #modal {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  #modal .modal-box,
+  #modal .modal-box.wide,
+  #modal .modal-box.tm-box,
+  #modal .modal-box.scout-modal {
+    align-self: end;
+    width: 100%;
+    max-height: calc(100vh - var(--safe-t) - 56px);
+    max-height: calc(100dvh - var(--safe-t) - 56px);
+    padding: 18px 14px calc(18px + var(--safe-b));
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    animation: sheetUp .3s var(--ease);
+  }
+
+  #modal .modal-box.ob-box {
+    align-self: end;
+    max-height: calc(100dvh - var(--safe-t) - 56px);
+    border-radius: 22px 22px 0 0;
+  }
+
+  .modal-x {
+    top: calc(var(--safe-t) + 8px);
+    right: 12px;
+    width: 40px;
+    height: 40px;
+    border-color: var(--line-hi);
+    background: rgba(14,20,36,.94);
+    box-shadow: none;
+  }
+
+  #modal .modal-box:not(.ob-box):not(.lgm) .modal-actions {
+    position: sticky;
+    bottom: calc(-18px - var(--safe-b));
+    margin: 16px -14px calc(-18px - var(--safe-b));
+    padding: 12px 14px calc(12px + var(--safe-b));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  /* 경기장 */
+
+  .match-grid,
+  .arena-col {
+    gap: 10px;
+  }
+
+  .scoreboard {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .hud-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .unit-chip {
+    gap: 6px;
+    padding: 5px 8px;
+  }
+
+  .arena-overlay:not(.hide) {
+    position: relative;
+    inset: auto;
+    order: 2;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 14px;
+    background: transparent;
+    text-align: left;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .arena-overlay .btn.big {
+    width: 100%;
+    padding: 14px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .controls .btn {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+
+  .log-col {
+    height: 300px;
+  }
+
+  .star:nth-child(3n + 1) {
+    display: none;
+  }
+
+  .star {
+    opacity: .3;
+  }
+
+  body .cxcard h4 {
+    font-size: 14px;
+  }
+
+  .hero > .btn {
+    width: 100%;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .hero > .btn.primary {
+    grid-column: 1 / -1;
+  }
+
+  .hero > .btn.big {
+    font-size: 15px;
+  }
+
+  .tbl .team-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tbl .tag.intl {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+
+  
+
+  
+
+  body .dr-adv-say::before {
+    display: none;
+  }
+
+  body .dr-adv-sec {
+    max-height: 220px;
+  }
+
+  .dr-logo .team-logo {
+    --s: 52px !important;
+  }
+}
+

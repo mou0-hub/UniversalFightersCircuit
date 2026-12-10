@@ -1,0 +1,61 @@
+/* ---------- 팀 편성 ---------- */
+
+.team-view,
+.shop-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.team-head,
+.shop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.team-head p,
+.shop-head p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.team-head b {
+  color: var(--acc);
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 800px;
+}
+
+.slot.empty-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 280px;
+  border: 2px dashed rgba(255,255,255,.2);
+  border-radius: 16px;
+  color: var(--muted);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 14px;
+}
+

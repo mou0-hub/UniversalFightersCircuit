@@ -1,0 +1,202 @@
+.fac-layout {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.fac-mgr-img.has-alt {
+  cursor: pointer;
+}
+
+.fac-mgr-img .fac-mgr-alt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  filter: brightness(1.8);
+  transform: scale(1.06);
+  transition: opacity .14s ease, filter .14s ease, transform .14s ease;
+}
+
+.fac-mgr-img.flip .fac-mgr-alt {
+  opacity: 1;
+  filter: none;
+  transform: scale(1);
+}
+
+@media (hover: hover) {
+  .fac-mgr-arrow:hover {
+    border-color: var(--acc);
+  }
+}
+
+.fac-mgr-fix {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.fac-mgr-list::-webkit-scrollbar {
+  display: none;
+}
+
+.fac-th.on {
+  border-color: var(--acc);
+}
+
+.fac-th.lock img {
+  filter: blur(6px);
+  transform: scale(1.15);
+}
+
+.fac-chip {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .04);
+  font-size: 12.5px;
+}
+
+.fac-none {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fac-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 240 / 190;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #0a0d2a;
+}
+
+.fac-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.fac-drop {
+  position: absolute;
+  z-index: 1;
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+  animation: facDrop .9s ease-out forwards;
+}
+
+.fac-spot {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  transition: background .15s ease;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fac-spot:hover {
+    background: rgba(110, 231, 255, .12);
+  }
+}
+
+.fac-spot.on {
+  background: rgba(110, 231, 255, .08);
+}
+
+.fac-lv {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(8, 12, 32, .82);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--gold);
+  transform: translateX(-50%);
+}
+
+.fac-spot.empty .fac-lv {
+  color: var(--muted);
+}
+
+@keyframes facDrop {
+  0% {
+    filter: brightness(2.6);
+    opacity: 1;
+    transform: translateY(-14px) scale(1.06);
+  }
+
+  55% {
+    filter: brightness(1.6);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    filter: none;
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.modal-box.fac-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(380px, 100%);
+}
+
+.fac-mgr-fx {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--acc);
+}
+
+.fac-cond li.ok {
+  border-color: rgba(52, 211, 153, .5);
+  color: #34d399;
+}
+
+.fac-pop-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.fac-pips {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.fac-pips u.on {
+  background: linear-gradient(90deg, #34d399, #6ee7ff);
+}
+
+.fac-pop-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fac-pop-fx > div.next {
+  border-color: rgba(110, 231, 255, .4);
+  background: rgba(110, 231, 255, .06);
+}
+

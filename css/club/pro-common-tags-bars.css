@@ -1,0 +1,266 @@
+/* pro.css — 구단 관리 · 이적시장 · 선수 카드/시트 (proui.js). 모바일 우선, 속성 순서: Concentric CSS. style.css 뒤에 로드 */
+
+:root {
+  --pc-r: 14px;
+  --pc-gap: 10px;
+  --pc-hit: var(--hit-s);
+  --pc-soft: rgba(255,255,255,.06);
+}
+
+/* 공통 */
+
+.pro-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pc-gap);
+}
+
+.pro-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pc-gap);
+}
+
+.pro-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.pro-act .btn {
+  min-height: var(--pc-hit);
+}
+
+.modal-actions.pro-act {
+  justify-content: center;
+}
+
+.modal-actions.pro-act .btn {
+  flex: 1 1 auto;
+}
+
+.pro-act .btn.danger {
+  border-color: rgba(251,113,133,.45);
+  color: var(--bad);
+}
+
+.btn.dis {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.pro-more {
+  align-self: center;
+  min-width: 200px;
+}
+
+.pc-gold {
+  color: var(--gold);
+}
+
+.pc-sponsor {
+  border-color: var(--gold);
+}
+
+.pc-sponsor .pro-act {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.pc-help,
+.pc-fold {
+  font-size: 13px;
+}
+
+.pc-help summary,
+.pc-fold summary {
+  padding: 6px 0;
+  list-style: none;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pc-help summary::-webkit-details-marker,
+.pc-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.pc-help summary::after,
+.pc-fold summary::after {
+  content: ' ▾';
+}
+
+.pc-help[open] summary::after,
+.pc-fold[open] summary::after {
+  content: ' ▴';
+}
+
+.pc-help p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.mk-funds {
+  text-align: right;
+}
+
+.mk-funds b {
+  display: block;
+  font-family: var(--disp);
+  font-size: 24px;
+  color: var(--gold);
+}
+
+.mk-funds small {
+  display: block;
+  color: var(--muted);
+}
+
+.dc-tile.neg b {
+  color: var(--bad);
+}
+
+.dc-tile.pos b {
+  color: var(--good);
+}
+
+/* 태그 · 바 */
+
+.ptag {
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ptag.bad {
+  border-color: rgba(251,113,133,.5);
+  color: var(--bad);
+}
+
+.ptag.good {
+  border-color: rgba(74,222,128,.5);
+  color: var(--good);
+}
+
+.pbar {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255,255,255,.08);
+}
+
+.pbar u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #34d399, #6ee7ff);
+}
+
+.pbar.bad u {
+  background: var(--bad);
+}
+
+.pbar.warn u {
+  background: linear-gradient(90deg, #fbbf24, #f97316);
+}
+
+.pbar.t-s u {
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.pbar.t-a u {
+  background: linear-gradient(90deg, #8b5cf6, #c084fc);
+}
+
+.pbar.t-b u {
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+}
+
+.pbar.t-c u {
+  background: #64748b;
+}
+
+.t-s {
+  color: #fbbf24;
+}
+
+.t-a {
+  color: #c084fc;
+}
+
+.t-b {
+  color: #60a5fa;
+}
+
+.t-c {
+  color: #94a3b8;
+}
+
+.cap-bar {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255,255,255,.08);
+}
+
+.cap-bar u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #34d399, #6ee7ff);
+  transition: width .4s ease;
+}
+
+.cap-bar.warn u {
+  background: linear-gradient(90deg, #fbbf24, #f97316);
+}
+
+.cap-bar.over u {
+  background: var(--bad);
+}
+
+.pmini {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ec);
+  background: rgba(255,255,255,.07);
+}
+
+.pmini img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+.pro-favs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.rare-badge {
+  flex: none;
+  padding: 1px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rare-badge.perfect {
+  background: linear-gradient(90deg, #fde047, #f472b6, #67e8f9);
+  color: #04101f;
+}
+
+.rare-badge.ace {
+  border: 1px solid rgba(251,191,36,.6);
+  color: #fbbf24;
+}
+

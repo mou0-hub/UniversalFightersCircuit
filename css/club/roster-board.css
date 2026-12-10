@@ -1,0 +1,492 @@
+/* ---------- 선수단 관리 보드 (club-market-screens.js 의 rosterBoard) — 모바일 우선, Concentric CSS ---------- */
+
+.rb-title {
+  font-size: 18px;
+}
+
+.rb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.rb-left,
+.rb-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rb-panel {
+  padding: 12px;
+}
+
+.rb-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rb-hd h3 {
+  margin: 0;
+}
+
+.rb-hd h3 small {
+  margin-left: 4px;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.rb-hd.sub {
+  margin: 12px 0 6px;
+}
+
+/* 요약 KPI */
+
+.rb-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rb-k {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+}
+
+.rb-k small {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.rb-k b {
+  overflow: hidden;
+  font-family: var(--disp);
+  font-size: 16px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-k b em {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.rb-k > span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.rb-k.neg b {
+  color: var(--bad);
+}
+
+.rb-k.pos b {
+  color: var(--good);
+}
+
+.rb-k .cap-bar {
+  margin-top: 4px;
+}
+
+.rb-fold {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.rb-fold summary {
+  padding: 6px 2px;
+  list-style: none;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.rb-fold summary::after {
+  margin-left: 6px;
+  content: '▾';
+}
+
+.rb-fold[open] summary::after {
+  content: '▴';
+}
+
+.rb-fold .dc-tiles {
+  margin-top: 6px;
+}
+
+/* 선발 보드 */
+
+.rb-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rb-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 3px 3px;
+  border: 1px dashed var(--line-hi);
+  border-radius: 14px;
+  background: var(--glass);
+  transition: border-color .2s, background .2s, box-shadow .2s, transform .2s var(--spring);
+}
+
+.rb-slot.on {
+  border-style: solid;
+  background: linear-gradient(180deg, rgba(95,224,245,.1), rgba(95,224,245,.02));
+}
+
+.rb-slot.dl {
+  border-color: rgba(246,215,122,.4);
+}
+
+.rb-slot.dl.on {
+  background: linear-gradient(180deg, rgba(246,215,122,.12), rgba(246,215,122,.02));
+}
+
+.rb-sl {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 100%;
+  font-family: var(--disp);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-align: center;
+  color: var(--acc);
+}
+
+.rb-slot.dl .rb-sl {
+  color: var(--gold);
+}
+
+.rb-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  align-content: center;
+  min-height: 74px;
+  color: var(--muted);
+}
+
+.rb-empty b {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--acc);
+}
+
+.rb-empty small {
+  font-size: 10px;
+}
+
+.rb-board.has-sel .rb-slot:not(.on) {
+  border-color: var(--acc);
+  animation: glowPulse 1.8s ease-in-out infinite;
+}
+
+.rb-slot.over,
+.rb-benchwrap.over {
+  border-color: var(--acc);
+  background: rgba(95,224,245,.14);
+  box-shadow: 0 0 0 2px rgba(95,224,245,.35), 0 10px 24px -10px rgba(95,224,245,.6);
+  transform: scale(1.03);
+}
+
+/* 선수 칩 (선발 · 보유 공용) */
+
+.rb-chip {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  gap: 1px;
+  justify-items: center;
+  min-width: 0;
+  padding: 6px 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--gc) 45%, transparent);
+  border-radius: 11px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 18%, transparent), rgba(255,255,255,.02));
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  transition: box-shadow .2s, transform .2s var(--spring), opacity .2s;
+}
+
+.rb-chip.sel {
+  box-shadow: 0 0 0 2px var(--acc), 0 8px 20px -8px rgba(95,224,245,.6);
+}
+
+.rb-chip.drag-src {
+  opacity: .3;
+}
+
+.rb-g {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gc) 28%, transparent);
+  font-family: var(--disp);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--gc);
+}
+
+.rb-n {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-o {
+  font-family: var(--disp);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.rb-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.rb-mood {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.rb-mood.good {
+  background: var(--good);
+}
+
+.rb-mood.bad {
+  background: var(--bad);
+}
+
+.rb-warn {
+  font-size: 10px;
+  font-style: normal;
+}
+
+.rb-dl {
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgba(246,215,122,.2);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.rb-ghost {
+  position: fixed;
+  z-index: 300;
+  box-shadow: 0 18px 40px -8px rgba(0,0,0,.7), 0 0 0 2px var(--acc);
+  background: var(--surface-2);
+  opacity: .96;
+  pointer-events: none;
+}
+
+.rb-dragging,
+.rb-dragging * {
+  cursor: grabbing !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 보유 선수 스트립 */
+
+.rb-benchwrap {
+  margin-top: 4px;
+  padding: 0 0 2px;
+  border-radius: 14px;
+  transition: background .2s, box-shadow .2s, transform .2s var(--spring);
+}
+
+.rb-bench {
+  display: flex;
+  gap: 6px;
+  margin: 0 -12px;
+  padding: 2px 12px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rb-bench::-webkit-scrollbar {
+  display: none;
+}
+
+.rb-bi {
+  flex: 0 0 74px;
+  scroll-snap-align: start;
+}
+
+.rb-bi .rb-chip {
+  height: 100%;
+  padding-top: 7px;
+  padding-bottom: 6px;
+}
+
+.rb-none {
+  padding: 14px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rb-tip {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.rb-tip b {
+  color: var(--text);
+}
+
+/* 선택 선수 상세 */
+
+.rb-detail .pro-card {
+  background: transparent;
+}
+
+.rb-detail .pro-card.front,
+.rb-detail .pro-card.back {
+  padding: 4px 2px 2px;
+  border: 0;
+}
+
+.rb-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+}
+
+.rb-seg .btn {
+  min-height: 32px;
+  padding: 4px 11px;
+}
+
+.rb-more-act {
+  display: contents;
+}
+
+.rb-detail .pro-act {
+  align-items: center;
+  gap: 6px;
+}
+
+/* 태블릿 · 데스크톱 */
+
+@media (min-width: 721px) {
+  .rb-panel {
+    padding: 16px;
+  }
+
+  .rb-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .rb-board {
+    gap: 10px;
+  }
+
+  .rb-slot {
+    padding-top: 22px;
+  }
+
+  .rb-chip {
+    padding: 10px 6px 8px;
+  }
+
+  .rb-n {
+    font-size: 14px;
+  }
+
+  .rb-o {
+    font-size: 24px;
+  }
+
+  .rb-g {
+    font-size: 12px;
+  }
+
+  .rb-r {
+    font-size: 13px;
+  }
+
+  .rb-empty {
+    min-height: 104px;
+  }
+
+  .rb-bi {
+    flex-basis: 96px;
+  }
+
+  .rb-bench {
+    margin: 0 -16px;
+    padding: 2px 16px 6px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .rb-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .rb-right {
+    position: sticky;
+    top: calc(var(--safe-t) + 84px);
+  }
+
+  .rb-bench {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+@media (hover: hover) {
+  .rb-chip:hover {
+    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--gc) 70%, transparent);
+    transform: translateY(-2px);
+  }
+
+  .rb-chip.sel:hover {
+    box-shadow: 0 0 0 2px var(--acc), 0 8px 20px -8px rgba(95,224,245,.6);
+  }
+}

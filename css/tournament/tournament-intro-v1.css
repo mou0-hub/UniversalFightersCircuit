@@ -1,0 +1,77 @@
+.ti {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+  animation: tiIn .7s var(--ease) both;
+}
+
+.ti-art {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: linear-gradient(135deg, rgba(110, 231, 255, .2), rgba(167, 139, 250, .25));
+  box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8);
+}
+
+.ti-art::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(180deg, transparent 55%, rgba(6, 9, 20, .75));
+  pointer-events: none;
+}
+
+.ti-tag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(6, 9, 20, .6);
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.ti-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 4px 0 0;
+  border-block: 1px solid var(--line);
+}
+
+.ti-meta > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.ti-meta dd.on {
+  color: var(--good);
+}
+
+.ti-go {
+  width: 100%;
+}
+
+@media (hover: hover) {
+  .ti-go:hover span {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes tiIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes tiZoom {
+  from {
+    transform: scale(1.06);
+  }
+}
+

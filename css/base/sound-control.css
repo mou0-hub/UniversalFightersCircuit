@@ -1,0 +1,14 @@
+/* ---------- 사운드 컨트롤 ---------- */
+
+@media (hover: hover) {
+  .icon-btn.snd-btn:hover {
+    transform: none;
+  }
+}
+
+.vol {
+  width: 70px;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+

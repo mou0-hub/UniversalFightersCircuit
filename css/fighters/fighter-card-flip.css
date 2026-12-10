@@ -1,0 +1,126 @@
+/* ---------- 카드 (앞/뒷면 플립) ---------- */
+
+.char-card {
+  position: relative;
+  display: block;
+  border-radius: 16px;
+  font-size: 12px;
+  transform-style: preserve-3d;
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .18s ease-out;
+  cursor: pointer;
+}
+
+.char-card::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.16), transparent 60%);
+  opacity: 0;
+  transform: translateZ(3px);
+  transition: opacity .25s;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .char-card:hover::after {
+    opacity: 1;
+  }
+}
+
+.cc-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform .7s var(--ease);
+}
+
+.char-card.flipped .cc-inner {
+  transform: rotateY(180deg);
+}
+
+.face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 16%, rgba(14,18,40,.9)), rgba(10,13,30,.94));
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: box-shadow .3s, border-color .3s;
+}
+
+.face.back {
+  transform: rotateY(180deg);
+}
+
+@media (hover: hover) {
+  .char-card:hover .face {
+    box-shadow: 0 14px 34px rgba(0,0,0,.45), 0 0 26px color-mix(in srgb, var(--rc) 40%, transparent);
+  }
+}
+
+.char-card.r-epic .face {
+  box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 16px color-mix(in srgb, var(--rc) 30%, transparent);
+}
+
+.char-card.r-legendary .face {
+  box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 26px color-mix(in srgb, var(--rc) 50%, transparent);
+}
+
+.char-card.selected .face {
+  border-color: var(--acc);
+}
+
+.cc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.flip-hint {
+  font-size: 10px;
+  color: var(--muted);
+  opacity: .75;
+}
+
+.sk {
+  --sc: var(--pc);
+  padding: 8px 10px;
+  border-left: 3px solid var(--sc);
+  border-radius: 8px;
+  background: rgba(255,255,255,.05);
+}
+
+.sk.sk {
+  --sc: var(--ec);
+}
+
+.sk.ul {
+  --sc: var(--gold);
+}
+
+.sk-t {
+  display: block;
+  font-size: 10.5px;
+  color: var(--sc);
+}
+
+.sk b {
+  display: block;
+  margin: 1px 0 2px;
+  font-size: 13px;
+}
+
+.sk p {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cfd8ff;
+}
+

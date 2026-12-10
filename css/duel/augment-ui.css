@@ -1,0 +1,375 @@
+/* =====================================================================
+   2대2 개편: 후보 드래프트 · 증강 · 담당관 해금 (속성 순서: Concentric CSS)
+   ===================================================================== */
+
+/* 증강 등급 색 (실버 · 골드 · 프리즘) */
+.t-silver { --tc: #cbd5e1; }
+.t-gold { --tc: #facc15; }
+.t-prism { --tc: #e879f9; }
+
+/* 허브: 담당관 NEW 배지 */
+.dh-mode > .dh-new {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #fb7185, #f59e0b);
+  font: 700 10px var(--disp);
+  letter-spacing: .08em;
+  color: #fff;
+  animation: dl-blink 1.6s ease-in-out infinite;
+}
+
+/* 후보 10명: 한 장씩 뒤집히며 등장 */
+.dl-candhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 4px;
+  font-size: 15px;
+}
+
+.dl-candhead small {
+  font-size: 12px;
+}
+
+.dl-cand {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+
+.dl-tile.rv {
+  animation: dl-flip .55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes dl-flip {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateY(90deg) scale(.9);
+  }
+}
+
+/* 전투 화면: 양 팀 보유 증강 */
+.dl-augrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.dl-augs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.dl-augs.t1 {
+  justify-content: flex-end;
+}
+
+.dl-augs small {
+  font-size: 11px;
+}
+
+.dl-augchip {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--tc);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tc) 16%, rgba(8, 11, 20, .75));
+  font-size: 18px;
+  box-shadow: 0 0 12px -4px var(--tc);
+  cursor: pointer;
+  transition: transform .2s var(--ease);
+}
+
+.dl-augchip:hover {
+  transform: translateY(-2px);
+}
+
+/* 증강 선택창 (body 직속 · 데스크톱 중앙 모달 / 모바일 바텀시트) */
+.dl-aug {
+  --dl-a: #5ee7ff;
+  --dl-b: #ff6ec7;
+  --dl-v: #a78bfa;
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background:
+    radial-gradient(900px circle at 50% 28%, rgba(94, 231, 255, .13), transparent 60%),
+    rgba(4, 6, 14, .84);
+  backdrop-filter: blur(6px);
+  animation: dl-in .35s var(--ease) both;
+}
+
+.dl-aug-in {
+  display: grid;
+  gap: 16px;
+  width: min(960px, 100%);
+  padding: 24px;
+  border-radius: 26px;
+}
+
+.dl-aug-in header {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+
+.dl-aug-in header small {
+  font: 700 11px var(--disp);
+  letter-spacing: .22em;
+  color: var(--dl-a);
+}
+
+.dl-aug-in h3 {
+  margin: 0;
+  font: 700 22px var(--disp);
+  color: var(--text);
+}
+
+.dl-aug-in header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dl-aug-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dl-ac {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 20px 18px;
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--tc) 70%, transparent);
+  border-radius: 22px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 14%, rgba(14, 18, 36, .96)), rgba(10, 13, 28, .96));
+  text-align: left;
+  color: var(--text);
+  box-shadow: 0 18px 40px -22px var(--tc);
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform .25s var(--ease), box-shadow .25s;
+  animation: dl-ac-in .55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+  cursor: pointer;
+}
+
+.dl-ac::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(180px circle at var(--mx) var(--my), color-mix(in srgb, var(--tc) 30%, transparent), transparent 70%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .25s;
+}
+
+.dl-ac:hover::before {
+  opacity: 1;
+}
+
+.dl-ac:hover {
+  box-shadow: 0 22px 46px -18px var(--tc);
+}
+
+.dl-ac.t-prism {
+  background:
+    linear-gradient(135deg, rgba(232, 121, 249, .2), rgba(94, 231, 255, .14) 50%, rgba(250, 204, 21, .14)),
+    rgba(10, 13, 28, .96);
+}
+
+.dl-ac.t-prism::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 48%, transparent 66%);
+  background-size: 250% 100%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  opacity: .7;
+  animation: dl-holo 3.4s linear infinite;
+}
+
+@keyframes dl-holo {
+  from { background-position: 150% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes dl-ac-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(.94);
+  }
+}
+
+.dl-ac-tier {
+  font: 700 11px var(--disp);
+  letter-spacing: .2em;
+  color: var(--tc);
+}
+
+.dl-ac-ico {
+  font-size: 40px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.dl-ac-body {
+  display: grid;
+  gap: 6px;
+}
+
+.dl-ac-body b {
+  font-size: 17px;
+}
+
+.dl-ac-tag {
+  justify-self: start;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tc) 14%, transparent);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--tc);
+}
+
+.dl-ac-body p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.dl-aug-in footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dl-aug-have {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl-aug-in footer .btn {
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+/* 결과: 증강 요약 · 담당관 해금 배너 */
+.dl-augres {
+  padding: 14px 16px;
+}
+
+.dl-augres h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.dl-augres-c {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dl-augres-c > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl-augres-c small {
+  flex: 1 0 100%;
+}
+
+.dl-augres-i {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--tc) 60%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tc) 14%, transparent);
+  font-size: 12px;
+}
+
+.dl-augres-i i {
+  font-style: normal;
+}
+
+.dl-unlock {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, #fbbf24 55%, transparent);
+  border-radius: 20px;
+  background: linear-gradient(120deg, rgba(251, 191, 36, .16), rgba(167, 139, 250, .1));
+  animation: dl-pop .5s var(--ease) both;
+}
+
+.dl-unlock > i {
+  font-size: 30px;
+  font-style: normal;
+}
+
+.dl-unlock b {
+  display: block;
+  font-size: 16px;
+  color: #fde68a;
+}
+
+.dl-unlock p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 데이터: 증강 탭 */
+.dl-augd.low {
+  opacity: .62;
+}
+
+.dl-augd-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--tc);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tc) 16%, transparent);
+  font-size: 20px;
+  font-style: normal;
+}
+

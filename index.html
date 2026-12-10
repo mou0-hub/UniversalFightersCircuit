@@ -2,30 +2,123 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#080b14">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#07090f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
   <meta name="color-scheme" content="dark">
   <title>Cosmic League</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/story.css">
-  <link rel="stylesheet" href="css/home.css">
-  <link rel="stylesheet" href="css/hall.css">
-  <link rel="stylesheet" href="css/codex.css">
-  <link rel="stylesheet" href="css/datacenter.css">
-  <link rel="stylesheet" href="css/mydata.css">
-  <link rel="stylesheet" href="css/news.css">
-  <link rel="stylesheet" href="css/tactics.css">
-  <link rel="stylesheet" href="css/draft.css">
-  <link rel="stylesheet" href="css/report.css">
-  <link rel="stylesheet" href="css/feedback.css">
-  <link rel="stylesheet" href="css/pro.css">
-  <link rel="stylesheet" href="css/auto.css">
-  <link rel="stylesheet" href="css/mascot.css">
-  <link rel="stylesheet" href="css/duel.css">
+  <!-- css/base -->
+  <link rel="stylesheet" href="css/base/tokens-reset.css">
+  <link rel="stylesheet" href="css/base/background.css">
+  <link rel="stylesheet" href="css/base/components.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/league-tables.css">
+  <!-- css/fighters -->
+  <link rel="stylesheet" href="css/fighters/fighter-card.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/team-build.css">
+  <!-- css/shop -->
+  <link rel="stylesheet" href="css/shop/shop-packs.css">
+  <!-- css/base -->
+  <link rel="stylesheet" href="css/base/modal.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/match-arena.css">
+  <!-- css/base -->
+  <link rel="stylesheet" href="css/base/toast.css">
+  <link rel="stylesheet" href="css/base/keyframes.css">
+  <!-- css/fighters -->
+  <link rel="stylesheet" href="css/fighters/fighter-card-flip.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/match-hud.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/tactics-screen.css">
+  <!-- css/base -->
+  <link rel="stylesheet" href="css/base/sound-control.css">
+  <!-- css/fighters -->
+  <link rel="stylesheet" href="css/fighters/fighter-codex-detail.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/draft-pickban.css">
+  <link rel="stylesheet" href="css/league/league-select-trophies.css">
+  <link rel="stylesheet" href="css/league/scout-offers.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/command-panel-base.css">
+  <link rel="stylesheet" href="css/battle/analyst-popup.css">
+  <!-- css/tournament -->
+  <link rel="stylesheet" href="css/tournament/tournament-intro-v1.css">
+  <!-- css/club -->
+  <link rel="stylesheet" href="css/club/facility.css">
+  <!-- css/ui -->
+  <link rel="stylesheet" href="css/ui/mascot.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/analyst-popup-image.css">
+  <!-- css/base -->
+  <link rel="stylesheet" href="css/base/topbar-nav-polish.css">
+  <!-- css/responsive -->
+  <link rel="stylesheet" href="css/responsive/tablet-and-nav.css">
+  <link rel="stylesheet" href="css/responsive/phone-general.css">
+  <link rel="stylesheet" href="css/responsive/phone-draft-modal-arena.css">
+  <link rel="stylesheet" href="css/responsive/phone-small-screens.css">
+  <link rel="stylesheet" href="css/responsive/phone-feature-overrides.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/command-panel.css">
+  <!-- css/club -->
+  <link rel="stylesheet" href="css/club/facility-people-frame.css">
+  <!-- css/responsive -->
+  <link rel="stylesheet" href="css/responsive/phone-topbar-nav-sheets.css">
+  <!-- css/tournament -->
+  <link rel="stylesheet" href="css/tournament/reduced-motion-and-group-standings.css">
+  <link rel="stylesheet" href="css/tournament/tournament-intro-v2.css">
+  <!-- css/battle -->
+  <link rel="stylesheet" href="css/battle/command-panel-tidy.css">
+  <!-- css/ui -->
+  <link rel="stylesheet" href="css/ui/story-worldmap.css">
+  <link rel="stylesheet" href="css/ui/league-home.css">
+  <link rel="stylesheet" href="css/ui/hall-and-league-select.css">
+  <!-- css/fighters -->
+  <link rel="stylesheet" href="css/fighters/fighter-codex.css">
+  <!-- css/datacenter -->
+  <link rel="stylesheet" href="css/datacenter/data-center.css">
+  <link rel="stylesheet" href="css/datacenter/my-data.css">
+  <!-- css/news -->
+  <link rel="stylesheet" href="css/news/calendar-result-news.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/tactics.css">
+  <link rel="stylesheet" href="css/league/draft.css">
+  <!-- css/datacenter -->
+  <link rel="stylesheet" href="css/datacenter/season-report.css">
+  <!-- css/league -->
+  <link rel="stylesheet" href="css/league/ai-feedback.css">
+  <!-- css/club -->
+  <link rel="stylesheet" href="css/club/pro-common-tags-bars.css">
+  <link rel="stylesheet" href="css/club/pro-player-card-lineup.css">
+  <link rel="stylesheet" href="css/club/pro-detail-market-goals.css">
+  <link rel="stylesheet" href="css/club/pro-responsive.css">
+  <link rel="stylesheet" href="css/club/pro-card-flip-details.css">
+  <link rel="stylesheet" href="css/club/roster-board.css">
+  <!-- css/ui -->
+  <link rel="stylesheet" href="css/ui/auto-play-overlay.css">
+  <link rel="stylesheet" href="css/ui/mascot-resize-handle.css">
+  <!-- css/duel -->
+  <link rel="stylesheet" href="css/duel/duel-shared-base.css">
+  <link rel="stylesheet" href="css/duel/rift-invasion.css">
+  <link rel="stylesheet" href="css/duel/hub-and-mode-cards.css">
+  <link rel="stylesheet" href="css/duel/face-off-board-and-officer-select.css">
+  <link rel="stylesheet" href="css/duel/augment-ui.css">
+  <link rel="stylesheet" href="css/duel/officer-unlock-list.css">
+  <link rel="stylesheet" href="css/duel/officer-photo-and-missions.css">
+  <link rel="stylesheet" href="css/duel/officer-profile-and-phone-chat.css">
+  <link rel="stylesheet" href="css/duel/rank-server-map.css">
+  <link rel="stylesheet" href="css/duel/officer-shop-shortcut.css">
+  <link rel="stylesheet" href="css/duel/rank-match-screen.css">
+  <link rel="stylesheet" href="css/duel/rank-match-pick-and-result.css">
+  <link rel="stylesheet" href="css/duel/hub-phone-landscape.css">
   
 </head>
 <body>
@@ -53,47 +146,85 @@
   <div class="toasts" id="toasts"></div>
   <div class="modal" id="modal" hidden></div>
 
-  <!-- 로드 순서 중요: config → sounds → fighters → sprites → draft → battle → league → arena → ui → main -->
-  <script src="js/util.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/config-mascot.js"></script>
-  <script src="js/tourintro.js"></script>
-  <script src="js/sounds.js"></script>
-  <script src="js/fighter-kit.js"></script>
-  <script src="js/fighters.js"></script>
-  <script src="js/fighters2.js"></script>
-  <script src="js/fighters3.js"></script>
-  <script src="js/sprites.js"></script>
-  <script src="js/draft.js"></script>
-  <script src="js/analyst.js"></script>
-  <script src="js/tactics.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/report.js"></script>
-  <script src="js/mydata.js"></script>
-  <script src="js/pros.js"></script>
-  <script src="js/market.js"></script>
-  <script src="js/club.js"></script>
-  <script src="js/feedback.js"></script>
-  <script src="js/battle.js"></script>
-  <script src="js/augment.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/ai-duel.js"></script>
-  <script src="js/league.js"></script>
-  <script src="js/news-data.js"></script>
-  <script src="js/news.js"></script>
-  <script src="js/scout.js"></script>
-  <script src="js/arena.js"></script>
-  <script src="js/duel-officer.js"></script>
-  <script src="js/duel.js"></script>
-  <script src="js/duel-chat.js"></script>
-  <script src="js/home.js"></script>
-  <script src="js/datacenter.js"></script>
-  <script src="js/story.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/proui.js"></script>
-  <script src="js/facility.js"></script>
-  <script src="js/mascot.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/trophies.js"></script>
+  <!-- ⚠ 로드 순서가 중요합니다 (CSS 는 뒤에 있는 규칙이 앞의 규칙을 덮어쓰고, JS 는 앞 파일이 만든 전역을 뒤 파일이 씁니다).
+       폴더는 "기능별 분류"이고, 실행 순서는 아래 나열 순서입니다. 새 파일은 의존하는 파일 뒤에 추가하세요. 자세한 설명: docs/PROJECT-STRUCTURE.md -->
+  <!-- js/core -->
+  <script src="js/core/util.js"></script>
+  <!-- js/config -->
+  <script src="js/config/map-config.js"></script>
+  <script src="js/config/game-config.js"></script>
+  <script src="js/config/tactics-config.js"></script>
+  <script src="js/config/report-scout-config.js"></script>
+  <script src="js/config/battle-ai-config.js"></script>
+  <script src="js/config/league-news-config.js"></script>
+  <script src="js/config/brain-config.js"></script>
+  <script src="js/config/club-economy-config.js"></script>
+  <script src="js/config/ui-config.js"></script>
+  <script src="js/config/skill-use-config.js"></script>
+  <script src="js/config/mascot-config.js"></script>
+  <script src="js/config/tournament-intro-config.js"></script>
+  <!-- js/core -->
+  <script src="js/core/sound-effects.js"></script>
+  <!-- js/fighters -->
+  <script src="js/fighters/fighter-kit.js"></script>
+  <script src="js/fighters/roster-core-14.js"></script>
+  <script src="js/fighters/roster-mage-guardian.js"></script>
+  <script src="js/fighters/roster-assassin-hunter.js"></script>
+  <script src="js/fighters/sprites.js"></script>
+  <!-- js/league -->
+  <script src="js/league/draft.js"></script>
+  <script src="js/league/analyst.js"></script>
+  <script src="js/league/tactics.js"></script>
+  <!-- js/datacenter -->
+  <script src="js/datacenter/match-stats.js"></script>
+  <script src="js/datacenter/season-report.js"></script>
+  <script src="js/datacenter/my-data.js"></script>
+  <!-- js/club -->
+  <script src="js/club/pro-gamers.js"></script>
+  <script src="js/club/transfer-market.js"></script>
+  <script src="js/club/club-manager.js"></script>
+  <!-- js/league -->
+  <script src="js/league/ai-feedback.js"></script>
+  <!-- js/battle -->
+  <script src="js/battle/battle-engine.js"></script>
+  <!-- js/duel -->
+  <script src="js/duel/augments.js"></script>
+  <!-- js/battle -->
+  <script src="js/battle/ai-league.js"></script>
+  <script src="js/battle/ai-duel.js"></script>
+  <!-- js/league -->
+  <script src="js/league/league-schedule.js"></script>
+  <!-- js/news -->
+  <script src="js/news/news-data.js"></script>
+  <script src="js/news/news.js"></script>
+  <!-- js/league -->
+  <script src="js/league/scout-offers.js"></script>
+  <!-- js/battle -->
+  <script src="js/battle/arena-renderer.js"></script>
+  <!-- js/duel -->
+  <script src="js/duel/officer/officer-lines.js"></script>
+  <script src="js/duel/officer/officer-profile.js"></script>
+  <script src="js/duel/officer/officer-chat-base.js"></script>
+  <script src="js/duel/officer/officer-unlocks.js"></script>
+  <script src="js/duel/officer/officer-chat-replies-v2.js"></script>
+  <script src="js/duel/officer/officer-chat-context-v3.js"></script>
+  <script src="js/duel/duel-arena.js"></script>
+  <script src="js/duel/duel-match-chat.js"></script>
+  <!-- js/ui -->
+  <script src="js/ui/league-home-and-shop.js"></script>
+  <!-- js/datacenter -->
+  <script src="js/datacenter/data-center-screen.js"></script>
+  <!-- js/ui -->
+  <script src="js/ui/story-worldmap.js"></script>
+  <script src="js/ui/ui-core.js"></script>
+  <!-- js/club -->
+  <script src="js/club/club-market-screens.js"></script>
+  <script src="js/club/facility.js"></script>
+  <!-- js/ui -->
+  <script src="js/ui/mascot.js"></script>
+  <!-- js/core -->
+  <script src="js/core/game-flow.js"></script>
+  <!-- js/ui -->
+  <script src="js/ui/trophy-art.js"></script>
 </body>
 </html>

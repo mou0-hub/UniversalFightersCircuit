@@ -447,7 +447,33 @@ const UI = (() => {
     tab.addEventListener('click', e => { if (e.target.closest('.nav-btn')) setOpen(false); });
   }
 
+  /* 인터랙티브 보강: 포인터 스포트라이트(.glass) · 탭 햅틱 · 모바일 키보드/주소창 대응 */
+  function initFx() {
+    if (document.documentElement.dataset.fx) return;
+    document.documentElement.dataset.fx = '1';
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (fine) {
+      let raf = 0, tx = null, ex = 0, ey = 0;
+      document.addEventListener('pointermove', e => {
+        tx = e.target.closest && e.target.closest('.glass'); ex = e.clientX; ey = e.clientY;
+        if (!tx || raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0; if (!tx) return;
+          const r = tx.getBoundingClientRect();
+          tx.style.setProperty('--mx', (ex - r.left) + 'px'); tx.style.setProperty('--my', (ey - r.top) + 'px');
+        });
+      }, { passive: true });
+    }
+    document.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' && e.target.closest('.tab-btn, .sheet-btn, .btn.primary') && navigator.vibrate) navigator.vibrate(6);
+    }, { passive: true });
+    const vv = window.visualViewport, root = document.documentElement;
+    const sync = () => { root.style.setProperty('--vh', (vv ? vv.height : innerHeight) * .01 + 'px'); root.classList.toggle('kbd', !!vv && innerHeight - vv.height > 140); };
+    sync(); if (vv) vv.addEventListener('resize', sync); addEventListener('orientationchange', sync);
+  }
+
   function init() {
+    initFx();
     bindMgr();
     document.addEventListener('keydown', e => { const m = $('#modal'); if (e.key === 'Escape' && m && !m.hidden && m.dataset.closable) closeModal(); });
     $('#brandTitle').textContent = CONFIG.game.title; $('#brandSub').textContent = CONFIG.game.subtitle;

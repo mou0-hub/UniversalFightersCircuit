@@ -1,0 +1,396 @@
+.ob-sum > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.ob-gauge i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--acc), var(--acc2));
+  transition: width .6s var(--ease);
+}
+
+.ob-sec h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.ob-strat li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--acc);
+  border-radius: 4px 10px 10px 4px;
+  background: var(--glass);
+}
+
+.ob-strat small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ob-strat b {
+  font-size: 14px;
+}
+
+.ob-pros li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+}
+
+.ob-pros b {
+  font-size: 14px;
+}
+
+.ob-pros span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ob-skill > span {
+  min-width: 34px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ob-ban p {
+  flex: 1;
+  min-width: 160px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ob-rec header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ob-rec p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ob-rec ul {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-rec li {
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-indent: -18px;
+}
+
+.ti-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: tiZoom 1.4s var(--ease) both;
+}
+
+.ti-info h2 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: .01em;
+}
+
+.ti-info p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ti-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.ti-meta dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ti-meta dd {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 22px;
+}
+
+.ti-go span {
+  transition: transform .25s var(--ease);
+}
+
+.fac-mgr-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.fac-mgr-info small {
+  color: var(--muted);
+}
+
+.fac-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+@media (max-width: 720px) {
+  .ti-info h2 {
+    font-size: 24px;
+  }
+}
+
+.fac-mgr-info b {
+  font-family: var(--disp);
+  font-size: 15px;
+}
+
+.fac-mgr-info em {
+  margin-top: 4px;
+  font-style: normal;
+  color: var(--gold);
+}
+
+.fac-th i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 12, 32, .45);
+  font-size: 14px;
+  font-style: normal;
+}
+
+.fac-mgr-pop img {
+  width: 100%;
+  max-height: 320px;
+  margin-bottom: 8px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 14px;
+  filter: blur(14px);
+  transform: scale(1.04);
+}
+
+.fac-mgr-pop b {
+  font-size: 17px;
+}
+
+.fac-mgr-pop small {
+  color: var(--gold);
+}
+
+.fac-chip small {
+  color: var(--muted);
+}
+
+.fac-chip b {
+  color: var(--acc);
+}
+
+.fac-mgr-pop em {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-style: normal;
+  color: var(--acc);
+}
+
+.fac-cond li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .03);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.fac-pop-head img {
+  width: 88px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.fac-pop-head b {
+  display: block;
+  font-size: 18px;
+}
+
+.fac-pop-head small {
+  color: var(--gold);
+  font-family: var(--disp);
+}
+
+.fac-pips u {
+  display: block;
+  width: 16px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .12);
+}
+
+.fac-pop-fx > div {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+}
+
+.fac-pop-fx dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.fac-pop-fx dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.fac-pop-foot small {
+  color: var(--muted);
+}
+
+.brand small {
+  display: block;
+  font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+  .brand small {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .fac-mgr-img img {
+    object-fit: cover;
+  }
+}
+
+.ob-an img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+@media (max-width: 720px) {
+  .brand b {
+    font-size: 15px;
+  }
+
+  .hero h2 {
+    font-size: 24px;
+  }
+
+  .res-head h2 {
+    font-size: 28px;
+  }
+
+  .sb-mid b {
+    font-size: 20px;
+  }
+
+  .unit-chip b {
+    display: block;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .unit-chip small {
+    margin-left: 0;
+    font-size: 10.5px;
+  }
+
+  .arena-overlay h2 {
+    font-size: 20px;
+  }
+
+  /* JS 주입 스타일(.cx-grid 등)보다 먼저 적용되도록 body 접두 */
+
+  body .cx-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .tbl th,
+  .tbl td {
+    padding: 8px 5px;
+  }
+
+  body .dr-adv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  body .dr-adv-who {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    min-height: 0;
+    text-align: left;
+  }
+
+  body .dr-adv-face,
+  body .dr-adv-ph {
+    flex: none;
+    width: 64px;
+    height: 80px;
+    font-size: 28px;
+  }
+
+  body .dr-adv-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .status > * {
+    flex: none;
+  }
+}
+
