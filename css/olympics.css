@@ -1,0 +1,106 @@
+/* olympics.css — 올림픽 화면 · 메달 전시대 · 명예의 전당 */
+.oly-hero{position:relative;overflow:hidden;border-radius:var(--r);padding:clamp(26px,5vw,56px) clamp(18px,4vw,48px);margin-bottom:14px;background:radial-gradient(120% 140% at 85% 0%,rgba(246,215,122,.35),transparent 55%),radial-gradient(90% 120% at 0% 100%,rgba(95,224,245,.28),transparent 60%),linear-gradient(135deg,#0d1230,#1a1450 55%,#2a1458);border:1px solid var(--line-hi);box-shadow:var(--shadow-glow)}
+.oly-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.12) 50%,transparent 60%);transform:translateX(-120%);animation:olyShine 6s var(--ease) infinite}
+@keyframes olyShine{60%,100%{transform:translateX(120%)}}
+.oly-hero.idle{padding-block:clamp(20px,3.5vw,36px);opacity:.95}
+.oly-hc{position:relative;z-index:1;max-width:720px}
+.oly-hc small{letter-spacing:.28em;color:var(--gold);font-family:var(--disp);font-size:12px}
+.oly-hc h1{margin:6px 0 8px;font:700 clamp(26px,5vw,46px)/1.1 var(--disp);background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.oly-hc p{margin:0 0 16px;color:var(--muted)}
+.oly-cta{display:flex;flex-wrap:wrap;gap:10px}
+.oly-rings{position:absolute;right:clamp(10px,4vw,48px);top:50%;transform:translateY(-50%);width:clamp(110px,22vw,230px);height:clamp(60px,12vw,120px);opacity:.9}
+.oly-rings u{position:absolute;width:42%;aspect-ratio:1;border-radius:50%;border:clamp(4px,.8vw,8px) solid;box-shadow:0 0 18px currentColor}
+.oly-rings u:nth-child(1){left:0;top:0;color:#4cc9ff}.oly-rings u:nth-child(2){left:29%;top:0;color:#f6d77a}.oly-rings u:nth-child(3){left:58%;top:0;color:#f4f4ff}
+.oly-rings u:nth-child(4){left:14%;top:38%;color:#4ade80}.oly-rings u:nth-child(5){left:44%;top:38%;color:#fb7185}
+.oly-tabs{margin-bottom:12px}
+.oly-grps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.oly-grp h4,.oly-rd h4{margin:0 0 6px;color:var(--gold);font-family:var(--disp)}
+.oly-grp tr.adv td{background:rgba(95,224,245,.06)}
+.oly-ko{display:flex;gap:16px;overflow-x:auto;padding-bottom:6px}
+.oly-rd{min-width:250px;flex:1}
+.oly-m{border:1px solid var(--line);border-radius:var(--r-s);background:var(--glass);padding:8px 10px;margin-bottom:8px;position:relative}
+.oly-m>div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:var(--muted)}
+.oly-m>div.w{color:var(--text);font-weight:700}.oly-m>div.w b{color:var(--gold)}
+.oly-m small{position:absolute;right:8px;top:-8px;background:var(--surface-2);padding:0 6px;border-radius:99px;color:var(--acc);font-size:10px}
+.oly-lineup{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}
+.oly-lu{border:1px solid var(--line-hi);border-radius:var(--r-s);padding:10px;text-align:center;background:var(--grad-soft)}
+.oly-lu small{display:block;color:var(--muted)}.oly-lu b{display:block;font-size:15px}.oly-lu em{font-style:normal;color:var(--gold)}
+.oly-tools{display:flex;align-items:center;gap:12px}
+.oly-cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.oly-pro{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--glass);transition:.2s var(--ease)}
+.oly-pro.in{border-color:var(--acc);box-shadow:var(--shadow-glow)}
+.oly-pro .of{font-size:26px}.oly-pro .oi small{display:block;color:var(--muted);font-size:11px}
+.oly-pro .og{font-style:normal;font-family:var(--disp);color:var(--gold)}
+.oly-btns{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.oly-slots{display:flex;gap:6px}
+.oly-slot{width:30px;height:30px;border-radius:50%;border:1px solid var(--line-hi);background:transparent;color:var(--text);cursor:pointer}
+.oly-slot.on{background:var(--grad);color:var(--acc-ink);border-color:transparent}.oly-slot:disabled{opacity:.3;cursor:default}
+.oly-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.oly-it{padding:12px;border:1px dashed var(--line-hi);border-radius:var(--r-s);display:flex;flex-direction:column;gap:6px;opacity:.6}
+.oly-it.own{opacity:1;border-style:solid;background:var(--grad-soft)}.oly-it small{color:var(--muted)}.oly-it em{font-style:normal;color:var(--acc);font-size:12px}
+.oly-ms{list-style:none;margin:0;padding:0;display:grid;gap:8px}.oly-ms li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:var(--r-s);background:var(--glass)}.oly-ms small{color:var(--muted)}
+.oly-tally{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;margin:6px 0 12px}
+.oly-mds{display:flex;gap:18px;justify-content:center;margin:10px 0 14px;flex-wrap:wrap}
+.oly-md{width:92px;text-align:center;filter:grayscale(1) opacity(.45)}.oly-md.own{filter:none}
+.oly-md i{display:block;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;border:4px solid rgba(255,255,255,.55);position:relative;box-shadow:0 8px 22px -8px rgba(0,0,0,.7)}
+.oly-md i::before{content:"";position:absolute;left:50%;top:-30px;width:18px;height:30px;transform:translateX(-50%);background:linear-gradient(#4cc9ff,#2b78d8);clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+.oly-md.gold i{background:radial-gradient(circle at 35% 30%,#fffbd6,#f3b82f 55%,#7c4a0a)}
+.oly-md.silver i{background:radial-gradient(circle at 35% 30%,#fff,#b4c3d9 55%,#47536f)}
+.oly-md.bronze i{background:radial-gradient(circle at 35% 30%,#ffe0c0,#c27a3a 55%,#5a2f10)}
+.oly-md b{display:block;font:700 22px var(--disp)}.oly-md small{color:var(--muted)}
+.oly-top{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oly-top li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 10px;border-radius:var(--r-s);background:var(--glass)}
+.oly-top em{font-style:normal;color:var(--gold);font-family:var(--disp)}.oly-top small{grid-column:1/-1;color:var(--muted)}
+@media (max-width:640px){.oly-rings{opacity:.25}.oly-cands{grid-template-columns:1fr}.oly-lineup{gap:6px}}
+
+/* 배경 이미지(데스크톱 .d / 모바일 .m, 모바일 이미지가 없으면 .d 로 대체) */
+.oly-bgw{position:absolute;inset:0}
+.oly-bgw img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.oly-bgw .m{display:none}
+@media (max-width:640px){.oly-bgw:not(.nom) .d{display:none}.oly-bgw:not(.nom) .m{display:block}}
+.oly-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,15,.1),rgba(7,9,15,.75))}
+.oly-hero{min-height:clamp(240px,38vh,420px);display:flex;align-items:flex-end}
+.oly-hero.idle{min-height:150px}
+/* 개막 전 전체 화면 배너 */
+.oly-pre{position:relative;overflow:hidden;border-radius:var(--r);min-height:calc(100vh - 150px);min-height:calc(100dvh - 150px);display:flex;align-items:flex-end;background:linear-gradient(135deg,#0d1230,#1a1450 55%,#2a1458);border:1px solid var(--line-hi)}
+.oly-pre.open{align-items:stretch}
+.oly-pc{position:relative;z-index:1;width:100%;padding:clamp(20px,4vw,56px)}
+.oly-pc h1{margin:6px 0 8px;font:700 clamp(30px,6vw,64px)/1.05 var(--disp);background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.oly-pc>small,.oly-pc small{letter-spacing:.28em;color:var(--gold);font-family:var(--disp)}
+.oly-pc p{color:#dfe6ff;margin:0 0 16px}
+.oly-offers-h h2{margin:0 0 4px;font-family:var(--disp)}
+.oly-offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:10px}
+.oly-offer{position:relative;overflow:hidden;border-radius:var(--r);border:1px solid var(--line-hi);background:rgba(10,14,32,.72);backdrop-filter:blur(var(--blur));min-height:290px;transition:.25s var(--ease)}
+.oly-offer:hover{transform:translateY(-4px);box-shadow:var(--shadow-glow)}
+.oly-offer .oc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.oly-offer .oo{position:relative;padding:16px;display:flex;flex-direction:column;gap:4px;height:100%;background:linear-gradient(180deg,transparent,rgba(7,9,15,.85) 55%)}
+.oly-offer .of{font-size:38px}.oly-offer h3{margin:0;font-size:20px}.oly-offer em{font-style:normal;color:var(--gold)}
+.oly-offer ul{list-style:none;margin:4px 0 8px;padding:0;color:var(--muted)}.oly-offer li small{color:var(--acc)}
+.oly-offer .btn{margin-top:auto}
+.oly-grp.mine{outline:1px solid var(--acc);border-radius:var(--r-s);padding:6px}
+.oly-grps{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+
+/* ===== 5대5 개편: 대표팀 카드 · 밴픽 규칙 칩 · 밴픽 화면 압축 ===== */
+.oly-cands{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.oly-cardw{position:relative;display:flex;flex-direction:column;gap:6px;border-radius:var(--r);transition:.2s var(--ease)}
+.oly-cardw.in{outline:1px solid var(--acc);box-shadow:var(--shadow-glow)}
+.oly-from{align-self:flex-start;display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:99px;background:var(--glass);color:var(--muted);font-size:11px}
+.oly-cardw .oly-btns{grid-column:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.oly-lu.on{border-color:var(--acc);box-shadow:var(--shadow-glow)}
+.oly-lu em{display:block}
+.oly-rule{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.oly-rule i{color:var(--muted);font-style:normal}
+.oly-ph{display:flex;flex-direction:column;align-items:center;padding:6px 14px;border:1px solid var(--line-hi);border-radius:var(--r-s);background:var(--glass)}
+.oly-ph.ban{border-color:rgba(251,113,133,.6);color:#fb7185}
+.oly-ph.pick{border-color:rgba(95,224,245,.6);color:var(--acc)}
+.oly-ph b{font-family:var(--disp);font-size:15px}
+.oly-ph small{color:var(--muted);font-size:10px}
+.draft-view.big .dr-team{gap:6px}
+.draft-view.big .dr-slot{min-height:64px;padding:8px 10px}
+.draft-view.big .dr-slot.ban{min-height:44px}
+@media (max-width:640px){
+  .oly-cands{grid-template-columns:1fr}
+  .oly-lineup{gap:4px}
+  .oly-lu{padding:6px 2px}
+  .oly-lu b{font-size:12px;word-break:keep-all}
+  .oly-lu small{font-size:9px}
+}
