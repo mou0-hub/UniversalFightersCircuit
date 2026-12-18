@@ -18782,3 +18782,111 @@ body.in-match .dock .cmd {
     padding: 12px 14px calc(12px + var(--safe-b));
   }
 }
+
+
+/* ---------- 전술 · 선수 스타일 탭: 선수 정보 ---------- */
+.tac-pinfo {
+  margin-bottom: 12px;
+}
+
+.tac-pinfo-none {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.tac-pinfo-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.tac-pinfo-gr {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--gc);
+  border-radius: 10px;
+  background: rgba(0,0,0,.28);
+  color: var(--gc);
+  font-family: var(--disp);
+  font-size: 18px;
+}
+
+.tac-pinfo-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+  gap: 2px;
+}
+
+.tac-pinfo-name b {
+  font-size: 16px;
+}
+
+.tac-pinfo-name small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tac-pinfo-ovr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tac-pinfo-ovr span {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tac-pinfo-ovr b {
+  color: var(--text);
+}
+
+.tac-pinfo-ovr b.bad {
+  color: var(--bad);
+}
+
+.tac-pinfo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.tac-pinfo-tags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.06);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tac-pinfo-tags > span b {
+  color: var(--text);
+}
+
+.tac-pinfo-tags > .good b {
+  color: var(--good);
+}
+
+.tac-pinfo-tags > .bad b {
+  color: var(--bad);
+}
+
+.tac-pinfo-sk {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}

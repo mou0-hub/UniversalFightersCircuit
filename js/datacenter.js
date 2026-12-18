@@ -38,10 +38,10 @@ const Stats = (() => {
       (r.tac.sl[i] || []).forEach(s => Object.keys(s).forEach(c => put(S.slot, c, s[c])));
     }
     if (r.ord) {
-      const S2 = S.ord = S.ord || {}, max = (CONFIG.battle && CONFIG.battle.maxTicks) || 3600;
+      const S2 = S.ord = S.ord || {}, max = (CONFIG.battle && CONFIG.battle.maxTicks) || 3600;      // 점령전은 시간 제한이 없어 20초 단위로 초반(~60s) · 중반(~180s) · 후반을 나눔
       r.ord.forEach(o => {
         const win = r.winner === o.team, row = (S2[o.scope + ':' + o.id] = S2[o.scope + ':' + o.id] || {});
-        ['all', 'ph:' + (o.t < max * 0.25 ? 'early' : o.t < max * 0.65 ? 'mid' : 'late'), 'ld:' + (o.lead <= -2 ? 'behind' : o.lead >= 2 ? 'ahead' : 'even'), o.boss ? 'boss:on' : 'boss:off'].concat(o.sudden ? ['sd'] : [])
+        ['all', 'ph:' + (o.t < 1200 ? 'early' : o.t < 3600 ? 'mid' : 'late'), 'ld:' + (o.lead <= -2 ? 'behind' : o.lead >= 2 ? 'ahead' : 'even'), 'pt:' + (o.pt || 'none')].concat(o.sudden ? ['sd'] : [])
           .forEach(tg => { const c = (row[tg] = row[tg] || [0, 0]); c[0]++; if (win) c[1]++; });
       });
     }
@@ -113,21 +113,19 @@ const Stats = (() => {
    R(기준값)와 CAUSE(원인 문구) 표만 고치면 판정이 바뀝니다. 기록은 G.report = { season, rows } 에 저장됩니다. */
 
 const Report = (() => {
-  const R = { keep: 300, min: 3, gapBad: -3, counterBad: 0.45, killGap: 3, mobGap: 3, dropGap: 3, depRatio: 0.8, deaths: 5, solo: 3, lead: 4, lowForm: 45, lowMental: 55, luckExp: 0.55 };
+  const R = { keep: 300, min: 3, gapBad: -3, counterBad: 0.45, killGap: 3, holdGap: 20, wipeGap: 2, deaths: 5, solo: 3, lead: 25, lowForm: 45, lowMental: 55, luckExp: 0.55 };
   const KIND = { league: '정규', playoff: '플레이오프', msi: 'MSI', worlds: '월드' };
   const CAUSE = {
     power:   ['선수 전력 열세', '상대 선발의 능력치·폼이 더 높았습니다. 선수 영입·성장·컨디션 관리가 가장 직접적인 해법입니다.'],
     counter: ['상성 불리', '픽한 파이터들이 상대 조합에게 누적 승률이 낮았습니다. 밴과 픽 순서를 바꿔볼 만합니다.'],
-    boss:    ['보스 경쟁 패배', '보스 처치 횟수에서 밀렸습니다. 보스 태도·궁 운용·합류 타이밍을 확인하세요.'],
-    kills:   ['교전 열세', '킬 수 차이가 크게 벌어졌습니다. 교전 성향·진형을 점검하고, 위험할 땐 경기 중 \'뭉쳐 싸우기\'를 써 보세요.'],
-    solo:    ['단독 교전 데스', '아군과 떨어진 채 쓰러진 횟수가 많았습니다. 진형을 \'집결\'로 하거나 경기 중 \'뭉쳐 싸우기\'를 쓰고, 표적·거리 감각이 과감하지 않은지 점검하세요.'],
-    carry:   ['코어 운반자 손실', '코어를 든 채 쓰러져 떨군 코어가 상대보다 많았습니다. 진형과 제출 리듬(가득/수시)을 점검하세요.'],
-    deposit: ['제출 점수 부족', '제출로 쌓은 점수가 상대보다 적었습니다. 제출 리듬과 활동 영역을 점검하세요.'],
-    collapse:['앞서다 역전패', '리드를 잡고도 뒤집혔습니다. 앞서도 코어 수집과 보스 견제를 멈추지 말고, 큰 코어는 빨리 제출했는지 확인하세요. 경기 중 \'안전 수집\'이 도움이 됩니다.'],
-    sudden:  ['서든데스 패배', '동점에서 서든데스에 갔다가 졌습니다. 마지막 교전 대응이 약했습니다.'],
-    deaths:  ['특정 선수 데스 과다', '한 선수가 너무 자주 쓰러졌습니다. 포지션·표적 성향·거리 감각을 조정하거나, 그 선수에게 \'호위\' 지시를 줘 보세요.'],
-    camp:    ['몬스터 사냥 열세', '코어는 몬스터에서만 나오는데 처치 수에서 밀렸습니다. 진형을 ‘분산’·‘자동’으로 두거나 경기 중 ‘몬스터 사냥’ 지시로 수급을 늘려 보세요.'],
-    brk:     ['제출 지점 압박 열세', '상대 제출 지점을 상대보다 적게 부쉈습니다. 중앙(×1.25) 지점을 열지 못하면 점수 격차가 벌어집니다. 제출 운영 ‘파괴 우선’, 라인 운영 ‘양쪽 압박’을 검토하세요.'],
+    kills:   ['교전 열세', '킬 수 차이가 크게 벌어졌습니다. 기조·집중 설정을 점검하고, 위험할 땐 경기 중 \'뭉쳐 싸우기\'를 써 보세요.'],
+    solo:    ['단독 교전 데스', '아군과 떨어진 채 쓰러진 횟수가 많았습니다. 진입로를 \'정면\'으로 하거나 경기 중 \'뭉쳐 싸우기\'를 쓰세요.'],
+    hold:    ['점령 유지 열세', '지점을 가지고 있던 시간이 상대보다 짧았습니다. 기조와 진입로를 점검하세요. 첫 교전에서 이긴 뒤 지점을 비우지 않는 게 핵심입니다.'],
+    first:   ['첫 점령 실패', '첫 점령을 상대에게 내줬습니다. 초반 진입로와 집결 타이밍을 점검하세요. 따로 들어가면 먼저 잡힙니다.'],
+    wipe:    ['전멸 과다', '전멸당한 횟수가 상대보다 많았습니다. 재정비 설정을 점검하고, 한 명씩 따로 들어가지 않도록 하세요.'],
+    collapse:['앞서다 역전패', '통제율 리드를 잡고도 뒤집혔습니다. 리드 후 지점을 끝까지 지키고, 불리하면 빨리 물러나 재집결하세요.'],
+    ot:      ['연장전 패배', '통제율 100% 직전 연장전에서 졌습니다. 마지막 교전에서 지점 위 인원 수와 궁극기 타이밍이 갈렸습니다.'],
+    deaths:  ['특정 선수 데스 과다', '한 선수가 너무 자주 쓰러졌습니다. 임무·거리 감각을 조정하거나 그 선수에게 \'호위\' 지시를 줘 보세요.'],
     luck:    ['운(변동)', '전력·조합상 불리하지 않았는데 졌습니다. 표본이 쌓이면 평균으로 돌아오는 경우가 많습니다.'],
     unknown: ['원인 불분명', '뚜렷한 원인 신호가 잡히지 않았습니다.']
   };
@@ -144,8 +142,7 @@ const Report = (() => {
     const base = ps.length ? avg(ps.map(({ p, m }) => p.ovr + (((m && m.form) ?? p.form ?? 55) - 55) * 0.15 + (((m && m.mental) ?? p.mental ?? 70) - 70) * 0.08)) : 60;
     return { v: base, form: ps.length ? avg(ps.map(({ p, m }) => (m && m.form) ?? p.form ?? 55)) : 55, mental: ps.length ? avg(ps.map(({ p, m }) => (m && m.mental) ?? p.mental ?? 70)) : 70 };
   }
-  const teamSum = (rec, team, kind) => sum(rec.cores.filter(c => c.kind === kind && c.team === team), c => c.n || 0);
-
+  
   /* 저장소: G.report = { rows: [...] } (행마다 s = 시즌). 구버전 { season, rows } 는 자동 변환 */
   function store(G) {
     const S = G.report = G.report || { rows: [] };
@@ -170,11 +167,14 @@ const Report = (() => {
       const rec = res.rec;
       if (rec && !res.fast) {
         let d = 0, led = 0; rec.pts.forEach(p => { d += p.team === me ? p.pts : p.team === op ? -p.pts : 0; led = Math.max(led, d); });
-        const bk = res.bossKills || [0, 0], deaths = (res.units || []).filter(u => u.team === me).map(u => u.deaths || 0);
+        const deaths = (res.units || []).filter(u => u.team === me).map(u => u.deaths || 0), pt = res.pt || { caps: [0, 0], hold: [0, 0], contest: 0, ot: 0, first: -1 }, wp = (rec.pp && rec.pp.wipes) || [];
         row.g = {
           kd: [rec.kills.filter(k => k.kt === me).length, rec.kills.filter(k => k.kt === op).length], first: rec.first ? (rec.first.kt === me ? 1 : rec.first.kt === op ? -1 : 0) : 0,
-          boss: [bk[me] || 0, bk[op] || 0], flips: rec.flips.length, lastFlipOpp: rec.flips.length ? rec.flips[rec.flips.length - 1].team === op : false, led,
-          drop: [teamSum(rec, me, 'drop'), teamSum(rec, op, 'drop')], dep: [teamSum(rec, me, 'deposit'), teamSum(rec, op, 'deposit')], mob: [(rec.mobs || []).filter(m => m.team === me).length, (rec.mobs || []).filter(m => m.team === op).length], brk: [(rec.zones || []).filter(z => z.team === me).length, (rec.zones || []).filter(z => z.team === op).length], maxDeaths: Math.max(0, ...deaths), solo: [rec.kills.filter(k => k.vt === me && k.iso).length, rec.kills.filter(k => k.vt === op && k.iso).length], sudden: !!res.sudden
+          flips: rec.flips.length, lastFlipOpp: rec.flips.length ? rec.flips[rec.flips.length - 1].team === op : false, led,
+          hold: [pt.hold[me] || 0, pt.hold[op] || 0], caps: [pt.caps[me] || 0, pt.caps[op] || 0], cap1: pt.first === me ? 1 : pt.first === op ? -1 : 0, contest: pt.contest || 0, ot: !!res.overtime,
+          wipe: [wp.filter(w => w.team === me).length, wp.filter(w => w.team === op).length], onT: [(res.units || []).filter(u => u.team === me).reduce((s, u) => s + (u.onT || 0), 0), (res.units || []).filter(u => u.team === op).reduce((s, u) => s + (u.onT || 0), 0)],
+          ptk: [rec.kills.filter(k => k.kt === me && k.pt).length, rec.kills.filter(k => k.kt === op && k.pt).length],
+          maxDeaths: Math.max(0, ...deaths), solo: [rec.kills.filter(k => k.vt === me && k.iso).length, rec.kills.filter(k => k.vt === op && k.iso).length], sudden: false
         };
       }
       row.q = ++S.seq; S.rows.push(row);
@@ -194,14 +194,12 @@ const Report = (() => {
     if (r.fast && r.pw[0] - r.pw[1] <= R.gapBad) out.push('power');      // 능력치 차이는 빠른 진행 경기에서만 승패에 반영됨
     if (r.counter != null && r.counter < R.counterBad) out.push('counter');
     if (g) {
-      if (g.boss[1] > g.boss[0]) out.push('boss');
       if (g.kd[1] - g.kd[0] >= R.killGap) out.push('kills');
-      if (g.mob && g.mob[1] - g.mob[0] >= R.mobGap) out.push('camp');
-      if (g.brk && g.brk[1] > g.brk[0]) out.push('brk');
-      if (g.drop[0] - g.drop[1] >= R.dropGap) out.push('carry');
-      if (g.dep[1] > 0 && g.dep[0] < g.dep[1] * R.depRatio) out.push('deposit');
+      if (g.hold[1] - g.hold[0] >= R.holdGap) out.push('hold');
+      if (g.cap1 < 0) out.push('first');
+      if (g.wipe[0] - g.wipe[1] >= R.wipeGap) out.push('wipe');
       if (g.led >= R.lead && g.lastFlipOpp) out.push('collapse');
-      if (g.sudden) out.push('sudden');
+      if (g.ot && r.w === 0) out.push('ot');
       if (g.maxDeaths >= R.deaths) out.push('deaths');
       if (g.solo && g.solo[0] >= R.solo && g.solo[0] > g.solo[1]) out.push('solo');
     }
@@ -376,7 +374,7 @@ const Report = (() => {
   const sgn = n => (n > 0 ? '+' : '') + r1(n);
   const sd = (t, me) => (t === me ? 0 : t === 1 - me ? 1 : t === 2 ? 2 : -1);
   const mmss = (t, ms) => { const s = Math.round(t * ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const WHY = { deliver: '제출', kill: '킬', first: '선취점', shutdown: '연속 킬 저지', ace: '전멸(에이스)' };
+  const WHY = { hold: '지점 유지' };
   const roleOf = f => { const r = f && CONFIG.roles && CONFIG.roles[f.role]; return r ? `${r.icon || ''} ${r.name}` : ''; };
   const sp = id => (FD(id) && typeof Sprites !== 'undefined' ? `<img class="px lm-sp" src="${Sprites.url(FD(id))}" alt="">` : '');
   const bar = (a, b) => { const w = a + b > 0 ? Math.round(a / (a + b) * 100) : 50; return `<div class="lm-bar"><i class="a" style="width:${w}%"></i><i class="b" style="width:${100 - w}%"></i></div>`; };
@@ -386,108 +384,100 @@ const Report = (() => {
   const tally = (list, fn) => { const m = {}; list.forEach(x => { const k = fn(x); m[k] = (m[k] || 0) + 1; }); return m; };
 
   function snap(M, res, me, op) {
-    const rec = res.rec || {}, CT = (CONFIG.battle && CONFIG.battle.tickMs) || 50, mo = (M.teams[me] && M.teams[me].moods) || [], bk = res.bossKills || [0, 0], units = res.units || [], cores = rec.cores || [], kills = rec.kills || [];
+    const rec = res.rec || {}, CT = (CONFIG.battle && CONFIG.battle.tickMs) || 50, mo = (M.teams[me] && M.teams[me].moods) || [], units = res.units || [], kills = rec.kills || [], pp = rec.pp || { s: [], caps: [], wipes: [], ots: [] }, pt = res.pt || { caps: [0, 0], hold: [0, 0], contest: 0, ot: 0, first: -1, firstAt: -1 };
     const stOf = t => { const s = (M.teams[t] && M.teams[t].strategy) || {}, o = {}; Object.keys(s).forEach(k => { if (s[k] && s[k][0]) o[k] = s[k][0]; }); return o; };
     const idm = {}; units.forEach(u => { idm[u.id] = [sd(u.team, me), u.ch.id, u.team]; });
     const fid = id => (idm[id] ? idm[id][1] : '');
+    const sw = a => (me === 0 ? a : [a[1], a[0]]);
     return {
-      v: 2, fast: !!res.fast, ticks: res.ticks || 0, ms: CT, sudden: !!res.sudden, suddenAt: rec.suddenAt || 0, suddenWin: res.suddenWinner == null ? -1 : sd(res.suddenWinner, me),
-      hp: res.hp ? [r1(res.hp[me] * 100), r1(res.hp[op] * 100)] : null, score: res.score ? [res.score[me], res.score[op]] : [0, 0], boss: [bk[me] || 0, bk[op] || 0],
+      v: 3, fast: !!res.fast, ticks: res.ticks || 0, ms: CT, overtime: !!res.overtime,
+      hp: res.hp ? [r1(res.hp[me] * 100), r1(res.hp[op] * 100)] : null, score: res.score ? [res.score[me], res.score[op]] : [0, 0],
       mvp: res.mvpTeam >= 0 && res.mvpFighter ? [sd(res.mvpTeam, me), res.mvpFighter] : null,
-      u: units.map(u => { const m = u.team === me ? mo[u.slot] : null; return [sd(u.team, me), u.ch.id, u.nick || (m && m.nick) || '', u.slot, u.kills || 0, u.deaths || 0, Math.round(u.dmg || 0), Math.round(u.healed || 0), r1(u.dpts || 0), u.deliv || 0, u.alive ? 1 : 0, m && m.form != null ? Math.round(m.form) : null, m && m.mental != null ? Math.round(m.mental) : null, Math.round(u.taken || 0), u.skills || 0, u.ults || 0, u.coresIn || 0]; }),
+      u: units.map(u => { const m = u.team === me ? mo[u.slot] : null; return [sd(u.team, me), u.ch.id, u.nick || (m && m.nick) || '', u.slot, u.kills || 0, u.deaths || 0, Math.round(u.dmg || 0), Math.round(u.healed || 0), r1(u.dpts || 0), u.caps || 0, u.alive ? 1 : 0, m && m.form != null ? Math.round(m.form) : null, m && m.mental != null ? Math.round(m.mental) : null, Math.round(u.taken || 0), u.skills || 0, u.ults || 0, u.onT || 0]; }),
       tac: res.tac && res.tac.st ? [res.tac.st[me] || {}, res.tac.st[op] || {}] : [stOf(me), stOf(op)], sl: res.tac && res.tac.sl ? [res.tac.sl[me] || [], res.tac.sl[op] || []] : null,
       pe: (rec.pts || []).map(p => [p.t, sd(p.team, me), r2(p.pts), p.why || '']).slice(-400),
-      ke: kills.map(k => { const v = idm[k.v] || [-1, '', -1], dr = cores.find(c => c.kind === 'drop' && c.t === k.t && c.team === v[2]); return [k.t, sd(k.kt, me), k.k ? fid(k.k) : '', v[0], v[1], k.via || '', dr ? dr.n : 0]; }).slice(-200),
-      ce: cores.map(c => [c.t, c.kind, sd(c.team, me), c.n, c.u ? fid(c.u) : '', c.z || '']).slice(-500),
-      zb: (rec.zones || []).map(z => [z.t, sd(z.team, me), z.id, z.gate ? 1 : 0]), mb: (rec.mobs || []).map(m => [m.t, m.team < 0 ? -1 : sd(m.team, me), m.n]),
+      ke: kills.map(k => { const v = idm[k.v] || [-1, '', -1]; return [k.t, sd(k.kt, me), k.k ? fid(k.k) : '', v[0], v[1], k.via || '', 0, k.pt ? 1 : 0]; }).slice(-200),
+      ps: (pp.s || []).map(s => me === 0 ? [s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9]] : [s[0], s[2], s[1], s[3] < 0 ? -1 : 1 - s[3], s[5], s[4], s[6], s[7] < 0 ? -1 : 1 - s[7], s[9], s[8]]),
+      cp: (pp.caps || []).map(c => [c.t, sd(c.team, me), c.n, sw(c.m || [0, 0])[0], sw(c.m || [0, 0])[1]]),
+      wp: (pp.wipes || []).map(w => [w.t, sd(w.team, me), w.pt ? 1 : 0]), ot: (pp.ots || []).map(o => [o.t, sd(o.team, me)]),
+      pt: { hold: sw(pt.hold || [0, 0]), caps: sw(pt.caps || [0, 0]), contest: pt.contest || 0, ot: pt.ot || 0, first: pt.first < 0 ? -1 : sd(pt.first, me), firstAt: pt.firstAt },
       fl: (rec.flips || []).map(f => [f.t, sd(f.team, me), f.why || '']),
-      bs: (rec.boss || []).map(b => [b.t, b.ph, b.team == null ? -1 : sd(b.team, me), b.kind, b.n || 0]),
-      od: (rec.orders || []).map(o => [o.t, sd(o.team, me), o.scope, o.id, o.lead, o.boss ? 1 : 0]).slice(-80)
+      od: (rec.orders || []).map(o => [o.t, sd(o.team, me), o.scope, o.id, o.lead, o.pt || '']).slice(-80)
     };
   }
 
   function derive(L) {
     const TS = 1000 / L.ms, mine = L.u.filter(x => x[0] === 0), foe = L.u.filter(x => x[0] === 1), why = [{}, {}];
     L.pe.forEach(e => { if (e[1] === 0 || e[1] === 1) why[e[1]][e[3]] = r1((why[e[1]][e[3]] || 0) + e[2]); });
-    const cs = [0, 1].map(i => {
-      const dep = L.ce.filter(c => c[1] === 'deposit' && c[2] === i), dr = sum(L.ce.filter(c => c[1] === 'drop' && c[2] === i), c => c[3]), ts = dep.map(c => c[0]), gaps = ts.slice(1).map((t, k) => (t - ts[k]) / TS), cin = sum(i ? foe : mine, x => x[16]), car = L.ke.filter(k => k[3] === i && k[6] > 0);
-      return { n: dep.length, pts: r1(sum(dep, c => c[3])), avg: dep.length ? r1(sum(dep, c => c[3]) / dep.length) : 0, first: ts.length ? ts[0] : null, gap: gaps.length ? r1(sum(gaps, x => x) / gaps.length) : null, pick: L.ce.filter(c => c[1] === 'pick' && c[2] === i).length, drop: dr, cin, eff: cin + dr > 0 ? Math.round(cin / (cin + dr) * 100) : null, cd: car.length, cdn: sum(car, k => k[6]) };
-    });
-    const win = L.ticks > 0 ? 40 * TS : 0, bossD = L.bs.filter(b => b[1] === 'down').map(d => {
-      const s = L.bs.find(b => b[1] === 'spawn' && b[3] === d[3]), w = L.pe.filter(e => e[0] >= d[0] && e[0] <= d[0] + win);
-      return { kind: d[3], t: d[0], spawn: s ? s[0] : null, team: d[2], cores: d[4], kp: r1(sum(w.filter(e => e[1] === d[2]), e => e[2])), op: r1(sum(w.filter(e => e[1] === 1 - d[2]), e => e[2])) };
-    });
     const gap = 8 * TS, fights = [];
     L.ke.slice().sort((a, b) => a[0] - b[0]).forEach(k => { const f = fights[fights.length - 1]; if (f && k[0] - f.t1 <= gap) { f.t1 = k[0]; f.ev.push(k); } else fights.push({ t0: k[0], t1: k[0], ev: [k] }); });
     fights.forEach(f => {
       f.km = f.ev.filter(k => k[1] === 0).length; f.ml = f.ev.filter(k => k[3] === 0).length; f.kb = f.ev.filter(k => k[1] === 2).length;
-      f.dm = sum(f.ev.filter(k => k[3] === 0), k => k[6]); f.df = sum(f.ev.filter(k => k[3] === 1), k => k[6]);
+      f.pk0 = f.ev.filter(k => k[1] === 0 && k[7]).length; f.pk1 = f.ev.filter(k => k[3] === 0 && k[7]).length;
       const w = L.pe.filter(e => e[0] >= f.t0 && e[0] <= f.t1 + gap); f.pm = r1(sum(w.filter(e => e[1] === 0), e => e[2]) - sum(w.filter(e => e[1] === 1), e => e[2])); f.net = f.km - f.ml;
     });
     const q = [0, 1, 2, 3].map(() => ({ p: [0, 0], k: [0, 0], end: 0 })), at = t => Math.min(3, Math.floor(t / Math.max(L.ticks, 1) * 4));
-    let d = 0, hi = 0, lo = 0;
-    L.pe.forEach(e => { if (e[1] > 1) return; d += e[1] === 0 ? e[2] : -e[2]; hi = Math.max(hi, d); lo = Math.min(lo, d); q[at(e[0])].p[e[1]] += e[2]; q[at(e[0])].end = d; });
+    let d = 0; L.pe.forEach(e => { if (e[1] > 1) return; d += e[1] === 0 ? e[2] : -e[2]; q[at(e[0])].p[e[1]] += e[2]; q[at(e[0])].end = d; });
     L.ke.forEach(e => { if (e[1] === 0 || e[1] === 1) q[at(e[0])].k[e[1]]++; });
     let pv = 0; q.forEach(x => { if (!x.p[0] && !x.p[1]) x.end = pv; pv = x.end; });
-    const GL = (CONFIG.battle && CONFIG.battle.map && CONFIG.battle.map.core && CONFIG.battle.map.core.goal) || {}, need = GL.gate || 2, mb = L.mb || [], zb = L.zb || [];
-    const mz = { mob: [0, 1].map(i => { const a = mb.filter(m => m[1] === i); return { n: a.length, c: sum(a, m => m[2]) }; }), brk: [0, 1].map(i => zb.filter(z => z[1] === i).length),
-      open: [0, 1].map(i => { const a = zb.filter(z => z[1] === i && !z[3]).sort((x, y) => x[0] - y[0]); return a.length >= need ? a[need - 1][0] : null; }) };
-    return { mine, foe, why, cs, bossD, fights, q, hi: r1(hi), lo: r1(lo), TS, mz };
+    const ps = L.ps || [], lead = ps.map(s => s[1] - s[2]), hi = lead.length ? Math.max(0, ...lead) : 0, lo = lead.length ? Math.min(0, ...lead) : 0;
+    let run = 0, best = [0, 0], cur = [0, 0], last = -2;
+    ps.forEach(s => { [0, 1].forEach(i => { if (s[3] === i) cur[i] += 1; else cur[i] = 0; best[i] = Math.max(best[i], cur[i]); }); });
+    const sample = ps.length > 1 ? ps[1][0] - ps[0][0] : 2, ahead = ps.length ? Math.round(ps.filter(s => s[1] > s[2]).length / ps.length * 100) : 0;
+    const onP = [sum(mine, x => x[16]), sum(foe, x => x[16])], pk = [sum(fights, f => f.pk0), sum(fights, f => f.pk1)];
+    return { mine, foe, why, fights, q, hi: r1(hi), lo: r1(lo), TS, pp: { hold: L.pt.hold, caps: L.pt.caps, contest: L.pt.contest, ot: L.pt.ot, first: L.pt.first, firstAt: L.pt.firstAt, longest: [best[0] * sample, best[1] * sample], ahead, onT: onP, pk, wipes: [L.wp.filter(w => w[1] === 0).length, L.wp.filter(w => w[1] === 1).length], wipePt: [L.wp.filter(w => w[1] === 0 && w[2]).length, L.wp.filter(w => w[1] === 1 && w[2]).length] } };
   }
 
   function leadChart(L) {
-    const T = Math.max(L.ticks, 1), W = 400, Hh = 90, ev = L.pe.filter(e => e[1] === 0 || e[1] === 1), X = t => r1(t / T * W);
-    let d = 0, hi = 1, lo = -1; const st = [[0, 0]];
-    ev.forEach(e => { d += e[1] === 0 ? e[2] : -e[2]; st.push([e[0], d]); hi = Math.max(hi, d); lo = Math.min(lo, d); });
-    st.push([T, d]);
-    const Y = v => r1(8 + (hi - v) / (hi - lo) * (Hh - 28));
-    let pts = ''; st.forEach((p, i) => { if (i) pts += `${X(p[0])},${Y(st[i - 1][1])} `; pts += `${X(p[0])},${Y(p[1])} `; });
-    const ln = (t, c, y1, y2, dash) => `<line x1="${X(t)}" x2="${X(t)}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="1.2" vector-effect="non-scaling-stroke"${dash ? ' stroke-dasharray="3 3"' : ''}/>`;
-    const marks = L.bs.map(b => ln(b[0], b[1] === 'spawn' ? '#facc15' : b[2] === 0 ? '#60a5fa' : '#f87171', 2, Hh - 22, true)).join('') + (L.suddenAt ? ln(L.suddenAt, '#f472b6', 2, Hh - 22, true) : '') + L.ke.map(k => (k[1] === 0 ? ln(k[0], '#60a5fa', Hh - 18, Hh - 8) : k[3] === 0 ? ln(k[0], '#f87171', Hh - 8, Hh) : '')).join('');
-    return `<svg class="lm-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.3)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="#6ee7ff" stroke-width="2" vector-effect="non-scaling-stroke"/>${marks}</svg><small class="lm-fv">점수차 ${sgn(lo)} ~ ${sgn(hi)} · 노랑 점선 보스 출현 · 파랑/빨강 점선 보스 처치 팀 · 분홍 서든데스 · 아래 눈금: 파랑 내 킬 / 빨강 내 사망</small>`;
+    const ps = L.ps || [], W = 400, Hh = 90, T = Math.max(1, ps.length ? ps[ps.length - 1][0] : 1), X = t => r1(t / T * W), Y = v => r1(8 + (100 - v) / 100 * (Hh - 28));
+    const line = (k, c) => `<polyline points="${ps.map(s => `${X(s[0])},${Y(s[k])}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    const mk = (t, c, y1, y2) => `<line x1="${X(t)}" x2="${X(t)}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
+    const sec = t => t * L.ms / 1000;
+    const marks = L.cp.map(c => mk(sec(c[0]), c[1] === 0 ? '#60a5fa' : '#f87171', 2, Hh - 22)).join('') + L.wp.map(w => mk(sec(w[0]), w[1] === 0 ? '#f87171' : '#60a5fa', Hh - 20, Hh - 12)).join('') + L.ke.map(k => (k[1] === 0 ? mk(sec(k[0]), '#60a5fa', Hh - 10, Hh - 5) : k[3] === 0 ? mk(sec(k[0]), '#f87171', Hh - 5, Hh) : '')).join('');
+    return `<svg class="lm-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img">${ps.length ? line(1, '#60a5fa') + line(2, '#f87171') : ''}${marks}</svg>`;
   }
 
   function factors(row, L, D) {
     const g = row.g; if (!g) return [];
     const f = [], add = (id, name, a, b, w, inv, unit) => { const d = (inv ? -1 : 1) * (a - b) / Math.max(1, a + b); f.push({ id, name, a, b, unit, d, imp: w * d }); };
-    add('dep', '제출 점수', g.dep[0], g.dep[1], 1, false, '점');
+    add('hold', '점령 유지', g.hold[0], g.hold[1], 1, false, '초');
     add('kills', '킬 교환', g.kd[0], g.kd[1], 0.8, false, '킬');
-    add('boss', '보스 처치', g.boss[0], g.boss[1], 0.7, false, '회');
-    if (g.mob) add('mob', '몬스터 사냥', g.mob[0], g.mob[1], 0.6, false, '마리');
-    if (g.brk) add('brk', '제출 지점 파괴', g.brk[0], g.brk[1], 0.6, false, '곳');
-    add('drop', '코어 유실', g.drop[0], g.drop[1], 0.5, true, '개');
-    add('first', '선취점', g.first > 0 ? 1 : 0, g.first < 0 ? 1 : 0, 0.25, false, '');
+    if (g.ptk) add('ptk', '지점 위 킬', g.ptk[0], g.ptk[1], 0.6, false, '킬');
+    add('wipe', '전멸', g.wipe[0], g.wipe[1], 0.7, true, '회');
+    add('cap', '점령 횟수', g.caps[0], g.caps[1], 0.4, false, '회');
+    add('onT', '지점 체류', g.onT[0], g.onT[1], 0.4, false, '초');
+    add('first', '첫 점령', g.cap1 > 0 ? 1 : 0, g.cap1 < 0 ? 1 : 0, 0.3, false, '');
     if (D) { add('dmg', '총 피해량', sum(D.mine, x => x[6]), sum(D.foe, x => x[6]), 0.35, false, ''); add('heal', '총 치유량', sum(D.mine, x => x[7]), sum(D.foe, x => x[7]), 0.15, false, ''); }
     if (L && L.hp) add('hp', '종료 시 체력', L.hp[0], L.hp[1], 0.3, false, '%');
     return f.sort((a, b) => Math.abs(b.imp) - Math.abs(a.imp));
   }
   const HINT = {
-    dep: ['제출 점수로 격차를 만들었습니다', '제출 점수에서 밀렸습니다 — 제출 리듬·활동 영역·운반자 보호를 점검하세요'],
-    kills: ['교전에서 우위였습니다', '교전에서 밀렸습니다 — 교전 성향·진형·상성을 점검하세요'],
-    boss: ['보스 경쟁에서 앞섰습니다', '보스 경쟁에서 밀렸습니다 — 보스 태도·궁 운용·합류 타이밍을 확인하세요'],
-    mob: ['몬스터 사냥으로 코어 수급에서 앞섰습니다', '몬스터 사냥에서 밀려 코어 수급이 부족했습니다 — 진형·사냥 지시를 점검하세요'],
-    brk: ['제출 지점을 더 많이 부숴 중앙 지점을 먼저 열었습니다', '제출 지점 파괴에서 밀렸습니다 — 제출 운영·라인 운영을 점검하세요'],
-    drop: ['코어 손실이 적었습니다', '코어를 든 채 더 많이 쓰러졌습니다 — 진형과 제출 리듬을 점검하세요'],
-    first: ['선취점으로 주도권을 잡았습니다', '선취점을 내줬습니다 — 초반 진입·교전 판단을 점검하세요'],
+    hold: ['지점을 더 오래 가져 통제율을 쌓았습니다', '지점을 가진 시간에서 밀렸습니다 — 기조·진입로·재정비를 점검하세요'],
+    kills: ['교전에서 우위였습니다', '교전에서 밀렸습니다 — 기조·집중·상성을 점검하세요'],
+    ptk: ['지점 위 교전에서 이겼습니다', '지점 위 교전에서 졌습니다 — 인원이 모인 채 들어갔는지 확인하세요'],
+    wipe: ['전멸을 덜 당해 지점을 지켰습니다', '전멸을 더 많이 당했습니다 — 재정비 타이밍과 진입 간격을 점검하세요'],
+    cap: ['점령을 더 자주 만들었습니다', '점령 횟수에서 밀렸습니다 — 교착 뒤 마무리 인원을 점검하세요'],
+    onT: ['지점 위에서 더 오래 버텼습니다', '지점 위 체류가 짧았습니다 — 임무·거점 선수의 위치를 점검하세요'],
+    first: ['첫 점령으로 주도권을 잡았습니다', '첫 점령을 내줬습니다 — 초반 진입로와 집결을 점검하세요'],
     dmg: ['딜량 우위', '딜량 열세 — 딜러 생존·사거리·상성을 확인하세요'],
     heal: ['치유 우위', '치유 열세'],
     hp: ['생존 체력 우위로 마무리', '체력 열세로 종료 — 교전 손실이 누적됐습니다']
   };
 
   function unitNotes(x, L, D, mvp) {
-    const mine = D.mine, T = k => sum(mine, y => y[k]), tk = T(4), td = T(5), tdmg = T(6), tdv = T(9), th = T(7), ttk = T(13), f = FD(x[1]), n = [], sec = L.ticks * L.ms / 1000;
-    const k = x[4], d = x[5], dmg = x[6], heal = x[7], dv = x[9], form = x[11], mental = x[12], taken = x[13], ults = x[15];
-    const myDeaths = L.ke.filter(e => e[3] === 0 && e[4] === x[1]).sort((a, b) => a[0] - b[0]), carried = myDeaths.filter(e => e[6] > 0);
+    const mine = D.mine, T = k => sum(mine, y => y[k]), tk = T(4), td = T(5), tdmg = T(6), tdv = T(9), tOn = T(16), th = T(7), ttk = T(13), f = FD(x[1]), n = [], sec = L.ticks * L.ms / 1000;
+    const k = x[4], d = x[5], dmg = x[6], heal = x[7], dv = x[9], on = x[16], form = x[11], mental = x[12], taken = x[13], ults = x[15];
+    const myDeaths = L.ke.filter(e => e[3] === 0 && e[4] === x[1]).sort((a, b) => a[0] - b[0]);
     if (mvp) n.push(['ok', '이 경기 MVP']);
     if (d >= R.deaths) n.push(['bad', `데스 ${d}회 — 기준(${R.deaths}회) 이상입니다. 포지션·표적 성향·거리 감각을 조정하세요`]);
     else if (td >= 4 && d / td >= 0.5) n.push(['bad', `팀 데스의 ${pc(d, td)}%(${d}/${td})가 이 선수에게 몰렸습니다`]);
     if (myDeaths.length) n.push(['', `첫 사망 ${mmss(myDeaths[0][0], L.ms)}${myDeaths[0][2] ? ` (${(FD(myDeaths[0][2]) || {}).name || '?'}에게${myDeaths[0][5] ? `, ${myDeaths[0][5]}` : ''})` : myDeaths[0][1] === 2 ? ' (보스에게)' : ''}`]);
-    if (carried.length >= 2) n.push(['bad', `코어를 든 채 ${carried.length}번 사망 (코어 ${sum(carried, e => e[6])}개 유실)`]);
-    else if (carried.length === 1) n.push(['', `코어 ${carried[0][6]}개를 든 채 사망 1회`]);
+    const onK = myDeaths.filter(e => e[7]).length; if (d >= 2 && onK >= Math.ceil(d * 0.6)) n.push(['bad', `사망 ${d}회 중 ${onK}회가 지점 위 교전이었습니다 — 홀로 버티지 말고 인원이 모였을 때 들어가세요`]);
     if (tk >= 3 && tdmg > 0 && dmg / tdmg >= 0.45 && k / tk <= 0.15) n.push(['bad', `피해는 팀의 ${pc(dmg, tdmg)}%를 넣었지만 킬은 ${k}회뿐 — 마무리가 약합니다`]);
     else if (tk >= 3 && k === Math.max(...mine.map(y => y[4])) && k > 0) n.push(['ok', `킬 ${k}회로 팀 최다 (팀 킬의 ${pc(k, tk)}%)`]);
-    if (tdv >= 3 && dv > 0 && dv === Math.max(...mine.map(y => y[9])) && dv / tdv >= 0.5) n.push(['ok', `제출 ${dv}회 — 팀 제출의 ${pc(dv, tdv)}%를 책임`]);
-    else if (tdv >= 3 && dv === 0 && f && !isTank(f)) n.push(['bad', `제출이 한 번도 없습니다 (팀 ${tdv}회)`]);
+    if (tOn >= 10 && on > 0 && on === Math.max(...mine.map(y => y[16])) && on / tOn >= 0.45) n.push(['ok', `지점 위 체류 ${on}초 — 팀 체류의 ${pc(on, tOn)}%를 책임`]);
+    else if (tOn >= 20 && on <= tOn * 0.1 && f && isTank(f)) n.push(['bad', `전열인데 지점 위 체류가 ${on}초뿐입니다 (팀 ${tOn}초) — 지점 앞을 지키지 못했습니다`]);
+    if (dv >= 1) n.push(['ok', `점령 성공 ${dv}회에 참여`]);
     if (th > 0 && heal > 0 && heal / th >= 0.6) n.push(['ok', `치유 ${heal} — 팀 치유의 ${pc(heal, th)}%`]);
     if (f && isTank(f) && ttk > 0 && taken / ttk >= 0.35) n.push(['ok', `받은 피해 ${taken} — 팀의 ${pc(taken, ttk)}%를 받아냈습니다 (데스 ${d})`]);
     if (f && !isTank(f) && taken > 0 && dmg > 0 && taken > dmg * 2) n.push(['bad', `받은 피해(${taken})가 준 피해(${dmg})의 2배 이상 — 일방적으로 맞았습니다`]);
@@ -507,7 +497,7 @@ const Report = (() => {
     const S = store(G), row = S.rows[S.rows.length - 1], A = MA();
     const F = (t, sub, inner) => fold(t, sub, inner), shell = (say, inner) => `<div class="dx-last">${who('last', S.rows.length, A.name, say, inner)}</div>`;
     if (!row) return shell('아직 기록된 경기가 없습니다. 경기를 치르면 마지막 경기의 상세 분석이 여기에 나옵니다.', '<p class="empty">기록된 경기가 없습니다.</p>');
-    const L = S.last && S.last.q === row.q && S.last.v === 2 && !S.last.fast ? S.last : null, D = L ? derive(L) : null, g = row.g, win = row.w === 1, loss = row.w === 0, cls = win ? 'win' : loss ? 'lose' : 'draw', tag = win ? '승리' : loss ? '패배' : '무승부';
+    const L = S.last && S.last.q === row.q && S.last.v === 3 && !S.last.fast ? S.last : null, D = L ? derive(L) : null, g = row.g, win = row.w === 1, loss = row.w === 0, cls = win ? 'win' : loss ? 'lose' : 'draw', tag = win ? '승리' : loss ? '패배' : '무승부';
     row.counter = counterOf(G, row);
     const causes = loss ? causesOf(row) : [], fac = factors(row, L, D), nm = id => (FD(id) ? FD(id).name : id), tm = t => mmss(t, L.ms), sec = L ? r1(L.ticks * L.ms / 1000) : null;
     const head = `<div class="dx-hero ${cls}"><span class="dx-badge">${tag}</span><b class="dx-score">${Math.floor(row.sc[0])}<i>:</i>${Math.floor(row.sc[1])}</b><div class="dx-hmeta"><span>${row.s}시즌 ${KIND[row.k] || row.k}</span><span>${G.teamName || '우리 팀'} vs ${row.opp}</span>${sec ? `<span>${tm(L.ticks)}${L.sudden ? ` · 서든데스 ${tm(L.suddenAt)}~` : ''}</span>` : ''}${row.fast ? '<span>빠른 진행</span>' : ''}</div></div>`;
@@ -523,23 +513,23 @@ const Report = (() => {
     }
     const act = [];
     if (loss) causes.forEach(c => {
-      const ev = ({ power: `전력 ${sgn(row.pw[0] - row.pw[1])}`, counter: row.counter != null ? `누적 상성 승률 ${Math.round(row.counter * 100)}%` : '', boss: g ? `보스 ${g.boss[0]}:${g.boss[1]}` : '', kills: g ? `킬 ${g.kd[0]}:${g.kd[1]}` : '', carry: g ? `코어 유실 ${g.drop[0]}:${g.drop[1]}` : '', deposit: g ? `제출 점수 ${g.dep[0]}:${g.dep[1]}` : '', collapse: g ? `최대 ${g.led}점 앞서다 역전` : '', sudden: '동점 → 서든데스', deaths: g ? `한 선수 최다 ${g.maxDeaths}데스` : '', luck: row.exp != null ? `기대 승률 ${Math.round(row.exp * 100)}%` : '' })[c] || '';
+      const ev = ({ power: `전력 ${sgn(row.pw[0] - row.pw[1])}`, counter: row.counter != null ? `누적 상성 승률 ${Math.round(row.counter * 100)}%` : '', kills: g ? `킬 ${g.kd[0]}:${g.kd[1]}` : '', hold: g ? `점령 유지 ${g.hold[0]}초 : ${g.hold[1]}초` : '', first: '첫 점령 상대', wipe: g ? `전멸 ${g.wipe[0]}:${g.wipe[1]}` : '', collapse: g ? `통제율 최대 ${g.led}%p 앞서다 역전` : '', ot: '통제율 100% 직전 연장전', solo: g ? `단독 데스 ${g.solo[0]}회` : '', deaths: g ? `한 선수 최다 ${g.maxDeaths}데스` : '', luck: row.exp != null ? `기대 승률 ${Math.round(row.exp * 100)}%` : '' })[c] || '';
       const cur = L && L.tac ? L.tac[0] : row.st || {}, rule = ((AD().rules) || []).find(x => x.cause === c && (x.from || []).includes(cur[x.axis])), ax = rule && (CONFIG.tactics.team || []).find(t => t.id === rule.axis);
       const fo = ax && ax.options.find(o => o.id === cur[rule.axis]), to = ax && ax.options.find(o => o.id === rule.to);
       act.push(['bad', `<b>${CAUSE[c][0]}</b>${ev ? ` (${ev})` : ''} — ${CAUSE[c][1]}${to ? ` <u>제안: ${ax.name} '${fo ? fo.name : '-'}' → '${to.name}'</u>` : ''}`]);
     });
     else if (g) {
       if (g.kd[1] - g.kd[0] >= R.killGap) act.push(['bad', `킬 ${g.kd[0]}:${g.kd[1]}로 밀렸는데 이겼습니다. 같은 교전 패턴이면 다음엔 집니다.`]);
-      if (g.dep[1] > g.dep[0]) act.push(['bad', `제출 점수는 ${g.dep[0]}:${g.dep[1]}로 밀렸습니다. 다른 경로로 얻은 승리라 재현성이 낮습니다.`]);
-      if (g.drop[0] - g.drop[1] >= R.dropGap) act.push(['bad', `코어 유실이 ${g.drop[0]}:${g.drop[1]}로 많았습니다. 운반자 보호가 약합니다.`]);
-      if (g.sudden) act.push(['bad', '서든데스까지 간 승부였습니다. 마지막 교전 운영이 승패를 갈랐으니 재현 가능한지 확인하세요.']);
+      if (g.hold[1] > g.hold[0]) act.push(['bad', `점령 유지 시간은 ${g.hold[0]}초 : ${g.hold[1]}초로 밀렸습니다. 마지막 교전 한 번이 승부를 가른 경기라 재현성이 낮습니다.`]);
+      if (g.wipe[0] - g.wipe[1] >= R.wipeGap) act.push(['bad', `전멸을 ${g.wipe[0]}번 당했습니다(상대 ${g.wipe[1]}). 이겼어도 진입 간격 문제입니다.`]);
+      if (g.ot) act.push(['bad', '연장전까지 간 승부였습니다. 마지막 교전의 지점 위 인원과 궁극기 타이밍이 승패를 갈랐으니 재현 가능한지 확인하세요.']);
       if (g.maxDeaths >= R.deaths) act.push(['bad', `한 선수가 ${g.maxDeaths}번 쓰러졌습니다. 이겼어도 포지션 문제입니다.`]);
     }
     if (D) {
-      const wf = D.fights.filter(f => f.net < 0).sort((a, b) => a.net - b.net || a.pm - b.pm)[0], one = D.fights.filter(f => f.ml >= 2 && f.km === 0).length;
-      if (wf && wf.net <= -2) act.push(['bad', `${tm(wf.t0)} 교전에서 킬 ${wf.km}:${wf.ml}로 크게 졌습니다${wf.dm ? ` (코어 ${wf.dm}개 유실)` : ''}. 가장 큰 손실 교전이니 당시 진형·진입 타이밍을 복기하세요.`]);
+      const wf = D.fights.filter(f => f.net < 0).sort((a, b) => a.net - b.net || a.pm - b.pm)[0], one = D.fights.filter(f => f.ml >= 2 && f.km === 0).length, pw = D.pp.wipes;
+      if (wf && wf.net <= -2) act.push(['bad', `${tm(wf.t0)} 교전에서 킬 ${wf.km}:${wf.ml}로 크게 졌습니다${wf.pk1 ? ` (지점 위에서 ${wf.pk1}명 사망)` : ''}. 가장 큰 손실 교전이니 당시 진형·진입 타이밍을 복기하세요.`]);
       if (one >= 1) act.push(['bad', `한 명도 못 잡고 2명 이상 쓰러진 일방적 교전이 ${one}회 있었습니다.`]);
-      if (D.cs[0].eff != null && D.cs[1].eff != null && D.cs[0].eff + 15 <= D.cs[1].eff) act.push(['bad', `제출 효율 ${D.cs[0].eff}% vs ${D.cs[1].eff}% — 주운 코어의 ${100 - D.cs[0].eff}%를 제출 전에 잃었습니다.`]);
+      if (D.pp.wipePt[0] >= 2 && D.pp.wipePt[0] > D.pp.wipePt[1]) act.push(['bad', `지점 위에서 전멸한 횟수가 ${D.pp.wipePt[0]}번(상대 ${D.pp.wipePt[1]})입니다. 불리할 땐 일찍 물러나 재출격 아군과 합류하는 편이 낫습니다.`]);
     }
     if (row.fm && (row.fm[0] < R.lowForm || row.fm[1] < R.lowMental)) act.push(['bad', `폼 ${row.fm[0]} · 멘탈 ${row.fm[1]} — 컨디션이 낮은 상태로 출전했습니다. 휴식·시설·피드백으로 먼저 끌어올리세요.`]);
     if (typeof Analyst !== 'undefined') { try { Analyst.forRow(row, { win, loss, favs: [...favOf(G)] }).forEach(a => act.push(a)); } catch (e) { console.warn('Analyst.forRow', e); } }
@@ -553,17 +543,13 @@ const Report = (() => {
     if (D) {
       const keys = Object.keys(WHY).filter(k => D.why[0][k] || D.why[1][k]), tot = [r1(sum(keys, k => D.why[0][k] || 0)), r1(sum(keys, k => D.why[1][k] || 0))], sw = keys.map(k => ({ k, d: (D.why[0][k] || 0) - (D.why[1][k] || 0) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
       P.push(F('점수 구성', '점수가 어디서 나왔는지 (이벤트 기록 기준)', `${keys.map(k => row2(WHY[k], D.why[0][k] || 0, D.why[1][k] || 0, cmp(D.why[0][k] || 0, D.why[1][k] || 0))).join('')}<ul class="lm-ul"><li>내 점수 ${tot[0]}점: ${keys.filter(k => D.why[0][k]).map(k => `${WHY[k]} ${D.why[0][k]}(${pc(D.why[0][k], tot[0])}%)`).join(' · ') || '-'}</li><li>상대 점수 ${tot[1]}점: ${keys.filter(k => D.why[1][k]).map(k => `${WHY[k]} ${D.why[1][k]}(${pc(D.why[1][k], tot[1])}%)`).join(' · ') || '-'}</li>${sw && Math.abs(sw.d) >= 2 ? `<li class="${sw.d > 0 ? 'ok' : 'bad'}">점수 격차가 가장 크게 난 경로는 "${WHY[sw.k]}" (${sgn(sw.d)}점)</li>` : ''}</ul>`));
-      const c0 = D.cs[0], c1 = D.cs[1], t = (v, f) => (v == null ? '-' : f ? f(v) : v);
-      const trow = (label, a, b, c, fa) => `<tr><td>${label}</td><td class="${c}">${t(a, fa)}</td><td>${t(b, fa)}</td></tr>`;
-      P.push(F('코어 · 몬스터 · 제출 지점', '초록=우세 · 빨강=열세', `<table class="tbl small"><thead><tr><th>지표</th><th>내 팀</th><th>상대</th></tr></thead><tbody>${trow('제출 횟수', c0.n, c1.n, cmp(c0.n, c1.n))}${trow('제출 점수', c0.pts, c1.pts, cmp(c0.pts, c1.pts))}${trow('제출당 평균 점수', c0.avg, c1.avg, cmp(c0.avg, c1.avg))}${trow('첫 제출', c0.first, c1.first, c0.first != null && (c1.first == null || c0.first < c1.first) ? 'ok' : 'bad', v => tm(v))}${trow('평균 제출 간격(초)', c0.gap, c1.gap, c0.gap != null && c1.gap != null ? cmp(c0.gap, c1.gap, true) : '')}${trow('몬스터 처치', D.mz.mob[0].n, D.mz.mob[1].n, cmp(D.mz.mob[0].n, D.mz.mob[1].n))}${trow('몬스터 코어', D.mz.mob[0].c, D.mz.mob[1].c, cmp(D.mz.mob[0].c, D.mz.mob[1].c))}${trow('제출 지점 파괴', D.mz.brk[0], D.mz.brk[1], cmp(D.mz.brk[0], D.mz.brk[1]))}${trow('중앙 지점 개방', D.mz.open[0], D.mz.open[1], D.mz.open[0] != null && (D.mz.open[1] == null || D.mz.open[0] < D.mz.open[1]) ? 'ok' : D.mz.open[1] != null ? 'bad' : '', v => tm(v))}${trow('코어 픽업', c0.pick, c1.pick, cmp(c0.pick, c1.pick))}${trow('제출한 코어', c0.cin, c1.cin, cmp(c0.cin, c1.cin))}${trow('유실한 코어', c0.drop, c1.drop, cmp(c0.drop, c1.drop, true))}${trow('제출 효율(%)', c0.eff, c1.eff, c0.eff != null && c1.eff != null ? cmp(c0.eff, c1.eff) : '')}${trow('코어 든 채 사망', c0.cd, c1.cd, cmp(c0.cd, c1.cd, true))}</tbody></table><ul class="lm-ul">${D.mz.open[0] == null && D.mz.open[1] != null ? '<li class="bad">중앙(×1.25) 제출 지점을 끝내 열지 못했습니다. 상대는 열었습니다 — 제출 운영 ‘파괴 우선’을 검토하세요.</li>' : ''}${c0.first != null && c1.first != null && c0.first - c1.first >= 15 * D.TS ? `<li class="bad">첫 제출이 상대보다 ${r1((c0.first - c1.first) / D.TS)}초 늦었습니다. 초반 코어 수급 동선을 점검하세요.</li>` : ''}${c0.cd >= 2 ? `<li class="bad">코어를 든 채 ${c0.cd}번 쓰러져 ${c0.cdn}개를 잃었습니다.</li>` : ''}${c0.eff != null && c0.eff < 60 ? `<li class="bad">제출 효율 ${c0.eff}% — 코어를 주워 놓고 제출 전에 잃는 비율이 높습니다.</li>` : ''}</ul>`));
-      if (L.bs.length) {
-        const bn = k => (k === 'first' ? '1차' : k === 'late' ? '2차' : k), sp0 = L.bs.filter(b => b[1] === 'spawn'), lines = sp0.map(s => { const d = D.bossD.find(x => x.kind === s[3]); return d ? `<li class="${d.team === 0 ? 'ok' : 'bad'}">${bn(s[3])} 보스: ${tm(s[0])} 출현 → ${tm(d.t)} ${d.team === 0 ? '우리' : '상대'}가 처치 (${r1((d.t - s[0]) / D.TS)}초 소요, 코어 ${d.cores}개 방출). 이후 40초 득점 ${d.team === 0 ? `우리 ${d.kp} : 상대 ${d.op}` : `상대 ${d.kp} : 우리 ${d.op}`}</li>` : `<li>${bn(s[3])} 보스: ${tm(s[0])} 출현 → 경기 종료까지 처치되지 않음</li>`; }), bk = L.ke.filter(e => e[1] === 2);
-        P.push(F('보스 교전', '', `<ul class="lm-ul">${lines.join('')}${bk.length ? `<li>보스에게 쓰러진 선수: 우리 ${bk.filter(e => e[3] === 0).length}명 · 상대 ${bk.filter(e => e[3] === 1).length}명</li>` : ''}</ul>`));
-      }
+      const pp = D.pp, trow = (label, a, b, c, fa) => `<tr><td>${label}</td><td class="${c}">${a == null ? '-' : fa ? fa(a) : a}</td><td>${b == null ? '-' : fa ? fa(b) : b}</td></tr>`;
+      const sc = v => (v == null || v < 0 ? '-' : mmss(v * 1000 / L.ms * 1, L.ms)); void sc;
+      P.push(F('점령 지표', '초록=우세 · 빨강=열세', `<table class="tbl small"><thead><tr><th>지표</th><th>내 팀</th><th>상대</th></tr></thead><tbody>${trow('점령 유지(초)', pp.hold[0], pp.hold[1], cmp(pp.hold[0], pp.hold[1]))}${trow('가장 길게 유지(초)', pp.longest[0], pp.longest[1], cmp(pp.longest[0], pp.longest[1]))}${trow('점령 성공', pp.caps[0], pp.caps[1], cmp(pp.caps[0], pp.caps[1]))}${trow('지점 위 체류(초)', pp.onT[0], pp.onT[1], cmp(pp.onT[0], pp.onT[1]))}${trow('지점 위 킬', pp.pk[0], pp.pk[1], cmp(pp.pk[0], pp.pk[1]))}${trow('전멸 당함', pp.wipes[0], pp.wipes[1], cmp(pp.wipes[0], pp.wipes[1], true))}</tbody></table><ul class="lm-ul"><li>첫 점령: ${pp.first < 0 ? '없음' : (pp.first === 0 ? '우리' : '상대') + ' · ' + pp.firstAt + '초'} · 교착 ${pp.contest}초 · 연장전 ${pp.ot}초 · 통제율 앞선 시간 ${pp.ahead}%</li>${pp.first === 1 ? '<li class="bad">첫 점령을 내줬습니다 — 초반 진입로와 집결을 점검하세요.</li>' : ''}${pp.wipes[0] > pp.wipes[1] ? `<li class="bad">전멸을 ${pp.wipes[0]}번 당했습니다(상대 ${pp.wipes[1]}). 전멸 직후 상대가 지점을 가져갑니다.</li>` : ''}</ul>`));
       const lab = i => `${tm(L.ticks * i / 4)}~${tm(L.ticks * (i + 1) / 4)}`, lines = [];
       lines.push(`<li>최대 리드 ${sgn(D.hi)}점 · 최대 열세 ${sgn(D.lo)}점 · 선두 교체 ${L.fl.length}회${L.pe[0] ? ` · 첫 득점 ${tm(L.pe[0][0])} ${L.pe[0][1] === 0 ? '우리' : '상대'}(${WHY[L.pe[0][3]] || L.pe[0][3]})` : ''}</li>`);
       if (L.fl.length) lines.push(`<li>선두 교체: ${L.fl.map(f => `${tm(f[0])} ${f[1] === 0 ? '우리' : '상대'}가 역전(${WHY[f[2]] || f[2]})`).join(' · ')}</li>`);
-      if (loss && g && g.led >= R.lead) lines.push(`<li class="bad">${g.led}점 앞서다 역전당했습니다. 리드를 잡은 뒤 제출·수비 운영이 무너졌습니다.</li>`);
+      if (loss && g && g.led >= R.lead) lines.push(`<li class="bad">통제율 ${g.led}%p 앞서다 역전당했습니다. 리드를 잡은 뒤 지점 수비와 재집결이 무너졌습니다.</li>`);
       if (win && D.lo <= -R.lead) lines.push(`<li class="ok">최대 ${-D.lo}점 뒤처졌다가 뒤집었습니다. 후반 운영이 통했습니다.</li>`);
       const last = D.q[3]; if (last.p[1] > last.p[0]) lines.push(`<li class="bad">마지막 구간 득점이 ${r1(last.p[0])}:${r1(last.p[1])}로 밀렸습니다. 막판 대응이 약합니다.</li>`);
       const worst = D.q.map((x, i) => ({ i, v: x.p[0] - x.p[1] })).sort((a, b) => a.v - b.v)[0]; if (worst.v < 0) lines.push(`<li class="bad">가장 크게 밀린 구간은 ${lab(worst.i)}(득점 차 ${sgn(worst.v)})입니다.</li>`);
@@ -571,13 +557,13 @@ const Report = (() => {
       if (D.fights.length) {
         const w = D.fights.filter(f => f.net > 0).length, l = D.fights.filter(f => f.net < 0).length, fk = L.ke.slice().sort((a, b) => a[0] - b[0]);
         const via = (side) => top(tally(L.ke.filter(e => e[1] === side), e => e[5]), 3);
-        P.push(F('교전 · 킬 분석', '8초 이내 이어진 킬을 한 교전으로 묶음', `<table class="tbl small"><thead><tr><th>시간</th><th>킬(내:상대${D.fights.some(f => f.kb) ? '+보스' : ''})</th><th>코어 유실(내/상대)</th><th>전후 점수 변동</th><th>결과</th></tr></thead><tbody>${D.fights.map(f => `<tr><td>${tm(f.t0)}${f.t1 > f.t0 ? `~${tm(f.t1)}` : ''}</td><td>${f.km}:${f.ml - f.kb}${f.kb ? `+${f.kb}` : ''}</td><td>${f.dm}/${f.df}</td><td class="${f.pm > 0 ? 'ok' : f.pm < 0 ? 'bad' : ''}">${sgn(f.pm)}</td><td class="${f.net > 0 ? 'ok' : f.net < 0 ? 'bad' : ''}">${f.net > 0 ? '승' : f.net < 0 ? '패' : '무'}</td></tr>`).join('')}</tbody></table>
+        P.push(F('교전 · 킬 분석', '8초 이내 이어진 킬을 한 교전으로 묶음', `<table class="tbl small"><thead><tr><th>시간</th><th>킬(내:상대${D.fights.some(f => f.kb) ? '+보스' : ''})</th><th>지점 위 킬(내/상대)</th><th>전후 점수 변동</th><th>결과</th></tr></thead><tbody>${D.fights.map(f => `<tr><td>${tm(f.t0)}${f.t1 > f.t0 ? `~${tm(f.t1)}` : ''}</td><td>${f.km}:${f.ml - f.kb}${f.kb ? `+${f.kb}` : ''}</td><td>${f.pk0}/${f.pk1}</td><td class="${f.pm > 0 ? 'ok' : f.pm < 0 ? 'bad' : ''}">${sgn(f.pm)}</td><td class="${f.net > 0 ? 'ok' : f.net < 0 ? 'bad' : ''}">${f.net > 0 ? '승' : f.net < 0 ? '패' : '무'}</td></tr>`).join('')}</tbody></table>
           <ul class="lm-ul"><li>교전 ${D.fights.length}회 — 승 ${w} · 패 ${l} · 무 ${D.fights.length - w - l}</li>${fk[0] ? `<li>첫 킬: ${tm(fk[0][0])} ${fk[0][1] === 0 ? '우리' : fk[0][1] === 1 ? '상대' : '보스'}${fk[0][2] ? ` ${nm(fk[0][2])}` : ''} → ${nm(fk[0][4])}</li>` : ''}<li>우리 킬 수단: ${via(0) || '-'}</li><li>상대 킬 수단: ${via(1) || '-'}</li></ul>
           <details class="lm-det"><summary>킬 로그 전체 (${fk.length})</summary><ul class="lm-ul">${fk.map(e => `<li class="${e[3] === 0 ? 'bad' : e[1] === 0 ? 'ok' : ''}">${tm(e[0])} ${e[2] ? nm(e[2]) : e[1] === 2 ? '보스' : '환경'} → ${nm(e[4])}${e[5] ? ` (${e[5]})` : ''}${e[6] ? ` · 코어 ${e[6]}개 유실` : ''}</li>`).join('')}</ul></details>`));
       }
       const tr = (x, T) => { const m = L.mvp && L.mvp[0] === x[0] && L.mvp[1] === x[1]; return `<tr class="${m ? 'mvp' : ''}"><td>${sp(x[1])}${nm(x[1])}${m ? ' ★' : ''}<small class="lm-fv">${roleOf(FD(x[1]))}</small></td><td>${x[2] || '-'}</td><td>${x[4]}/${x[5]}</td><td>${x[6]} <small>${pc(x[6], T)}%</small></td><td>${x[13]}</td><td>${x[7]}</td><td>${x[14]}/${x[15]}</td><td>${x[9]}회 · ${x[16]}코어 · ${x[8]}점</td><td>${x[11] != null ? `${x[11]}/${x[12]}` : '-'}</td></tr>`; };
       const T0 = sum(D.mine, x => x[6]), T1 = sum(D.foe, x => x[6]), ace = D.foe.slice().sort((a, b) => b[6] - a[6])[0], aceK = D.foe.slice().sort((a, b) => b[4] - a[4])[0], srt = l => l.slice().sort((a, b) => a[3] - b[3]);
-      P.push(F('선수·파이터별 상세', '킬/데스 · 준 피해(팀 비중) · 받은 피해 · 치유 · 스킬/궁 · 제출 · 폼/멘탈', `<div class="lm-scroll"><table class="tbl small"><thead><tr><th>파이터</th><th>선수</th><th>K/D</th><th>준 피해</th><th>받은 피해</th><th>치유</th><th>스킬/궁</th><th>제출</th><th>폼/멘탈</th></tr></thead><tbody><tr><th colspan="9">내 팀</th></tr>${srt(D.mine).map(x => tr(x, T0)).join('')}<tr><th colspan="9">상대 팀</th></tr>${srt(D.foe).map(x => tr(x, T1)).join('')}</tbody></table></div>
+      P.push(F('선수·파이터별 상세', '킬/데스 · 준 피해(팀 비중) · 받은 피해 · 치유 · 스킬/궁 · 점령 · 폼/멘탈', `<div class="lm-scroll"><table class="tbl small"><thead><tr><th>파이터</th><th>선수</th><th>K/D</th><th>준 피해</th><th>받은 피해</th><th>치유</th><th>스킬/궁</th><th>점령</th><th>폼/멘탈</th></tr></thead><tbody><tr><th colspan="9">내 팀</th></tr>${srt(D.mine).map(x => tr(x, T0)).join('')}<tr><th colspan="9">상대 팀</th></tr>${srt(D.foe).map(x => tr(x, T1)).join('')}</tbody></table></div>
         <div class="lm-cards">${srt(D.mine).map(x => `<div class="lm-card"><h5>${sp(x[1])}${nm(x[1])}${x[2] ? ` · ${x[2]}` : ''}</h5><ul class="lm-ul">${unitNotes(x, L, D, L.mvp && L.mvp[0] === 0 && L.mvp[1] === x[1]).map(n => `<li class="${n[0]}">${n[1]}</li>`).join('')}</ul></div>`).join('')}</div>
         ${ace ? `<ul class="lm-ul"><li>상대 최다 피해: ${nm(ace[1])}(${ace[6]}, 상대 팀의 ${pc(ace[6], T1)}%)${aceK && aceK[4] > 0 ? ` · 최다 킬: ${nm(aceK[1])}(${aceK[4]}킬)` : ''} — 다음 밴·교전 타깃 후보입니다.</li></ul>` : ''}`));
     }
@@ -588,7 +574,7 @@ const Report = (() => {
     try { const t = League.team(G, row.oppId); ((t && t.pros) || []).forEach(id => (((Pros.get(G, id) || {}).favs) || []).forEach(x => oppFav.add(x))); } catch (e) { /* 상대 정보 없음 */ }
     const lost = row.bo.filter(id => myFav.has(id)), hit = row.bm.filter(id => oppFav.has(id)), oppUsedFav = row.op.filter(id => oppFav.has(id)), myUsedFav = row.me.filter(id => myFav.has(id));
     const names = l => l.map(nm).join(', ') || '없음', mrow = a => `<tr><td>${sp(a.id)}${nm(a.id)}</td><td class="${a.k > 1.1 ? 'ok' : a.k < 0.9 ? 'bad' : ''}">×${r2(a.k)}</td><td>${a.why[0] || '뚜렷한 우열 없음'}</td></tr>`;
-    P.push(F('밴픽 · 조합 · 상성', '상성 수치는 AI 밴픽과 같은 규칙으로 계산 (1.0 = 보통)', `<ul class="lm-ul"><li>내 조합: ${names(row.me)} · 상대 조합: ${names(row.op)}</li>${g && g.mob ? `<li class="${g.mob[0] >= g.mob[1] && g.brk[0] >= g.brk[1] ? 'ok' : ''}">이 조합의 몬스터 사냥 ${g.mob[0]}:${g.mob[1]} · 제출 지점 파괴 ${g.brk[0]}:${g.brk[1]}</li>` : ''}${flags.map(x => `<li class="${x[0]}">${x[1]}</li>`).join('')}
+    P.push(F('밴픽 · 조합 · 상성', '상성 수치는 AI 밴픽과 같은 규칙으로 계산 (1.0 = 보통)', `<ul class="lm-ul"><li>내 조합: ${names(row.me)} · 상대 조합: ${names(row.op)}</li>${g && g.ptk ? `<li class="${g.ptk[0] >= g.ptk[1] ? 'ok' : ''}">이 조합의 지점 위 킬 ${g.ptk[0]}:${g.ptk[1]} · 점령 유지 ${g.hold[0]}초 : ${g.hold[1]}초</li>` : ''}${flags.map(x => `<li class="${x[0]}">${x[1]}</li>`).join('')}
       <li class="${lost.length ? 'bad' : ''}">상대 밴: ${names(row.bo)}${lost.length ? ` — 내 선수 선호 파이터 ${lost.length}개(${names(lost)})를 잃었습니다` : ''}</li>
       <li class="${hit.length ? 'ok' : ''}">내 밴: ${names(row.bm)}${hit.length ? ` — 상대 선호 파이터 ${names(hit)}를 정확히 막았습니다` : oppUsedFav.length ? ` — 빗나갔습니다. 상대는 선호 파이터 ${names(oppUsedFav)}를 그대로 썼습니다` : ''}</li>
       <li>내 선수 선호 파이터 사용 ${myUsedFav.length}/3${row.counter != null ? ` · 누적 상성 승률 ${Math.round(row.counter * 100)}%` : ''}</li></ul>
@@ -646,7 +632,7 @@ const MyData = (() => {
   function add(o, u, win, draw, fast) {
     o.g++; if (win) o.w++; if (draw) o.d++; det(o, fast);
     if (fast) return;
-    o.k += u.kills || 0; o.de += u.deaths || 0; o.dmg += u.dmg || 0; o.heal += u.healed || 0; o.pts += u.dpts || 0; o.deliv += u.deliv || 0;
+    o.k += u.kills || 0; o.de += u.deaths || 0; o.dmg += u.dmg || 0; o.heal += u.healed || 0; o.pts += u.dpts || 0; o.deliv += u.caps || 0;
   }
 
   function record(G, M, res) {
@@ -657,7 +643,7 @@ const MyData = (() => {
     const picks = ((M.picks && M.picks[p]) || mine.map(u => u.ch.id)).slice().sort(), oppId = M.m.a === 'player' ? M.m.b : M.m.a, oppName = League.name(G, oppId);
     const sum = (l, k) => l.reduce((s, u) => s + (u[k] || 0), 0), kf = sum(mine, 'kills'), ka = sum(foe, 'kills'), pf = res.score[p], pa = res.score[1 - p];
     S.g++; if (win) S.w++; else if (draw) S.d++; else S.l++; det(S, fast);
-    S.pf += pf; S.pa += pa; S.kf += kf; S.ka += ka; S.dmg += sum(mine, 'dmg'); S.heal += sum(mine, 'healed'); S.deliv += sum(mine, 'deliv');
+    S.pf += pf; S.pa += pa; S.kf += kf; S.ka += ka; S.dmg += sum(mine, 'dmg'); S.heal += sum(mine, 'healed'); S.deliv += sum(mine, 'caps');
     mine.forEach(u => {
       const c = bump(S.ch, u.ch.id, line); add(c, u, win, draw, fast); if (res.mvpTeam === p && res.mvpFighter === u.ch.id) c.mvp++;
       if (u.nick) { const r = bump(S.pro, u.nick, () => ({ ...line(), ch: {} })); add(r, u, win, draw, fast); r.ch[u.ch.id] = (r.ch[u.ch.id] || 0) + 1; if (res.mvpTeam === p && res.mvpFighter === u.ch.id) r.mvp++; }
@@ -716,14 +702,14 @@ const MyData = (() => {
     if (sub === 'overview') {
       const chs = rowsOf(S.ch).filter(x => FD(x.id)), most = chs.slice().sort(sorters.g)[0], best = chs.filter(x => x.g >= Math.min(3, S.g)).sort(sorters.wr)[0];
       const cbs = Object.keys(S.combo).map(k => ({ key: k, ...S.combo[k], wr: div(S.combo[k].w, S.combo[k].g) })).filter(x => x.g >= Math.min(2, S.g)).sort((a, b) => b.wr - a.wr || b.g - a.g)[0];
-      const tiles = `<div class="dc-tiles">${tile('전적', `${S.w}승 ${S.d ? S.d + '무 ' : ''}${S.l}패`, `${S.g}경기 · 승률 ${pct(div(S.w, S.g))}`)}${tile('평균 점수', `${f1(div(S.pf, S.g))} : ${f1(div(S.pa, S.g))}`, '득점 : 실점')}${tile('평균 킬', `${f1(div(S.kf, dv(S)))} : ${f1(div(S.ka, dv(S)))}`, `팀 KDA ${f1(div(S.kf, Math.max(1, S.ka)))}`)}${tile('경기당 제출', f1(div(S.deliv, dv(S))), '코어 제출 수')}</div>`;
+      const tiles = `<div class="dc-tiles">${tile('전적', `${S.w}승 ${S.d ? S.d + '무 ' : ''}${S.l}패`, `${S.g}경기 · 승률 ${pct(div(S.w, S.g))}`)}${tile('평균 통제율', `${f1(div(S.pf, S.g))} : ${f1(div(S.pa, S.g))}`, '내 팀 : 상대')}${tile('평균 킬', `${f1(div(S.kf, dv(S)))} : ${f1(div(S.ka, dv(S)))}`, `팀 KDA ${f1(div(S.kf, Math.max(1, S.ka)))}`)}${tile('경기당 점령', f1(div(S.deliv, dv(S))), '점령 성공 참여')}</div>`;
       const tiles2 = `<div class="dc-tiles">${tile('최다 사용', most ? FD(most.id).name : '-', most ? `${most.g}경기 · 승률 ${pct(most.wr)}` : '')}${tile('최고 승률 캐릭터', best ? FD(best.id).name : '-', best ? `${pct(best.wr)} (${best.g}경기)` : '표본 부족')}${tile('최고 승률 조합', cbs ? icons(cbs.key.split('|')) : '-', cbs ? `${pct(cbs.wr)} (${cbs.g}경기)` : '표본 부족')}${tile('경기당 피해', Math.round(div(S.dmg, dv(S))), `치유 ${Math.round(div(S.heal, dv(S)))}`)}</div>`;
       const kinds = Object.keys(S.kind).map(k => `<tr><td class="tn">${KINDS[k] || k}</td><td>${S.kind[k].g}</td><td>${S.kind[k].w}승 ${S.kind[k].g - S.kind[k].w - S.kind[k].d}패</td><td>${pct(div(S.kind[k].w, S.kind[k].g))}</td></tr>`).join('');
       const seas = Object.keys(S.season).map(Number).sort((a, b) => b - a).map(s => { const r = S.season[s]; return `<tr><td class="tn">${s}시즌</td><td>${r.g}</td><td>${r.w}승 ${r.g - r.w - r.d}패</td><td>${pct(div(r.w, r.g))}</td><td>${f1(div(r.pf, r.g))}:${f1(div(r.pa, r.g))}</td><td>${f1(div(r.k, dv(r)))}:${f1(div(r.ka, dv(r)))}</td></tr>`; }).join('');
       body = tiles + tiles2 + `<div class="dc-cols">${H.panel('대회별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>구분</th><th>경기</th><th>전적</th><th>승률</th></tr></thead><tbody>${kinds}</tbody></table>`)}${H.panel('시즌별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>경기</th><th>전적</th><th>승률</th><th>점수</th><th>킬</th></tr></thead><tbody>${seas}</tbody></table>`)}</div>` + H.panel('최근 경기', '최근 5경기', `<table class="tbl dc-tbl"><thead><tr><th>시즌</th><th>구분</th><th>상대</th><th>결과</th><th>점수</th><th>킬</th><th>조합</th></tr></thead><tbody>${S.log.slice(0, 5).map(x => `<tr><td>${x.s}</td><td>${KINDS[x.kind] || x.kind}</td><td class="tn">${x.opp}</td><td>${x.r > 0 ? '승' : x.r < 0 ? '패' : '무'}</td><td>${x.sc}</td><td>${x.k}</td><td class="tn">${icons(x.picks.filter(id => FD(id)))}</td></tr>`).join('')}</tbody></table>`);
     } else if (sub === 'char') {
       const k = st.msort || 'g', rows = rowsOf(S.ch).filter(x => FD(x.id)).sort(sorters[k] || sorters.g);
-      body = H.panel('내 캐릭터 기록', '출전한 모든 경기 기준', `<table class="tbl dc-tbl"><thead><tr><th>#</th><th>캐릭터</th>${th('g', '경기')}${th('wr', '승률')}${th('kd', 'KDA')}<th>평균 킬</th>${th('dmg', '평균 피해')}${th('pts', '평균 제출점수')}<th>MVP</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-act="dcFighter" data-id="${x.id}"><td>${i + 1}</td><td class="tn dc-tn">${H.name(x.id)}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(x.admg)}</td><td>${f1(x.apts)}</td><td>${x.mvp || '-'}</td></tr>`).join('')}</tbody></table>`);
+      body = H.panel('내 캐릭터 기록', '출전한 모든 경기 기준', `<table class="tbl dc-tbl"><thead><tr><th>#</th><th>캐릭터</th>${th('g', '경기')}${th('wr', '승률')}${th('kd', 'KDA')}<th>평균 킬</th>${th('dmg', '평균 피해')}${th('pts', '평균 점령 기여')}<th>MVP</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-act="dcFighter" data-id="${x.id}"><td>${i + 1}</td><td class="tn dc-tn">${H.name(x.id)}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(x.admg)}</td><td>${f1(x.apts)}</td><td>${x.mvp || '-'}</td></tr>`).join('')}</tbody></table>`);
     } else if (sub === 'combo') {
       const rows = Object.keys(S.combo).map(key => ({ ids: key.split('|'), ...S.combo[key], wr: div(S.combo[key].w, S.combo[key].g) })).filter(x => x.ids.every(id => FD(id))).sort((a, b) => b.g - a.g || b.wr - a.wr);
       const pairs = Object.keys(S.pair).map(key => ({ ids: key.split('|'), ...S.pair[key], wr: div(S.pair[key].w, S.pair[key].g) })).filter(x => x.g >= Math.min(2, S.g) && x.ids.every(id => FD(id)));
@@ -732,7 +718,7 @@ const MyData = (() => {
         + `<div class="dc-cols">${H.panel('잘 맞는 듀오', '2인 조합 승률 상위', plist(pairs.slice().sort((a, b) => b.wr - a.wr || b.g - a.g).slice(0, 5), ''))}${H.panel('안 맞는 듀오', '2인 조합 승률 하위', plist(pairs.slice().sort((a, b) => a.wr - b.wr || b.g - a.g).slice(0, 5), 'bad'))}</div>`;
     } else if (sub === 'pro') {
       const rows = Object.keys(S.pro).map(n => { const r = S.pro[n], fav = Object.keys(r.ch).sort((a, b) => r.ch[b] - r.ch[a])[0]; return { n, fav, ...r, wr: div(r.w, r.g), kd: div(r.k, Math.max(1, r.de)) }; }).sort((a, b) => b.g - a.g);
-      body = H.panel('내 선수 기록', '프로게이머별 · 출전 경기 기준', rows.length ? `<table class="tbl dc-tbl"><thead><tr><th>선수</th><th>경기</th><th>승률</th><th>KDA</th><th>평균 킬</th><th>평균 피해</th><th>평균 제출점수</th><th>MVP</th><th>주 캐릭터</th></tr></thead><tbody>${rows.map(x => `<tr><td class="tn">${x.n}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(div(x.dmg, dv(x)))}</td><td>${f1(div(x.pts, dv(x)))}</td><td>${x.mvp || '-'}</td><td>${x.fav && FD(x.fav) ? FD(x.fav).name : '-'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">선수 기록이 아직 없습니다.</p>');
+      body = H.panel('내 선수 기록', '프로게이머별 · 출전 경기 기준', rows.length ? `<table class="tbl dc-tbl"><thead><tr><th>선수</th><th>경기</th><th>승률</th><th>KDA</th><th>평균 킬</th><th>평균 피해</th><th>평균 점령 기여</th><th>MVP</th><th>주 캐릭터</th></tr></thead><tbody>${rows.map(x => `<tr><td class="tn">${x.n}</td><td>${x.g}</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${kda(x)}</td><td>${f1(div(x.k, dv(x)))}</td><td>${Math.round(div(x.dmg, dv(x)))}</td><td>${f1(div(x.pts, dv(x)))}</td><td>${x.mvp || '-'}</td><td>${x.fav && FD(x.fav) ? FD(x.fav).name : '-'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">선수 기록이 아직 없습니다.</p>');
     } else if (sub === 'opp') {
       const rows = Object.keys(S.opp).map(n => ({ n, ...S.opp[n], wr: div(S.opp[n].w, S.opp[n].g) })).sort((a, b) => b.g - a.g || b.wr - a.wr);
       body = H.panel('상대 팀별 전적', '', `<table class="tbl dc-tbl"><thead><tr><th>팀</th><th>경기</th><th>전적</th><th>승률</th><th>평균 점수</th><th>평균 킬</th></tr></thead><tbody>${rows.map(x => `<tr><td class="tn">${x.n}</td><td>${x.g}</td><td>${x.w}승 ${x.g - x.w - x.d}패</td><td><span class="dc-v">${pct(x.wr)}</span>${H.bar(x.wr, 1, x.wr >= 0.5 ? '' : 'bad')}</td><td>${f1(div(x.pf, x.g))}:${f1(div(x.pa, x.g))}</td><td>${f1(div(x.k, dv(x)))}:${f1(div(x.ka, dv(x)))}</td></tr>`).join('')}</tbody></table>`);
@@ -759,7 +745,7 @@ const DataCenter = (() => {
   const pct = x => (x * 100).toFixed(1) + '%';
   const TABS = [['overview', '종합'], ['meta', '밴픽 메타'], ['mine', '내 데이터'], ['report', '리포트 룸'], ['tactics', '전술·지시'], ['hof', '명예의 전당']];
   const MINS = [['0', '전체'], ['3', '3경기+'], ['5', '5경기+'], ['10', '10경기+']];
-  const TG = { 'ph:early': '초반', 'ph:mid': '중반', 'ph:late': '후반', 'ld:behind': '뒤질 때', 'ld:even': '비슷할 때', 'ld:ahead': '앞설 때', 'boss:on': '보스 있을 때', 'boss:off': '보스 없을 때', sd: '서든데스' };
+  const TG = { 'ph:early': '초반', 'ph:mid': '중반', 'ph:late': '후반', 'ld:behind': '뒤질 때', 'ld:even': '비슷할 때', 'ld:ahead': '앞설 때', 'pt:held': '지점 보유 중', 'pt:capturing': '점령 시도 중', 'pt:contest': '교착 중', 'pt:neutral': '중립일 때', 'pt:ot': '연장전', 'pt:lock': '개방 전', sd: '서든데스' };
 
   const bar = (v, max, cls) => `<i class="dc-bar ${cls || ''}"><u style="width:${Math.max(2, Math.min(100, v / max * 100))}%"></u></i>`;
   const seg = (k, cur, items) => `<div class="dc-seg">${items.map(([v, n]) => `<button class="${String(cur) === v ? 'on' : ''}" data-act="dcSet" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;

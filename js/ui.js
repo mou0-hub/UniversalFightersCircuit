@@ -98,7 +98,7 @@ const Sound = (() => {
   const HIT_SOUND    = { melee: ['hit'], bolt: ['hitBolt', 0.1], arrow: ['hitArrow', 0.14, 'shoot'], beam: ['hitBolt', 0.1, 'beam'], none: ['hit'] };
   const RARITY_SOUND = { common: 'gachaCommon', rare: 'gachaRare', epic: 'gachaEpic', legendary: 'gachaLegendary' };
   const COOLDOWN     = { hit: 35, hitBolt: 35, hitArrow: 35, miss: 90, dot: 140, block: 60, drain: 120, heal: 80, kill: 0, crit: 0, click: 30, rollTick: 0, rollEnd: 0, rollStart: 0, augShow: 0, augSilver: 0, augGold: 0, augPrism: 0, unlock: 0 };
-  const CLICK_SKIP   = ['pull', 'startBattle', 'ult', 'tacLv'];          // 자체 소리가 있는 버튼은 클릭음 생략
+  const CLICK_SKIP   = ['pull', 'startBattle', 'ult'];          // 자체 소리가 있는 버튼은 클릭음 생략
   const MAX_VOICES   = 28;
 
   /* ---------- 엔진 ---------- */
@@ -2209,7 +2209,8 @@ const UI = (() => {
       else if (k === 'cxSlide') cxGoSlide(+el.dataset.i, true);
       else if (k === 'cxZoom') cxZoom();
       else if (k === 'lgSheet') leagueSheet(el.dataset.tab);
-      else if (k === 'strPresetAll') { const g = G(); g.strategy = Draft.normalizeStrategy(Draft.presetStrategy(el.dataset.p)); g.slotRole = ['auto', 'auto', 'auto']; g.slotPreset = el.dataset.p; Game.save(); refresh(); }
+      else if (k === 'strPresetAll') { const g = G(); g.strategy = Draft.normalizeStrategy(Draft.presetStrategy(el.dataset.p)); g.slotPreset = el.dataset.p; Game.save(); refresh(); }
+      else if (k === 'slotPreset') { const g = G(), P = CONFIG.tactics.slotPresets.find(x => x.id === el.dataset.p), t = g.slotTactics[tacSlot | 0]; if (P && t) { t.job = [P.job, CONFIG.tactics.pre.level]; t.fight = [P.fight, CONFIG.tactics.pre.level]; g.slotRole[tacSlot | 0] = 'custom'; Game.save(); refresh(); } }
       else if (k === 'scout') showScout(el.dataset.id);
       else if (k === 'report') showReport();
       else if (k === 'reportRoom') { closeModal(); Object.assign(dcS, { tab: 'report', rsel: null }); go('data'); }
@@ -2390,7 +2391,7 @@ const UI = (() => {
     const banHtml = a.banWhy.length ? a.banWhy.map(x => `<div class="dx-ban">${mini(FD(x.id))}<p>${x.why.slice(0, 2).join(' · ')}</p></div>`).join('') : `<div class="dx-ban">${a.bans.map(i => mini(FD(i))).join('')}<p>${a.sample >= 3 ? `최근 ${a.sample}경기에서 자주 고른 파이터 기준` : '주력 파이터 기준입니다. 경기 기록이 쌓이면 더 정확해집니다.'}</p></div>`;
     const inner = `<div class="dx-scout"><header class="dx-sh">${teamLogo(a.name, 56)}<div><h3>${a.name}</h3><div class="dx-tags"><span>${a.tag}</span>${a.lv ? `<span>난이도 ${a.lv.name}</span>` : ''}${a.rank ? `<span>리그 ${a.rank}위</span>` : ''}</div></div></header>
       <div class="dx-tiles"><div class="dx-tile ${cls}"><small>전력 차이</small><b>${gp == null ? '-' : (gp > 0 ? '+' : '') + gp}</b><span>${gapTxt}</span></div>
-        <div class="dx-tile"><small>예상 성향</small><b>${st('engage') ? st('engage').name : '-'}</b><span>${st('zone') ? st('zone').name : '-'} · 보스 ${st('boss') ? st('boss').name : '-'}</span></div>
+        <div class="dx-tile"><small>예상 성향</small><b>${st('stance') ? st('stance').name : '-'}</b><span>${st('route') ? st('route').name : '-'} · 재정비 ${st('regroup') ? st('regroup').name : '-'}</span></div>
         <div class="dx-tile"><small>추천 전술</small><b>${a.rec.length ? a.rec.length + '개 변경' : '유지'}</b><span>${a.rec.length ? a.rec.map(r => r.cat).join(' · ') : '현재 설정 그대로'}</span></div></div>
       <i class="dx-vs"><u style="width:${share}%"></u></i><div class="dx-vsl"><span>우리</span><span>상대</span></div>
       <section class="dx-sec"><h3>추천 전술</h3>${recList}</section>
@@ -2550,12 +2551,11 @@ const UI = (() => {
   const TAC_PER_PAGE = 2;
 
   const tacRow = (cat, id, lv, a) => {
-    const T = CONFIG.tactics, neutral = id === cat.neutral, opt = cat.options.find(o => o.id === id) || cat.options[0];
-    const meter = true ? '' : `<div class="tac-meter ${neutral ? 'off' : ''}"><span class="lab">정도</span><input type="range" min="1" max="${T.maxLevel}" value="${lv}" data-input="${a.lv}" ${a.attr} data-cat="${cat.id}" ${neutral ? 'disabled' : ''}><span class="val">${neutral ? '–' : lv}</span></div>`;
+    const opts = cat.options.filter(o => !o.internal), opt = opts.find(o => o.id === id) || opts[0];
     return `<article class="tac-card">
       <div class="tac-card-top"><h4>${cat.name}<span class="cur">${opt.name}</span></h4></div>
-      <div class="tac-opts">${cat.options.map(o => `<button class="tac-opt ${o.id === id ? 'on' : ''}" data-act="${a.opt}" ${a.attr} data-cat="${cat.id}" data-id="${o.id}" title="${o.desc || ''}">${o.name}</button>`).join('')}</div>
-      ${meter}<p class="tac-desc" title="${opt.desc || ''}">${opt.desc || ''}</p>
+      <div class="tac-opts">${opts.map(o => `<button class="tac-opt ${o.id === opt.id ? 'on' : ''}" data-act="${a.opt}" ${a.attr} data-cat="${cat.id}" data-id="${o.id}" title="${o.desc || ''}">${o.name}</button>`).join('')}</div>
+      <p class="tac-desc" title="${opt.desc || ''}">${opt.desc || ''}</p>
     </article>`;
   };
 
@@ -2564,6 +2564,38 @@ const UI = (() => {
     const max = tacPageCount(list);
     const p = Math.max(0, Math.min(max - 1, page | 0));
     return { page: p, max, items: list.slice(p * TAC_PER_PAGE, p * TAC_PER_PAGE + TAC_PER_PAGE) };
+  }
+
+  /* 개인 전술용 선수 정보 — 어떤 선수인지 보고 임무·교전 태도를 정하도록 */
+  const tacTier = v => (v >= 90 ? 's' : v >= 75 ? 'a' : v >= 60 ? 'b' : 'c');
+  function tacProInfo(p, slot) {
+    if (!p) return `<details class="tac-more tac-pinfo" open><summary>선수 정보</summary><p class="tac-pinfo-none">${slot + 1}번 자리에 배치된 선수가 없습니다. 구단에서 라인업을 먼저 채워 주세요.</p></details>`;
+    const g = G(), defs = (CONFIG.pro && CONFIG.pro.skills) || [];
+    let sk = {}, en = null, eff = p;
+    try { sk = Pros.skills(p) || {}; } catch (e) { sk = {}; }
+    try { en = Pros.engage(p); } catch (e) { en = null; }
+    try { if (typeof Facility !== 'undefined' && g.club && g.club.roster.includes(p.id)) eff = { ...p, ...Facility.eff(g, p) }; } catch (e) { eff = p; }
+    const R = CONFIG.roles[p.role] || {}, GR = p.god ? { name: 'SSS급', color: '#fb7185' } : (CONFIG.pro.grades[p.grade] || {}), gl = p.god ? 'SSS' : p.grade;
+    const style = (() => { try { return Pros.styleName(p.style); } catch (e) { return ''; } })();
+    const sorted = defs.slice().sort((a, b) => (sk[b.id] || 0) - (sk[a.id] || 0));
+    const best = sorted.slice(0, 2).map(d => d.name).join(' · '), worst = sorted.length ? sorted[sorted.length - 1].name : '';
+    const favs = (p.favs || []).map(id => FD(id)).filter(Boolean).map(f => `<span class="pmini" style="--ec:${f.color}" title="${f.name}"><img class="px" src="${Sprites.url(f)}" alt=""></span>`).join('');
+    const rows = defs.map(d => { const v = sk[d.id] || 0; return `<div class="sk-row" title="${d.desc}"><span>${d.icon} ${d.name}</span><b class="t-${tacTier(v)}">${v}</b><i class="pbar t-${tacTier(v)}"><u style="width:${Math.max(3, Math.min(100, v))}%"></u></i></div>`; }).join('');
+    const form = eff.form != null ? eff.form : null, mental = eff.mental != null ? eff.mental : null;
+    return `<details class="tac-more tac-pinfo" open><summary>선수 정보</summary>
+      <div class="tac-pinfo-head" style="--gc:${GR.color || '#94a3b8'}">
+        <div class="tac-pinfo-gr"><b>${gl}</b></div>
+        <div class="tac-pinfo-name"><b>${p.nick}</b><small>${slot + 1}픽 · ${p.age}세 · ${R.icon || ''} ${R.name || ''}</small></div>
+        <div class="tac-pinfo-ovr"><span>능력 <b>${p.ovr}</b></span><span>잠재 <b>${p.pot != null ? p.pot : p.ovr}</b></span>${form != null ? `<span>폼 <b class="${form < 40 ? 'bad' : ''}">${form}</b></span>` : ''}${mental != null ? `<span>멘탈 <b class="${mental < 45 ? 'bad' : ''}">${mental}</b></span>` : ''}</div>
+      </div>
+      <div class="tac-pinfo-tags">
+        ${style ? `<span title="선호 플레이">🎮 플레이 성향 <b>${style}</b></span>` : ''}
+        ${en ? `<span title="${en.desc || ''}">⚔️ 교전 스타일 <b>${en.name}</b></span>` : ''}
+        ${best ? `<span class="good">▲ 강점 <b>${best}</b></span>` : ''}${worst ? `<span class="bad">▼ 약점 <b>${worst}</b></span>` : ''}
+        ${favs ? `<span title="선호 캐릭터">선호 캐릭터 <i class="pro-favs">${favs}</i></span>` : ''}
+      </div>
+      <div class="sk-grid tac-pinfo-sk">${rows}</div>
+    </details>`;
   }
 
   views.tactics = () => {
@@ -2575,8 +2607,8 @@ const UI = (() => {
     const presets = Object.entries(Draft.strategyPresets).map(([id, p]) =>
       `<button class="btn small ghost" data-ui="strPresetAll" data-p="${id}" title="${p.desc}">${p.name}</button>`).join('');
 
-    const teamCats = T.team.filter(c => T.pre.team.includes(c.id)), teamGroups = [...new Set(teamCats.map(c => c.group))];
-    const slotCats = T.categories.filter(c => T.pre.slot.includes(c.id));
+    const teamCats = T.team.filter(c => c.ui), teamGroups = [...new Set(teamCats.map(c => c.group))];
+    const slotCats = T.categories, slotPre = T.slotPresets.map(p => `<button class="btn small ghost" data-ui="slotPreset" data-p="${p.id}" title="${(T.categories[0].options.find(o => o.id === p.job) || {}).name} · ${(T.categories[1].options.find(o => o.id === p.fight) || {}).name}">${p.name}</button>`).join('');
     let page, max, items, groupLabel = '';
 
     if (tacTab === 'team') {
@@ -2589,8 +2621,7 @@ const UI = (() => {
       page = 0; max = 1; items = slotCats;
     }
 
-    const lineup = g.club && typeof Club !== 'undefined' ? Club.lineup(g) : [], roleOf = (g.slotRole || [])[slot] || 'auto';
-    const slotHint = roleOf === 'custom' ? '직접 설정한 값입니다.' : '기본값은 중립이며, 직접 고른 항목만 적용됩니다.';
+    const lineup = g.club && typeof Club !== 'undefined' ? Club.lineup(g) : [];
     const slotBtns = Array.from({ length: Math.max(3, lineup.length) }, (_, i) => i).map(i =>
       `<button class="tac-slot-btn ${i === slot ? 'on' : ''}" data-act="tacSlot" data-slot="${i}"><span class="n">${i + 1}</span>${lineup[i] ? lineup[i].nick : (i + 1) + '번'}</button>`).join('');
     const groupTabs = teamGroups.length < 2 ? '' : teamGroups.map((gr, i) =>
@@ -2613,16 +2644,16 @@ const UI = (() => {
           <div class="left">
             <div class="tac-slots">${slotBtns}</div>
           </div>
-          <div class="right"><span class="tac-hint">${slotHint}</span><button class="btn small ghost" data-act="tacReset" data-slot="${slot}">초기화</button></div>
+          <div class="right tac-presets">${slotPre}<button class="btn small ghost" data-act="tacReset" data-slot="${slot}">초기화</button></div>
         </div>
-        <div class="tac-body"><details class="tac-more" open><summary>세부 조정</summary><div class="tac-grid">${rows || '<p class="tac-empty">항목 없음</p>'}</div></details></div>
+        <div class="tac-body">${tacProInfo(lineup[slot], slot)}<details class="tac-more" open><summary>세부 조정</summary><div class="tac-grid">${rows || '<p class="tac-empty">항목 없음</p>'}</div></details></div>
       </section>`;
     }
 
     return `<section class="tac-view">
       <div class="glass panel tac-hero"><div class="tac-hero-inner">
         <div><h2>${CONFIG.nav.tactics}</h2>
-          <p>우리 팀이 어떤 성격으로 싸울지 고릅니다. 정답은 없고, 어떤 스타일이든 장단점이 함께 있습니다. 불리한 상황의 판단은 선수와 AI가 맡고, 경기 중 지시가 있으면 지시가 우선합니다.</p></div>
+          <p>기조가 팀의 큰 그림을 정하고, 진입로·재정비·집중으로 세부를 조정합니다. 선수는 임무와 교전 태도만 정하면 되고, 나머지 판단은 선수와 AI가 맡습니다. 경기 중 지시가 있으면 지시가 우선합니다.</p></div>
         <div class="tac-seg">
           <button class="${tacTab === 'team' ? 'on' : ''}" data-ui="tacTab" data-t="team">팀 성격</button>
           <button class="${tacTab === 'slot' ? 'on' : ''}" data-ui="tacTab" data-t="slot">선수 스타일</button>
@@ -2847,17 +2878,18 @@ const UI = (() => {
   views.match = () => {
     const M = Game.match;
     if (!M) return `<section class="glass panel empty-match"><h2>진행 중인 경기가 없습니다</h2><p>리그 화면에서 다음 경기를 시작하세요.</p><button class="btn primary" data-act="nav" data-view="league">리그로 이동</button></section>`;
-    const cats = [['atk', '공격'], ['skill', '스킬'], ['crit', '치명타'], ['heal', '치유'], ['buff', '상태'], ['ko', '쓰러짐'], ['miss', '빗나감']];
+    const DBG = CONFIG.battle.map.mode === 'point' && !!(CONFIG.point.debug && CONFIG.point.debug.on);      // 점령전 디버그 로그 모드 (config.js 의 CONFIG.point.debug.on)
+    const cats = DBG ? [['dbgT', '팀 상황'], ['dbgD', '선택 변경'], ['dbgS', '교착 중'], ['dbgE', '끼임·기타'], ['sys', '지점 이벤트']] : [['atk', '공격'], ['skill', '스킬'], ['crit', '치명타'], ['heal', '치유'], ['buff', '상태'], ['ko', '쓰러짐'], ['miss', '빗나감']];
     const tc = CONFIG.ui.teamColors, sp = CONFIG.battle.speeds;
     return `<section class="match-grid"><div class="arena-col">
       <div class="arena-wrap glass" id="arenaWrap"><canvas id="arena"></canvas>
         <div class="scoreboard"><div class="sb-row"><span style="color:${tc[0]}">${M.teams[0].name}</span><em>vs</em><span style="color:${tc[1]}">${M.teams[1].name}</span></div><small class="sb-core" id="coreHud"></small><b id="clock" hidden>0.0s</b></div>
         <div class="arena-overlay" id="arenaOverlay">
         <h2>${M.teams[0].name} <span>vs</span> ${M.teams[1].name}</h2><p>${M.label}${M.rule ? ` · 특수 규칙 ${M.rule.name} (${M.rule.desc})` : ''}</p>
-        <p class="rule">${Math.round(CONFIG.battle.maxTicks * CONFIG.battle.tickMs / 60000)}분 안에 몬스터를 잡아 얻은 코어를 상대 제출 지점(위·중앙·아래)에 내면 점수가 됩니다(중앙은 ${CONFIG.battle.map.core.goal.deepMul}배, 위·아래 ${CONFIG.battle.map.core.goal.gate}곳이 파괴되기 전엔 봉인). 킬은 점수가 없고 죽으면 코어를 떨어뜨리며, 보스를 잡으면 코어와 강화를 얻고, 동점이면 서든데스입니다.</p>
+        <p class="rule">${CONFIG.battle.map.mode === 'point' ? '중앙 지점을 점령해 통제율 100%를 먼저 채우면 승리합니다. 시간 제한은 없고, 지점 위에 양 팀이 함께 있으면 교착입니다.' : `${Math.round(CONFIG.battle.maxTicks * CONFIG.battle.tickMs / 60000)}분 안에 몬스터를 잡아 얻은 코어를 상대 제출 지점(위·중앙·아래)에 내면 점수가 됩니다(중앙은 ${CONFIG.battle.map.core.goal.deepMul}배, 위·아래 ${CONFIG.battle.map.core.goal.gate}곳이 파괴되기 전엔 봉인). 킬은 점수가 없고 죽으면 코어를 떨어뜨리며, 보스를 잡으면 코어와 강화를 얻고, 동점이면 서든데스입니다.`}</p>
         <button class="btn primary big" data-act="startBattle">경기 시작</button></div>
         <button class="log-btn" data-stage="log" aria-label="전투 로그">📜 로그</button>
-        <aside class="log-col glass"><div class="log-head"><h3>전투 로그</h3><div class="chips">${cats.map(([k, n]) => `<button class="chip on" data-act="logFilter" data-cat="${k}">${n}</button>`).join('')}</div></div><div class="log" id="log"></div></aside>
+        <aside class="log-col glass"><div class="log-head"><h3>${DBG ? '점령전 디버그 로그' : '전투 로그'}</h3><div class="chips">${cats.map(([k, n]) => `<button class="chip on" data-act="logFilter" data-cat="${k}">${n}</button>`).join('')}${DBG ? '<button class="chip" data-act="logCopy">복사</button>' : ''}</div></div><div class="log" id="log"${DBG ? ' data-dbg="1"' : ''}></div></aside>
         <div class="dock-hot"></div>
         <button class="dock-hint" data-stage="dock" aria-label="조작 열기"><i></i>조작</button>
         <div class="dock" id="dock">
@@ -2921,12 +2953,14 @@ const UI = (() => {
     const M = Game.match; if (!M) return;
     liveBattle = null; cmdTab = 'team'; cmdPick = null; cmdSig = ''; Arena.mount($('#arena'));
     Arena.prepare(M.teams, M.rule, { hud: updateHud, log: addLog, end: res => Game.onBattleEnd(res), ult: id => { const r = Arena.castUlt(id); if (!r.ok) toast(r.msg, 'warn'); } }, { manual: [0, 1].map(i => i === M.pIdx && !Game.autoUlt) });
+    dbgCss();
     logOff.forEach(c => $('#log').classList.add('hide-' + c));
   };
   function updateHud(b) {
     liveBattle = b; syncCmd(b);
     const c = $('#clock'); if (c) c.textContent = b.clockText ? b.clockText() : (b.t * CONFIG.battle.tickMs / 1000).toFixed(1) + 's';
     const tc = CONFIG.ui.teamColors, ch = $('#coreHud');
+    if (ch && b.pt) { ch.innerHTML = ''; return; }
     if (!ch || !b.cores) return;
     const carry = t => b.units.filter(u => u.team === t && u.alive && u.carry).reduce((q, u) => q + b.coreValue(u), 0);
     const buff = t => Math.max(0, ...b.units.filter(u => u.team === t && u.alive).flatMap(u => u.st.filter(x => x.key === 'bossbuff').map(x => x.dur)));
@@ -2937,8 +2971,25 @@ const UI = (() => {
     const box = $('#log'); if (!box) return;
     const near = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     const d = document.createElement('div'); d.className = 'log-line cat-' + line.cat; d.innerHTML = line.html; box.appendChild(d);
-    while (box.children.length > 500) box.removeChild(box.firstChild);
+    while (box.children.length > (box.dataset.dbg ? 4000 : 500)) box.removeChild(box.firstChild);
     if (near) box.scrollTop = box.scrollHeight;
+  }
+  /* 점령전 디버그 로그 전용: 필터 칩 · 줄 모양 스타일을 한 번만 주입 */
+  function dbgCss() {
+    if (document.getElementById('dbgLogCss')) return;
+    const s = document.createElement('style'); s.id = 'dbgLogCss';
+    s.textContent = ['dbgT', 'dbgD', 'dbgS', 'dbgE'].map(c => `#log.hide-${c} .cat-${c}{display:none}`).join('')
+      + '#log[data-dbg] .log-line{font-size:11.5px;line-height:1.5;white-space:normal;word-break:break-word;padding:3px 2px;border-bottom:1px solid rgba(255,255,255,.06)}'
+      + '#log[data-dbg] .cat-dbgT{background:rgba(125,211,252,.07)}#log[data-dbg] .cat-dbgS{background:rgba(251,191,36,.08)}#log[data-dbg] small{opacity:.85}';
+    document.head.appendChild(s);
+  }
+  /* 로그 칸의 내용을 텍스트로 복사 (디버그 로그를 붙여넣어 분석할 때 사용) */
+  function copyLog() {
+    const box = $('#log'); if (!box) return;
+    const text = Array.from(box.querySelectorAll('.log-line')).map(d => d.textContent).join('\n');
+    const done = () => toast(`로그 ${box.children.length}줄을 복사했습니다`);
+    const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사하지 못했습니다', 'warn'); } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
   }
   function toggleLogFilter(cat, el) {
     const off = !logOff.has(cat); off ? logOff.add(cat) : logOff.delete(cat);
@@ -2958,13 +3009,13 @@ const UI = (() => {
     lastRes = info;
     const { won, draw, res, M } = info, tc = CONFIG.ui.teamColors, me = M.pIdx, g = G();
     const best = Battle.pickMvp(res.units), maxDmg = Math.max(1, ...res.units.map(u => u.dmg));
-    const pct = i => Math.round(res.hp[i] * 100) + '%', dl = i => res.units.filter(u => u.team === i).reduce((q, u) => q + (u.deliv || 0), 0);
+    const pct = i => Math.round(res.hp[i] * 100) + '%', dl = i => res.units.filter(u => u.team === i).reduce((q, u) => q + (u.caps || 0), 0);
     const sc = [Math.floor(res.score[0]), Math.floor(res.score[1])], bk = res.bossKills || [0, 0];
     const cls = won ? 'win' : draw ? 'draw' : 'lose';
     const unit = u => `<li class="rs-unit ${u === best ? 'mvp' : ''} ${u.alive ? '' : 'down'}"><i class="rs-ic">${u.ch.icon}</i>
       <div class="rs-un"><b>${u.ch.name}${u === best ? '<em class="rs-mvp">MVP</em>' : ''}<span class="rs-state">${u.alive ? '생존' : '재출격 대기'}</span></b><i class="rs-dbar"><s style="width:${Math.round(u.dmg / maxDmg * 100)}%"></s></i></div>
-      <dl class="rs-st"><div><dt>피해</dt><dd>${u.dmg}</dd></div><div><dt>치유</dt><dd>${u.healed}</dd></div><div><dt>처치</dt><dd>${u.kills}</dd></div><div><dt>코어 제출</dt><dd>${u.deliv || 0}회<small>${u.dpts || 0}점</small></dd></div></dl></li>`;
-    const team = i => `<section class="rs-team ${me === i ? 'me' : ''}" style="--tc:${tc[i]}"><h3><span>${M.teams[i].name}${me === i ? '<em>내 팀</em>' : ''}</span><small>체력 ${pct(i)} · 제출 ${dl(i)}회</small></h3><ul>${res.units.filter(u => u.team === i).map(unit).join('')}</ul></section>`;
+      <dl class="rs-st"><div><dt>피해</dt><dd>${u.dmg}</dd></div><div><dt>치유</dt><dd>${u.healed}</dd></div><div><dt>처치</dt><dd>${u.kills}</dd></div><div><dt>점령</dt><dd>${u.caps || 0}회<small>${u.onT || 0}초</small></dd></div></dl></li>`;
+    const team = i => `<section class="rs-team ${me === i ? 'me' : ''}" style="--tc:${tc[i]}"><h3><span>${M.teams[i].name}${me === i ? '<em>내 팀</em>' : ''}</span><small>체력 ${pct(i)} · 점령 ${dl(i)}회</small></h3><ul>${res.units.filter(u => u.team === i).map(unit).join('')}</ul></section>`;
     const side = i => `<div class="rs-side ${sc[i] < sc[1 - i] ? 'dim' : ''}" style="--tc:${tc[i]}"><small>${M.teams[i].name}</small><b>${sc[i]}</b></div>`;
     const gain = [];
     if (g.streak >= 2) gain.push(['🔥', '연승', `${g.streak}연승 중`, 'up']);
@@ -2978,7 +3029,7 @@ const UI = (() => {
     modal(`<div class="rs-scroll">
       <header class="rs-hero ${cls}"><span class="rs-kicker">${won ? 'VICTORY' : draw ? 'DRAW' : 'DEFEAT'}</span><h2 class="rs-title">${won ? '승리' : draw ? '무승부' : '패배'}</h2>
         <div class="rs-board">${side(0)}<span class="rs-colon">:</span>${side(1)}</div>
-        <div class="rs-chips"><span>⏱ <b>${(res.ticks * CONFIG.battle.tickMs / 1000).toFixed(1)}초</b></span><span>${res.sudden ? '서든데스 결정' : '시간 종료 판정'}</span><span>코어 제출 <b>${dl(0)} : ${dl(1)}</b></span><span>보스 처치 <b>${bk[0]} : ${bk[1]}</b></span></div></header>
+        <div class="rs-chips"><span>⏱ <b>${(res.ticks * CONFIG.battle.tickMs / 1000).toFixed(1)}초</b></span><span>${res.mode === 'point' ? (res.overtime ? '연장전 결정' : '통제율 100%') : (res.sudden ? '서든데스 결정' : '시간 종료 판정')}</span><span>점령 <b>${dl(0)} : ${dl(1)}</b></span>${res.pt ? `<span>점령 유지 <b>${res.pt.hold[0]}초 : ${res.pt.hold[1]}초</b></span>` : `<span>보스 처치 <b>${bk[0]} : ${bk[1]}</b></span>`}</div></header>
       ${gains}${notes}
       <div class="rs-teams">${team(0)}${team(1)}</div></div>
       <footer class="rs-foot"><button class="btn big" data-ui="reportLast">📊 상세 분석</button>${info.analysisId ? `<button class="btn big" data-ui="resOpen" data-id="${info.analysisId}">📰 전투 분석</button>` : ''}${typeof Feedback !== 'undefined' && g.club && g.club.lineup ? '<button class="btn big" data-act="fbOpen" data-from="result">💬 선수 피드백</button>' : ''}<button class="btn primary big" data-act="resultContinue">계속</button></footer>`, 'result rs', false);
@@ -3012,7 +3063,7 @@ const UI = (() => {
   function showReport() { modal(Report.html(G()), 'result scout-modal', true); }
 
   return { teamLogo, scoutHTML: () => { const o = Game.opponent(); return o ? scoutBody(o.id, false) : '<p class="empty">예정된 경기가 없습니다.</p>'; }, addView: (n, f) => { views[n] = f; }, onStatus: f => statusHooks.push(f), init, go, refresh, status, toast, modal, closeModal, showFighter, setCodexForm, showResult, reShowResult: () => { if (lastRes) showResult(lastRes); }, showSummary, showReport, showTeam, draftSelect, draftSelected, draftUpdate, setDraftFilter,
-    toggleLegend: () => { legendOpen = !legendOpen; refresh(); }, battleStarted, setPauseLabel, setSpeedUI, setAutoLabel, toggleLogFilter,
+    toggleLegend: () => { legendOpen = !legendOpen; refresh(); }, battleStarted, setPauseLabel, setSpeedUI, setAutoLabel, toggleLogFilter, copyLog,
     setTacSlot: s => { tacSlot = +s; refresh(); }, setLeagueTab: t => { leagueTab = t; refresh(); }, setSelLeague: id => openLeague(id), dc: p => { Object.assign(dcS, p); refresh(); }, selLeague: () => selLg, setRoleFilter: r => { roleFilter = r; refresh(); }, get view() { return view; } };
 })();
 

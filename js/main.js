@@ -83,26 +83,11 @@ const Game = {
       const s = JSON.parse(localStorage.getItem(CONFIG.game.saveKey));
       if (!s || s.v !== 4 || !s.league || !CONFIG.leagues.some(l => l.id === s.leagueId)) return null;
       if (!Array.isArray(s.slotTactics) || s.slotTactics.length !== 3) s.slotTactics = Draft.neutralSlots();
-      s.slotTactics = s.slotTactics.map((t, i) => {
-        const base = t || Draft.presetSlot(i);
-        CONFIG.tactics.categories.forEach(c => {
-          if (!base[c.id] || !c.options.some(o => o.id === base[c.id][0])) base[c.id] = [c.neutral, 4];
-        });
-        return base;
-      });
+      s.slotTactics = s.slotTactics.map(t => t || Draft.neutralTactic());      // 옛 전술(코어전)은 normalize 에서 중립으로 바뀜
       const st = s.strategy = s.strategy || Draft.neutralStrategy();
-      if (st.stance && !st.engage) {      // 구버전 세이브: stance/retreat → engage+zone
-        const M = { slay: ['aggressive', 'press'], defend: ['careful', 'home'], collect: ['balanced', 'center'], boss: ['balanced', 'center'], balanced: ['balanced', 'center'] }, m = M[st.stance[0]] || M.balanced;
-        st.engage = [m[0], 4]; st.zone = [m[1], 4];
-        if (st.stance[0] === 'boss' && (!st.boss || st.boss[0] === 'smart')) st.boss = ['contest', 4];
-      }
-      if (st.stance) st.stance = ['balanced', 4];
-      if (st.retreat) st.retreat = ['careful', 4];
       if (s.slotPreset && !Draft.strategyPresets[s.slotPreset]) s.slotPreset = null;
-      CONFIG.tactics.team.forEach(c => { if (!st[c.id] || !c.options.some(o => o.id === st[c.id][0])) st[c.id] = [c.neutral, 4]; });
       Draft.normalizeStrategy(st); Draft.normalizeSlots(s.slotTactics);
-      if (!Array.isArray(s.slotRole) || s.slotRole.length !== 3) s.slotRole = s.slotTactics.map(t => (CONFIG.tactics.categories.some(c => t[c.id][0] !== c.neutral) ? 'custom' : 'auto'));
-      s.slotRole = s.slotRole.map(r => (r === 'auto' || r === 'custom' || CONFIG.tactics.roles.some(x => x.id === r) ? r : 'custom'));
+      s.slotRole = s.slotTactics.map(t => (CONFIG.tactics.categories.some(c => t[c.id][0] !== c.neutral) ? 'custom' : 'auto'));
       s.teamName = String(s.teamName || '').replace(/[<>&"'`]/g, '') || s.baseTeam; s.difficulty = League.lgOf(s).diff; s.trophies = s.trophies || []; s.ext = s.ext || {}; s.stats = s.stats || Stats.blank(); s.news = s.news || []; s.rep = s.rep || { v: 50, peak: 50, last: 0 };
       this.fixFighterRefs(s);
       Club.migrate(s);
@@ -500,11 +485,6 @@ const Game = {
       const t = this.G.slotTactics[slot], c = el.dataset.cat;
       t[c] = [el.dataset.id, CONFIG.tactics.pre.level]; this.G.slotRole[slot] = 'custom'; this.save(); UI.refresh();
     },
-    tacLv(el) {
-      const slot = +el.dataset.slot;
-      const t = this.G.slotTactics[slot], c = el.dataset.cat;
-      t[c][1] = +el.value; const b = el.parentElement.querySelector('.val, b'); if (b) b.textContent = el.value; this.save();
-    },
     tacReset(el) {
       const slot = +el.dataset.slot;
       this.G.slotRole[slot] = 'auto'; this.save(); UI.refresh();
@@ -530,7 +510,6 @@ const Game = {
       this.beginMove(lg.id, name);
     },
     strOpt(el) { const S = this.G.strategy, c = el.dataset.cat; S[c] = [el.dataset.id, CONFIG.tactics.pre.level]; this.save(); UI.refresh(); },
-    strLv(el) { const S = this.G.strategy, c = el.dataset.cat; S[c][1] = +el.value; const b = el.parentElement.querySelector('.val, b'); if (b) b.textContent = el.value; this.save(); },
     strPreset(el) { this.G.strategy = Draft.normalizeStrategy(Draft.presetStrategy(el.dataset.p)); this.save(); UI.refresh(); },
     strReset() { this.G.strategy = Draft.normalizeStrategy(Draft.neutralStrategy()); this.save(); UI.refresh(); },
     ult(el) { const r = Arena.castUlt(el.dataset.u); if (!r.ok) UI.toast(r.msg, 'warn'); },
@@ -539,6 +518,7 @@ const Game = {
       if (Arena.battle && this.match) Arena.battle.manual[this.match.pIdx] = !this.autoUlt;
     },
     logFilter(el) { UI.toggleLogFilter(el.dataset.cat, el); },
+    logCopy() { UI.copyLog(); },
     teamInfo(el) { UI.showTeam(el.dataset.id); },
     resultContinue() { UI.closeModal(); this.draft = null; this.match = null; if (this.G.phase === 'seasonEnd') { UI.go('league'); UI.showSummary(); } else UI.go('league'); },
     nextSeason() { this.nextSeason(); },

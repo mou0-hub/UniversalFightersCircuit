@@ -7,7 +7,6 @@ CONFIG.olympics = {
   every: 3,
   minMerit: { easy: 0, normal: 20, hard: 45, master: 70 },        // 감독 평가 점수에 따라 제안받는 국가 등급
   size: 5,                                  // 올림픽은 5대5 (한 팀 출전 인원)
-  ringD: 300,                               // 올림픽 원형 경기장 지름 (3대3 리그는 230)
   candMax: 10, squadMax: 7,                 // 후보 10명 중 7명 소집 → 5명 출전
   /* 밴픽 순서: 밴 1(양팀) → 픽 2씩 → 밴 1(양팀) → 픽 3씩 = 팀당 밴 2 · 픽 5. A = 먼저 시작하는 팀 */
   draft: { order: ['A:ban', 'B:ban', 'A:pick', 'B:pick', 'B:pick', 'A:pick', 'B:ban', 'A:ban', 'B:pick', 'A:pick', 'A:pick', 'B:pick', 'B:pick', 'A:pick'] },
@@ -80,19 +79,13 @@ const Olympics = (() => {
   const capBonus = G => (G.olym && G.olym.capBonus) || 0;
   const bgs = (d, m) => `<div class="oly-bgw"><img class="d" src="${d}" alt="" onerror="this.remove()"><img class="m" src="${m}" alt="" onerror="this.parentNode.classList.add('nom');this.remove()"></div>`;
 
-  /* ---------- 5대5 규칙 · 올림픽 경기장 ----------
-     올림픽 경기(밴픽 시작 = Draft.create)부터 CONFIG.battle 의 맵·크기를 올림픽 경기장으로 바꾸고, 올림픽이 아니면 원래대로 되돌립니다.
-     맵 모양은 아래 arenaDef() 만 고치세요. (스폰 5곳 · 장애물 · 도로 · 공원 · 회복장치 · 제출 지점 · 중앙 구역) */
+  /* ---------- 5대5 규칙: 3대3 점령전과 같은 맵·전투·AI, 인원만 5명 (올림픽 테마만 얹음) ---------- */
   const active = G => !!G && G.phase === 'olympics' && !!G.oly;
   let base = null;
-  function arenaDef() {
-    const R = buildRingMap(O().ringD, O().size);      // config.js 의 원형 맵 생성기 (5대5 는 더 큰 원 + 더 많은 몬스터)
-    return { arena: R.arena, maxTicks: 3600, aggro: 30, map: { ...R.map, theme: 'olympic', sudden: { ...R.map.sudden, kinds: [...(R.map.sudden.kinds || []), 'olympics'] } } };
-  }
   function sync(G) {
     const on = active(G), B = CONFIG.battle;
-    if (on && !base) { base = { arena: B.arena, map: B.map, maxTicks: B.maxTicks, aggro: B.aggro }; Object.assign(B, arenaDef()); }
-    else if (!on && base) { Object.assign(B, base); base = null; }
+    if (on && !base) { base = B.map; B.map = { ...base, theme: 'olympic' }; }
+    else if (!on && base) { B.map = base; base = null; }
   }
   /* 밴픽 규칙: 올림픽이면 { size, order }, 아니면 null (Draft.create · League.fearlessOf 가 부릅니다) */
   function draftRule() {

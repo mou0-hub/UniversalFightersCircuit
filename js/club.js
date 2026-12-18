@@ -592,8 +592,8 @@ const Club = (() => {
     if (!p) return { form: 55, mental: 70, trouble: 0, slack: 0 };
     if (typeof News !== 'undefined' && News.ensureProMood) News.ensureProMood(p);
     const fv = Facility.eff(G, p);
-    if (p.god) return { form: 100, mental: 100, trouble: 0, slack: 0, nick: p.nick, sk: p.sk };
-    return { form: fv.form, mental: fv.mental, trouble: fv.trouble, slack: p.slack ?? 0, nick: p.nick, sk: fv.sk };
+    if (p.god) return { form: 100, mental: 100, trouble: 0, slack: 0, nick: p.nick, sk: p.sk, style: p.style };
+    return { form: fv.form, mental: fv.mental, trouble: fv.trouble, slack: p.slack ?? 0, nick: p.nick, sk: fv.sk, style: p.style };
   });
   /* 셀러리캡 대상 연봉 = 선발(라인업) 3명의 캡 반영 연봉 합. 실제 지급 연봉(벤치 포함 전원)은 wage */
   const payroll = G => lineup(G).filter(Boolean).reduce((s, p) => s + capSal(p), 0);

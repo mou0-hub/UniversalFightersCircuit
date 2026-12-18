@@ -58,7 +58,7 @@
 .oly-bgw .m{display:none}
 @media (max-width:640px){.oly-bgw:not(.nom) .d{display:none}.oly-bgw:not(.nom) .m{display:block}}
 .oly-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,15,.1),rgba(7,9,15,.75))}
-.oly-hero{min-height:clamp(240px,38vh,420px);display:flex;align-items:flex-end}
+.oly-hero{min-height:clamp(500px,60vh,700px);display:flex;align-items:flex-end}
 .oly-hero.idle{min-height:150px}
 /* 개막 전 전체 화면 배너 */
 .oly-pre{position:relative;overflow:hidden;border-radius:var(--r);min-height:calc(100vh - 150px);min-height:calc(100dvh - 150px);display:flex;align-items:flex-end;background:linear-gradient(135deg,#0d1230,#1a1450 55%,#2a1458);border:1px solid var(--line-hi)}

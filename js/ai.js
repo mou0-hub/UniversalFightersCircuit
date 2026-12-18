@@ -142,9 +142,9 @@
         case 'Protect': want = cv > 0 ? 'SecureDeposit' : 'FarmCores'; break;
         case 'Extend': want = cv >= CARRY_MIN ? 'SecureDeposit' : 'FarmCores'; break;
         case 'SuddenPrep': want = cv > 0 ? 'SecureDeposit' : 'FarmCores'; break;
-        case 'Contest': want = bossOn && edge > -0.1 ? 'BossPlay' : foeCar.length && edge > 0 ? 'HuntCarrier' : edge > 0.25 ? 'ForceFight' : 'FarmCores'; break;
-        case 'Comeback': want = foeCar.length ? 'HuntCarrier' : bossOn ? 'BossPlay' : edge > -0.15 ? 'ForceFight' : 'FarmCores'; break;
-        default: want = bossOn ? 'BossPlay' : foeCar.length && edge > -0.3 ? 'HuntCarrier' : 'ForceFight';
+        case 'Contest': want = bossOn && edge > -0.1 ? 'BossPlay' : foeCar.length && edge > this.egEdge(team, 0) ? 'HuntCarrier' : edge > this.egEdge(team, 0.25) ? 'ForceFight' : 'FarmCores'; break;
+        case 'Comeback': want = foeCar.length ? 'HuntCarrier' : bossOn ? 'BossPlay' : edge > this.egEdge(team, -0.15) ? 'ForceFight' : 'FarmCores'; break;
+        default: want = bossOn ? 'BossPlay' : foeCar.length && edge > this.egEdge(team, -0.3) ? 'HuntCarrier' : 'ForceFight';
       }
       const aliveFoe = this.units.filter(e => e.team === 1 - team && e.alive && !e.struct && e.team < 2).length, numAdv = us.length - aliveFoe;
       if (cv < 3 && want !== 'SecureDeposit' && M.mode !== 'Protect') {                    // 킬 직후 수적 우위면 주도권을 잡고, 열세면 모여서 버틴다
@@ -409,7 +409,7 @@
       let c = P.chase; const Gr = GR(), g = S.g, hw = ramp(g, Gr.hiLo, Gr.mustHi);
       if (c && (!c.e.alive || this.hidden(c.e) || this.gone(c.e) || carried(c.e) < X.minVal * 0.5 || this.t > c.until)) c = P.chase = null;
       if (this.sudden) { P.chase = null; return; }
-      const cands = foes.filter(e => carried(e) >= X.minVal && !foes.some(o => o !== e && dist(o, e) <= X.isoR * (1 - Gr.chaseIso * g)));
+      const cands = foes.filter(e => carried(e) >= X.minVal && (!foes.some(o => o !== e && dist(o, e) <= X.isoR * (1 - Gr.chaseIso * g)) || (!(CONFIG.mind.engage && CONFIG.mind.engage.off && CONFIG.mind.engage.off.mode) && this.egChaseOk(team, e, us, foes, X))));
       if (c && !cands.includes(c.e)) c = P.chase = null;
       if (!cands.length) return;
       const reach = X.reach + X.reachT * half(S.t) + Gr.chaseReach * g;
@@ -565,7 +565,7 @@
         if (me.filter(e => e.hp < e.maxHp * TP.p.lowHpThr).length >= TP.p.lowHpN) adj.push('lowHp');
       }
       const k = (0.35 + 0.65 * lv / TP.maxLevel) * kf, base = TP.stances[st] || TP.stances.balanced, W = {};
-      for (const key in base) W[key] = key === 'aggro' ? base[key] * k : 1 + (base[key] - 1) * k;
+      for (const key of ['post', 'kill', 'boss', 'pod', 'core', 'aggro']) W[key] = key === 'aggro' ? base[key] * k : 1 + (base[key] - 1) * k;
       const fx = (o, f) => { for (const key in o) if (key in W) { if (key === 'aggro') W[key] += o[key] * f; else W[key] *= 1 + (o[key] - 1) * f; } };
       if (!ruled) { const AX = TP.axes; [AX.engage[S.engage], AX.zone[zn], AX.boss[S.boss]].forEach(o => o && fx(o, kf)); }
       adj.forEach(id => fx(TP.adj[id], 1));
@@ -573,7 +573,8 @@
       W.aggro += T.push * A().time.aggroPush;
       const MM = this.md[team]; if (MM && 'boss' in W) { if (MM.goal === 'BossPlay') W.boss *= 1.35; else if (MM.mode === 'Protect') W.boss *= 0.7; }
       if ('core' in W && lead > 0 && !this.sudden) W.core *= 1 + 0.18 * clamp(lead / 4, 0, 1);                // 앞서 있어도 코어 수집은 멈추지 않는다
-      return { st, lv, W, lead, bossUp, dep, zone: zn, ambush: amb, dn };
+      const sd = base.d || {};
+      return { st, lv, W, lead, bossUp, dep, zone: zn, ambush: amb, dn, campOwn: sd.campOwn || 1, campFoe: sd.campFoe || 1 };
     },
 
     aggro(u) {
@@ -591,7 +592,6 @@
     ultPolicy(u, foesNear, allies) {
       const T = u.tac, S = this.strat[u.team], TP = CONFIG.tactics.p; let mode = T.ult, L = T.ultL, ok = true, strict = true, now = false;
       if (!mode && this.styleOf(u).ult) mode = this.styleOf(u).ult;
-      if (!mode && S.ultT !== 'normal') { mode = S.ultT; L = S.ultTL; }
       if (mode === 'burst') { if (L >= 3) strict = false; }
       else if (mode === 'open') { ok = foesNear.some(e => e.team < 2); strict = false; now = true; }
       else if (mode === 'finish') ok = foesNear.some(e => e.team < 2 && e.hp < e.maxHp * A().intent.ultFinHp);
@@ -1196,7 +1196,15 @@
       } else u.chase = null;
       if (u.cd >= 1 && d <= u.role.range && !u.st.some(s => s.disarm)) { u.cd -= 1; u.fxAtk = this.t; u.actT = this.t; this.attack(u, t); }
       else if (t.team < 2 && !t.struct && d > u.role.range + 6 && this.gateHold(u)) return;
-      else this.move(u, t, d, enemies, allies);
+      else {
+        const bx = u.x, by = u.y;
+        this.move(u, t, d, enemies, allies);
+        /* 벽·몬스터·아군에 끼어 제자리인데 노리던 목표엔 못 닿을 때: 사거리 안에 있는 다른 적을 기본 공격 (고르는 기준은 기존 pick 그대로) */
+        if (u.x === bx && u.y === by && u.cd >= 1 && !u.st.some(s => s.disarm)) {
+          const inR = near.filter(e => e !== t && e.alive && !this.hidden(e) && this.knows(u.team, e) && dist(u, e) <= u.role.range), t2 = inR.length > 1 ? this.pick(u, inR, allies) : inR[0];
+          if (t2) { if (Math.abs(t2.x - u.x) > 0.5) u.facing = t2.x > u.x ? 1 : -1; u.cd -= 1; u.fxAtk = this.t; u.actT = this.t; this.attack(u, t2); }
+        }
+      }
     },
 
     /* 아군 지원: 이길 확률 × 아군 위급도(+든 코어) × 도착 전에 아군이 버틸 비율 × 팀 상황(뒤처짐)을 내 위험·내가 든 코어와 비교 */
@@ -2047,4 +2055,875 @@ CONFIG.duelAI = {
       });
     }
   };
+})();
+
+/* ================================================================== */
+/* ▼▼ engage (시간·점수 상황판단 + 상황별 교전·지원·무시·사전 방어) */
+/* ================================================================== */
+/* 모든 판단을 같은 눈금 — "점수 기대값" — 으로 계산해 팀 배정(assign)에서 서로 비교합니다. 고정 문턱(예: '체력 30% 이하면')은 없고,
+   그때그때의 점수 차 · 남은 시간 · 남은 제출 지점/파손도 · 상대가 든 코어·위치 · 적/아군 전력·체력·거리 · 상대가 몬스터를 치는 중인지로 값이 정해집니다.
+   ■ 시간·점수 읽기(egRead): 승률(evWp)·판 가름 민감도(lev)·태도(stance: +뒤처짐=공격적, −앞섬=지키기)를 연속값으로 계산해
+       싸움의 값 · 죽음의 값 · 사전 방어의 값 · 팀 목표 전환 문턱(ForceFight/HuntCarrier) · 추격 허용 전력비 · 남은 시간 안에 제출할 수 있는 목표인지 에 모두 반영합니다.
+   ■ 판단력 차이: 점수차·남은 시간을 읽는 눈이 판단력(evQ)·기존 mind.bias 만큼 어긋나고(낮을수록 크게),
+       남은 보스 더미·시야 밖 적 같은 '앞날의 변수'는 판단력이 높을 때만 반영하며, 시간 계산에도 그만큼만 의지합니다.
+   조절: CONFIG.mind.engage 에 아래 키만 적으면 덮어씁니다 (없으면 기본값).
+     horizon 방어 가치를 보는 앞날(초) · tempoMul 킬/데스 시간 가치 배율 · lurk 시야 밖 적 의심 배율 · mateR/foeR 전투 전력 합산 반경 · hold 도착이 늦어도 의미 있는 싸움 지속(초)
+     post 사전 방어 가치 배율 · support 아군 지원 가치 배율 · helpR 노리는 목표 곁 적 범위 · farmSec 몬스터 한 마리 잡는 시간(스케일)
+     off  조각별 끄기 {hunt, posts, judge, huntEV, guard, time, mode}  (예: off: { judge: 1 }) */
+(() => {
+  const TPS = 1000 / CONFIG.battle.tickMs, ticks = s => Math.max(1, Math.round(s * TPS));
+  const { dist, clamp, lerp } = Util;
+  const half = v => clamp(0.5 + 0.5 * v, 0, 1), ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
+  const carried = e => (e.carry || []).reduce((q, k) => q + k.value, 0);
+  const gOf = u => (u.g != null ? u.g : 0.67);
+  const HK = () => CONFIG.mind.grade.hunt;
+  const EG = () => Object.assign({ horizon: 30, tempoMul: 1.5, lurk: 0.6, mateR: 40, foeR: 30, hold: 10, post: 1, support: 1, helpR: 26, farmSec: 6, off: {} }, CONFIG.mind.engage || {});
+  const P = Battle.prototype;
+
+  Object.assign(P, {
+    /* ---------- 시간·점수 읽기 ---------- */
+    egRead(team, u) {
+      const X = CONFIG.mind.ev, S = this.sit[team] || {}, q = u && u.sn ? this.evQ(u) : (this.rkQ ? this.rkQ(team) : 0.5), bias = u && u.mind ? u.mind.bias : (S.bias || 0);
+      const left = this.clock().left, lead = this.score[team] - this.score[1 - team], sd = this.sudden ? X.sigSd : X.sig0 + X.sigT * left;
+      const sw = this.sudden ? 0 : this.swing(team, left);
+      const leadE = lead + bias * sd, leftE = Math.max(0, left * (1 + 0.6 * bias));                                   // 읽는 눈이 어긋난 만큼 점수차·남은 시간을 틀리게 어림
+      const wp = 1 / (1 + Math.exp(-leadE / (sd + 0.5 * sw * ramp(q, 0.3, 0.8))));                                      // 남은 보스 더미 같은 변수는 판단력이 높을 때만 승률의 불확실성에 반영
+      return { wp, lev: 4 * wp * (1 - wp), stance: clamp(1 - 2 * wp, -1, 1), left: leftE, q };
+    },
+    egEdge(team, base) { if (EG().off.mode) return base; const R = this.egRead(team); return base - 0.35 * R.stance * (0.4 + 0.6 * R.lev); },    // 팀 목표 문턱: 뒤처질수록·판이 팽팽할수록 낮아짐
+    /* 지금 이 목표로 가서 점수를 내기까지 시간이 남아 있는가 (0~1): 갔다가 제출 지점까지 가는 시간 ≤ 남은 시간 */
+    egFeas(u, x, y, work) {
+      const zs = this.depZones(u.team); if (this.sudden || EG().off.time || !zs.length) return 1;
+      const R = this.egRead(u.team, u); let dz = 1e9; for (const z of zs) dz = Math.min(dz, Math.hypot(x - z.x, y - z.y));
+      const spd = Math.max(0.5, this.eff(u, 'spd') * TPS), cyc = (dist(u, { x, y }) + dz) / spd + work + CONFIG.battle.map.core.deposit.channelSec;
+      return lerp(1, clamp((R.left - cyc) / (0.6 * cyc + 1), 0, 1), 0.35 + 0.65 * R.q);                                   // 판단력이 낮으면 시간 계산에 덜 의지
+    },
+
+    /* 한 명이 1초에 내는 점수: 이번 판의 실제 득점 속도와, 지금 몬스터를 잡았을 때 AI 자신의 가치 눈금(기회비용) 중 큰 쪽 */
+    egRate(team) {
+      const k = this.egRt || (this.egRt = {}), c = k[team]; if (c && c.t === this.t) return c.v;
+      const n = Math.max(1, this.units.filter(u => u.team < 2 && !u.struct).length), real = (this.score[0] + this.score[1] + 1.5) / (this.t / TPS + 45) / n;
+      const v = Math.max(real, (this.egOpp && this.egOpp[team]) || 0); k[team] = { t: this.t, v }; return v;
+    },
+    egReal() { const n = Math.max(1, this.units.filter(u => u.team < 2 && !u.struct).length); return (this.score[0] + this.score[1] + 1.5) / (this.t / TPS + 45) / n; },      // 실제로 난 점수 속도 (앞으로 몰려올 점수 추정용)
+    egRespawn(e) { const R = this.dr || this.cfg.respawn; return Math.min(R.max, R.base + R.perDeath * (e.deaths || 0)); },
+    egBack(e) { const a = this.axis && this.axis[e.team]; return a ? dist(e, { x: a.hx, y: a.hy }) / Math.max(0.5, this.eff(e, 'spd') * TPS) : 0; },
+
+    /* ---------- 내가 e 와 싸우면: 승률(p) · 걸리는 시간(T) · 도착 시간(tArr) ---------- */
+    egFight(u, e) {
+      const X = EG(), H = HK(), team = u.team, S = this.sit[team] || {}, bias = u.mind ? u.mind.bias : (S.bias || 0);
+      let mp = this.power(u), fp = this.power(e), known = 1, alive = 1;
+      for (const o of this.units) {
+        if (!o.alive || o.struct || o.team > 1 || o === u || o === e || this.gone(o)) continue;
+        const d = dist(o, e);
+        if (o.team === team) { if (d <= X.mateR) mp += this.power(o) * clamp(1.2 - d / X.mateR * 0.8, 0.35, 1); }
+        else { alive++; if (this.knows(team, o) && !this.hidden(o)) { known++; if (d <= X.foeR) fp += this.power(o) * clamp(1.2 - d / X.foeR * 0.8, 0.35, 1); } }
+      }
+      const R0 = this.ringR0(), ax = this.axis && this.axis[e.team], unseen = Math.max(0, alive - known);
+      if (unseen && ax) fp += unseen * (fp / Math.max(1, known)) * X.lurk * half(u.sn ? u.sn.j : 0) * clamp(1 - dist(e, { x: ax.hx, y: ax.hy }) / R0, 0.05, 1);      // 보이지 않는 적: 상대 본진 가까이일수록 근처에 있을 법함 (판단력이 높을수록 의심)
+      if (this.hmVuln) fp /= 1 + 0.5 * this.hmVuln(e, team);                                                                                  // 몬스터를 치는 중이면 시선·체력이 팔려 있다
+      const r = Math.max(0.05, mp / Math.max(0.05, fp)) * (1 + bias), p = 1 / (1 + Math.exp(-H.k * Math.log(r)));
+      const spd = Math.max(0.5, this.eff(u, 'spd') * TPS), tArr = Math.max(0, dist(u, e) - ((u.role && u.role.range) || 6)) / spd;
+      return { p, mp, fp, tArr, T: tArr + 2 + 4 * clamp(fp / Math.max(0.05, mp), 0.3, 2) };
+    },
+    /* 내가 죽으면 잃는 점수: 돌아올 때까지의 시간 가치 + 들고 있던 코어 중 상대가 주워 가는 몫. 앞서 있을수록 잃기 싫고, 뒤처질수록 감수한다 */
+    egDeath(u, rate) {
+      const R = this.egRead(u.team, u);
+      return ((this.egRespawn(u) + this.egBack(u)) * rate * EG().tempoMul + this.coreValue(u) * 0.5) * clamp(1 - 0.5 * R.stance * (0.4 + 0.6 * R.lev), 0.5, 1.5);
+    },
+
+    /* ---------- e 를 쓰러뜨리면 우리 팀이 얻는 점수 ---------- */
+    egKill(team, e, us, targets, rate, KA, u) {
+      const X = EG(), R = this.egRead(team, u), cv = carried(e), foes = this.foesOf(team);
+      const mine = us.filter(a => dist(a, e) <= X.mateR).length, theirs = foes.filter(o => o !== e && dist(o, e) <= X.foeR).length, share = (mine + 0.5) / (mine + theirs + 1);
+      let press = (this.egRespawn(e) + this.egBack(e)) * rate * X.tempoMul, deny = 0;                                                            // press: 시간·주도권 / deny: 점수를 막는 값
+      if (cv > 0) {                                                                                                                              // 코어를 든 적: 제출을 막고, 떨군 코어를 주워 쓴다
+        const zs = this.depZones(1 - team); let zz = null, dz = 1e9; for (const z of zs) { const d = dist(e, z); if (d < dz) { dz = d; zz = z; } }
+        let pDep = zz ? clamp(1 - dz / (this.ringR0() * 1.4), 0.25, 0.95) : 0.5;                                                                   // 제출 지점에 가까울수록 곧 낸다
+        if (e.depProg > 0) pDep = Math.max(pDep, 0.6 + 0.4 * clamp(e.depProg, 0, 1));                                                                // 이미 제출 중이면 거의 확정
+        deny += cv * (zz ? this.depMul(zz, 1 - team) : 1) * pDep + cv * share * (1 - pDep) * 0.7;
+      }
+      for (const m of this.units) if (m.team === 3 && m.alive && m.mobT === e) { press += (m.f.cores || 0) * (KA.coreMul || 1) * share; break; }     // 몬스터를 치는 중: 마무리 직전의 몫을 가로챈다
+      for (const tg of targets) if ((tg.type === 'camp' || tg.type === 'core') && dist(tg, e) <= X.helpR) press += tg.v * 0.5 * clamp(1.2 - dist(tg, e) / X.helpR, 0.2, 1);     // 우리가 노리는 목표 곁의 적
+      for (const a of us) {                                                                                                                      // 아군 구하기: 지금 e 에게 맞고 있는 아군이 질 확률 × 그 아군을 잃는 값
+        if (!(a.hitBy === e && this.t - a.hitT < ticks(2)) && e.target !== a) continue;
+        let mp = this.power(a), fp = this.power(e);
+        for (const o of us) if (o !== a && dist(o, a) <= X.mateR) mp += this.power(o) * clamp(1.2 - dist(o, a) / X.mateR * 0.8, 0.35, 1);
+        for (const o of foes) if (o !== e && dist(o, a) <= X.foeR) fp += this.power(o);
+        deny += X.support * (1 / (1 + Math.pow(mp / Math.max(0.05, fp), 2))) * (carried(a) * 0.7 + (this.egRespawn(a) + this.egBack(a)) * rate * X.tempoMul);
+      }
+      const lv = 0.4 + 0.6 * R.lev;                                                                                                              // 뒤처질수록 압박의 값↑ / 앞서면 ↓ (코어를 막는 값은 앞설 때 오히려 ↑)
+      return deny * clamp(1 - 0.3 * R.stance * lv, 0.8, 1.3) + press * clamp(1 + 0.9 * R.stance * lv, 0.4, 1.9);
+    },
+
+    egCrit(team, z) {                                      // 제출 지점 하나가 뚫리면 얼마나 아픈가: 남은 지점이 적을수록, 이미 많이 깎였을수록 ↑
+      const all = this.map.zones.filter(q => q.deposit && q.base === team).length || 1, left = this.ownZones(team).length || 1;
+      return (all / left) * (1 + (z.hp ? clamp((z.taken || 0) / z.hp, 0, 1) : 0));
+    },
+    /* 미리 지키러 가는 목표(길목): 상대가 들고 있는/들고 올 것으로 보이는 점수를 지점별로 나눠 계산 × 지점의 급함 × 지금 지켜야 하는 형세인가 */
+    egPosts(team, us, free, W, KA, lead, targets) {
+      const X = EG(), zs = this.ownZones(team).filter(z => !z.locked); if (!zs.length || !free.length || this.sudden) return;
+      const ft = 1 - team, foeAll = this.units.filter(e => e.team === ft && e.alive && !e.struct); if (!foeAll.length) return;
+      const Rd = this.egRead(team), R = this.rk[team] || {}, rate = this.egReal(), H = Math.min(X.horizon, Math.max(8, Rd.left));
+      const Sf = this.sit[ft] || {}, urgF = 1 + Math.max(0, Sf.need || 0), known = this.foesOf(team), ax = this.axis[ft];
+      const wz = (x, y) => { const w = zs.map(z => Math.exp(-dist(z, { x, y }) / 45)), s = w.reduce((a, b) => a + b, 0) || 1; return w.map(q => q / s); };
+      const hand = zs.map(() => 0); let seen = 0;
+      for (const e of known) { const c = carried(e); if (c > 0) { seen += c; wz(e.x, e.y).forEach((q, i) => { hand[i] += c * q; }); } }
+      const unseen = Math.max(0, (R.ep || 0) - seen), pt = R.pt && R.unseen >= 1 ? R.pt : { x: ax.hx, y: ax.hy };
+      wz(pt.x, pt.y).forEach((q, i) => { hand[i] += unseen * q; });                                                                              // 시야 밖에서 주운 걸로 추정되는 코어
+      const inflow = rate * foeAll.length * H * 0.5 * urgF; wz(ax.hx, ax.hy).forEach((q, i) => { hand[i] += inflow * q; });                      // 앞으로 새로 들고 올 몫
+      const defend = clamp(1 - 0.8 * Rd.stance * (0.4 + 0.6 * Rd.lev), 0.4, 1.8);                                                                // 앞설수록 지키고, 뒤처질수록 공격에 힘을 쏟는다
+      const avgP = free.reduce((s, a) => s + this.power(a), 0) / free.length, foeP = known.reduce((s, e) => s + this.power(e), 0) || avgP * 0.7;
+      const pit = this.map.zones.find(q => q.hub) || zs[0], pts = this.egPt || (this.egPt = {});
+      zs.forEach((z, i) => {
+        const v = hand[i] * this.egCrit(team, z) * (W.post || 1) * X.post * defend; if (v < 0.05) return;
+        let p = pts[z.id]; if (!p) { const l = dist(pit, z) || 1, d = CONFIG.battle.map.core.ai.guardOff, q = this.pushOut(z.x + (pit.x - z.x) / l * d, z.y + (pit.y - z.y) / l * d); p = pts[z.id] = { x: q.x, y: q.y, r: 8 }; }
+        const mateP = us.reduce((s, a) => s + (dist(a, z) <= 40 ? this.power(a) : 0), 0);
+        targets.push({ type: 'intercept', post: true, z, pt: p, x: p.x, y: p.y, v, foeP: foeP * (1 + 0.5 * (hand[i] > 0)), mateP, cap: clamp(Math.ceil(foeP / Math.max(1, avgP) * 0.8), 1, 2), co: false });
+      });
+    },
+    egTargets(team, us, free, W, KA, lead, targets) {
+      if (!free.length) return;
+      const OFF = EG().off, X = EG(), foes = this.foesOf(team), avgP = free.reduce((s, a) => s + this.power(a), 0) / free.length;
+      /* 기회비용 = 지금 몬스터를 잡으러 갔을 때 1초당 얻는 점수 (AI 자신의 가치 눈금) — 싸우는 시간은 이만큼의 손해 */
+      const opp = this.egOpp || (this.egOpp = [0, 0]); opp[team] = 0;
+      for (const tg of targets) if (tg.type === 'camp') { const spd = Math.max(0.5, Math.min(...free.map(a => this.eff(a, 'spd') * TPS))), t = Math.min(...free.map(a => dist(a, tg))) / spd + X.farmSec; opp[team] = Math.max(opp[team], tg.v / t); }
+      if (this.egRt && this.egRt[team]) this.egRt[team].t = -1;
+      const rate = this.egRate(team);
+      if (!OFF.time) for (const tg of targets) if (tg.type === 'core') tg.v *= Math.max(...free.map(a => this.egFeas(a, tg.x, tg.y, 0)));        // 남은 시간 안에 제출 못 할 코어는 값이 깎인다
+      const cands = [];
+      if (!OFF.hunt) for (const e of foes) {
+        const v = this.egKill(team, e, us, targets, rate, KA); if (v < 0.05) continue;
+        cands.push({ e, v, k: v - Math.min(...free.map(a => dist(a, e))) / 150 });
+      }
+      cands.sort((a, b) => b.k - a.k).slice(0, 3).forEach(c => {
+        const fp = foes.reduce((s, o) => s + (dist(o, c.e) <= X.foeR ? this.power(o) : 0), 0);
+        targets.push({ type: 'hunt', e: c.e, x: c.e.x, y: c.e.y, v: c.v * clamp(W.kill, 0.6, 1.6), cap: clamp(Math.ceil(fp * 1.1 / Math.max(1, avgP)), 1, Math.min(3, free.length)), eg: 1 });
+      });
+      if (!OFF.posts) this.egPosts(team, us, free, W, KA, lead, targets);
+    },
+
+    /* ---------- 싸움 중이 아닐 때: 눈앞의 적을 쫓을 만한가? 아니면 하던 일을 한다(무시) ----------
+       하던 일(몬스터·코어)을 접고 싸웠을 때의 기대값이 음수이면 몇 초간 그 적을 무시. 이미 사거리 안이거나 나를 때린 적은 건드리지 않는다 */
+    egJudge(u) {
+      if (EG().off.judge) return;
+      const g = u.goal; if (!g || !(g.type === 'camp' || g.type === 'core' || g.type === 'join')) return;
+      if (this.coreValue(u) >= ((CONFIG.mind.chase && CONFIG.mind.chase.minVal) || 2)) return;
+      const KA = CONFIG.battle.map.core.ai, rate = this.egRate(u.team), us = this.teamUnits(u.team), reach = this.aggro(u) + 8;
+      for (const e of this.foesOf(u.team)) {
+        const d = dist(u, e); if (d > reach || d <= ((u.role && u.role.range) || 6) + 2) continue;
+        if (u.hitBy === e && this.t - u.hitT < ticks(2)) { if (u.ignore && u.ignore.e === e) u.ignore = null; continue; }
+        const f = this.egFight(u, e), net = f.p * this.egKill(u.team, e, us, [], rate, KA, u) - (1 - f.p) * this.egDeath(u, rate) - f.T * rate;
+        if (net < 0) u.ignore = { e, until: this.t + ticks(2) };
+      }
+    },
+    /* 호위가 붙은 운반자도 쫓을 만한가: 고립 여부 대신 '우리 추격조 전력 ÷ 그 운반자+곁의 적 전력'이 요구 비율을 넘는가. 요구 비율은 형세(뒤처질수록 낮음)로 움직인다 */
+    egChaseOk(team, e, us, foes, X) {
+      const mine = us.reduce((s, a) => s + (this.coreValue(a) <= X.maxOwn && dist(a, e) <= X.reach ? this.power(a) : 0), 0);
+      const theirs = foes.reduce((s, o) => s + (o === e || dist(o, e) <= X.isoR ? this.power(o) : 0), 0), R = this.egRead(team);
+      return mine >= theirs * clamp(1.25 - 0.4 * R.stance * (0.4 + 0.6 * R.lev), 0.8, 1.6);
+    }
+  });
+
+  /* ----- 기존 판단에 연결 ----- */
+  const hc0 = P.hmCampTargets;
+  P.hmCampTargets = function (team, us, free, W, KA, lead, targets) { if (hc0) hc0.apply(this, arguments); if (!this.duel) this.egTargets(team, us, free, W, KA, lead, targets); };
+
+  const hv0 = P.huntEV;                                  // 쫓을 때: 이득 = 이길 확률 × 늦지 않게 도착할 가능성 / 손해 = 질 확률 × 내가 죽는 값 (같은 점수 눈금)
+  P.huntEV = function (u, e) {
+    if (this.duel || EG().off.huntEV) return hv0.apply(this, arguments);
+    const f = this.egFight(u, e), g = gOf(u), read = clamp((g - 0.2) / 0.6, 0, 1), esc = this.foeState(e, g).esc ? 1 - HK().escCut * read : 1;
+    return { p: f.p, gain: clamp(f.p * esc / (1 + f.tArr / EG().hold), 0, 1), loss: (1 - f.p) * this.egDeath(u, this.egRate(u.team)) };
+  };
+
+  const is0 = P.interceptScore;                          // 사전 방어 길목: 내가 막아낼 확률 × 막을 가치 − 거리
+  P.interceptScore = function (u, tg, dd) {
+    if (!tg.post) return is0.apply(this, arguments);
+    if (this.coreSlots(u) >= 1) return -1e3;
+    const mp = this.power(u) + tg.mateP, pStop = 1 / (1 + Math.pow(tg.foeP / Math.max(0.05, mp), 2)), bias = u.mind ? u.mind.bias : 0;
+    return tg.v * pStop * (1 + bias) - dd / CONFIG.battle.map.core.ai.distDiv;
+  };
+
+  const gt0 = P.guardTargets;                            // 반응형 방어도 지점의 급함(남은 지점 수 · 파손도)을 곱한다
+  P.guardTargets = function (team, enemies, targets) {
+    const n0 = targets.length; gt0.apply(this, arguments);
+    if (!this.duel) for (let i = n0; i < targets.length; i++) { const t = targets[i]; if (t.type === 'guard' && t.z) t.v *= this.egCrit(team, t.z) * EG().post; }
+  };
+  const gs0 = P.guardScore;                              // 제출이 끝나기 전에 도착할 수 있는지를 문턱이 아니라 연속값으로
+  P.guardScore = function (u, tg, dd, div) {
+    if (this.duel || EG().off.guard) return gs0.apply(this, arguments);
+    const D = CONFIG.mind.guard; if (this.coreValue(u) >= 2) return -1e3;
+    const late = dd / Math.max(0.5, this.eff(u, 'spd') * TPS) - (tg.eta + CONFIG.battle.map.core.deposit.channelSec), feas = clamp(1 - Math.max(0, late) / (D.slack + 3), 0, 1);
+    if (feas <= 0) return -1e3;
+    return tg.v * 2 * this.egFight(u, tg.e).p * feas - dd / div;
+  };
+
+  const cp0 = P.campPersonal;                            // 몬스터를 잡고 제출까지 갈 시간이 남았는가: 늦은 시각에는 먼 몬스터의 값이 깎인다
+  P.campPersonal = function (u, tg, KA) {
+    const sc = cp0.apply(this, arguments); if (this.duel || this.sudden || EG().off.time) return sc;
+    return sc > 0 ? sc * this.egFeas(u, tg.x, tg.y, EG().farmSec) : sc;
+  };
+
+  const act0 = P.act;                                    // 몇 번에 한 번만 판단 (비용·떨림 방지)
+  P.act = function (u) {
+    if (!this.duel && u.team < 2 && !u.struct && u.alive && this.t >= (u.egAt || 0)) { u.egAt = this.t + ticks(0.5); this.egJudge(u); }
+    return act0.apply(this, arguments);
+  };
+})();
+
+
+/* ================================================================== */
+/* ▼▼ point (3대3·5대5 점령전 엔진 · AI) */
+/* ================================================================== */
+/* ================================================================== */
+/* point.js — 점령전(3대3 리그): 엔진 확장 + 전투 AI
+   · 규칙은 CONFIG.point (점령 속도·통제율·연장전·부활), 맵은 config.js 의 buildPointMap
+   · 올림픽(5대5)·2대2 투기장은 기존 엔진 그대로이고, 이 파일은 맵 mode === 'point' 일 때만 동작합니다
+   · AI: 고정 문턱값 없이 '지점 가치 · 교전 승산 · 회복 가치 · 재집결 가치'를 연속 점수로 비교합니다 (선수 등급 u.g · 감각 u.sn · brain 이 정확도·성향을 정함) */
+/* ================================================================== */
+(() => {
+  const TPS = 1000 / CONFIG.battle.tickMs, ticks = s => Math.max(1, Math.round(s * TPS));
+  const { dist, clamp, lerp } = Util;
+  const P = Battle.prototype, CP = () => CONFIG.point;
+  const ramp = (v, lo, hi) => clamp((v - lo) / Math.max(1e-6, hi - lo), 0, 1);
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const pOf = (a, b) => sig(CP().ai.pLog * Math.log((a + 0.05) / (b + 0.05)));      // 전력 a 가 b 를 이길 확률 (로그 비율의 시그모이드)
+  const DK = { point: '점령', engage: '교전', assist: '합류', pick: '적진 견제', pack: '회복팩', spawn: '스폰 회복', rally: '재집결' };      // 디버그 로그용 선택지 이름
+
+  /* ---------- 거리장: 지점·회복팩·스폰·우회로 첫 지점에서 각 칸까지의 걸어서 거리 ---------- */
+  function field(b, x, y) {
+    const N = b.nav, nx = N.nx, ny = N.ny, d = new Float64Array(nx * ny).fill(1e9), heap = [];
+    const cell = (px, py) => Math.max(0, Math.min(ny - 1, Math.floor(py / N.cs))) * nx + Math.max(0, Math.min(nx - 1, Math.floor(px / N.cs)));
+    let s = cell(x, y);
+    if (N.blocked[s]) { const cx = s % nx, cy = (s / nx) | 0; let done = false; for (let r = 1; r < 8 && !done; r++) for (let j = -r; j <= r && !done; j++) for (let i = -r; i <= r; i++) { const a = cx + i, c = cy + j; if (a < 0 || c < 0 || a >= nx || c >= ny) continue; if (!N.blocked[c * nx + a]) { s = c * nx + a; done = true; break; } } }
+    const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    d[s] = 0; push([0, s]);
+    while (heap.length) {
+      const [g, c] = pop(); if (g > d[c]) continue;
+      const cx = c % nx, cy = (c / nx) | 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        if (!i && !j) continue; const a = cx + i, e = cy + j; if (a < 0 || e < 0 || a >= nx || e >= ny) continue;
+        const n = e * nx + a; if (N.blocked[n]) continue; if (i && j && (N.blocked[cy * nx + a] || N.blocked[e * nx + cx])) continue;
+        const ng = g + (i && j ? 1.414 : 1); if (ng < d[n]) { d[n] = ng; push([ng, n]); }
+      }
+    }
+    return d;
+  }
+  function fd(b, f, x, y) {
+    const N = b.nav, cx = Math.max(0, Math.min(N.nx - 1, Math.floor(x / N.cs))), cy = Math.max(0, Math.min(N.ny - 1, Math.floor(y / N.cs)));
+    let v = f[cy * N.nx + cx]; if (v < 1e8) return v * N.cs;
+    for (let r = 1; r < 5; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = cx + i, c = cy + j; if (a < 0 || c < 0 || a >= N.nx || c >= N.ny) continue; const w = f[c * N.nx + a]; if (w < 1e8) return (w + r * 1.2) * N.cs; }
+    return 1e3;
+  }
+
+  Object.assign(P, {
+    /* ---------- 초기화 ---------- */
+    ptInit() {
+      const K = CP(), z = this.map.zones.find(q => q.point), W = this.cfg.arena.w;
+      this.pp = { z, owner: -1, capT: -1, prog: 0, meter: [0, 0], on: [[], []], contest: false, ot: false, otAt: 0, winner: -1, lockAt: ticks(K.lockSec), opened: false, caps: [0, 0], holdT: [0, 0], contT: 0, otT: 0, firstCap: null, lastGain: [0, 0], smp: 0, sec: 0, rate: 0 };
+      this.rec.pp = { s: [], caps: [], contest: [], wipes: [], ots: [] };
+      this.rec.wipes = this.rec.pp.wipes;
+      const F = { point: field(this, z.x, z.y), pod: this.map.pods.map(p => field(this, p.x, p.y)), spawn: [0, 1].map(t => field(this, this.axis[t].hx, this.axis[t].hy)), wp: {} };
+      (this.map.routes || []).forEach(r => [0, 1].forEach(t => { F.wp[r.id + t] = r.wp[t].map(p => field(this, p.x, p.y)); }));
+      this.pf = F; this.W = W;
+      this.ptSitAt = [-1, -1]; this.ptS = [null, null];
+      this.map.pods.forEach(p => { p.readyAt = 0; });
+    },
+    inSafe(team, x, y, pad) { const s = this.map.safe && this.map.safe[team]; pad = pad || 0; return !!s && x >= s.x - pad && x <= s.x + s.w + pad && y >= s.y - pad && y <= s.y + s.h + pad; },
+
+    /* ---------- 매 틱: 부활 · 회복팩 · 스폰 회복 · 점령 ---------- */
+    ptTick() {
+      const K = CP(), pp = this.pp, z = pp.z, M = this.map;
+      for (const u of this.units) {
+        if (u.team > 1 || u.struct) continue;
+        if (!u.alive && u.respawnAt && this.t >= u.respawnAt) { u.respawnAt = 0; this.respawn(u); }
+        else if (u.alive && this.inSafe(u.team, u.x, u.y) && u.hp < u.maxHp) this.recover(u, u.maxHp * K.safeHeal / TPS);
+      }
+      for (const p of M.pods) {
+        if (this.t < p.readyAt) continue;
+        const u = this.units.find(x => x.team < 2 && !x.struct && x.alive && !this.gone(x) && x.hp < x.maxHp * 0.97 && Math.hypot(x.x - p.x, x.y - p.y) <= 3.6);
+        if (!u) continue;
+        p.readyAt = this.t + this.sec(p.cd);
+        this.heal(u, u, u.maxHp * p.heal, '회복 장치'); this.emit({ type: 'aoe', x: p.x, y: p.y, radius: 6, color: '#34d399' }); this.emit({ type: 'pod', pod: p, unit: u });
+      }
+      for (const tm of [0, 1]) if (this.t % 10 === 3) this.ptRead(tm, true);
+      if (this.ptDbgOn()) {
+        const D = CP().debug;
+        if (!pp.dbgHead) { pp.dbgHead = true; this.ptDbg('dbgE', `<b>디버그 로그 ON</b> — 팀 요약 ${D.team}초마다 · 선택이 바뀌면 즉시 · 마지막 교전 후 ${D.stall}초 이상이면 교착으로 보고 유닛 점수를 ${D.unit}초마다 출력 (CONFIG.point.debug 로 조절)`); }
+        if (this.t % ticks(D.team) === 7) this.ptDbgTeam();
+      }
+      if (this.t % 10 === 5 && this.units.some(x => x.team < 2 && !x.struct && x.alive && this.t - (x.hitT || -1e9) < ticks(1.2))) pp.lastFight = this.t;
+      const on = [[], []];
+      for (const u of this.units) if (u.team < 2 && u.alive && !u.struct && !this.gone(u) && Math.hypot(u.x - z.x, u.y - z.y) <= z.r) { on[u.team].push(u); u.onT = (u.onT || 0) + 1; }
+      pp.on = on; pp.contest = on[0].length > 0 && on[1].length > 0;
+      if (this.t < pp.lockAt) { this.score[0] = this.score[1] = 0; this.ptSample(); return; }
+      if (!pp.opened) { pp.opened = true; this.emit({ type: 'point', phase: 'open' }); }
+      const gain = [0, 0];
+      let T = -1; if (!pp.contest) T = on[0].length ? 0 : on[1].length ? 1 : -1;
+      if (T >= 0) {
+        const k = Math.min(K.rate.length - 1, on[T].length), rate = K.rate[k] / TPS; pp.rate = K.rate[k];
+        const credit = v => on[T].forEach(u => { u.dpts = (u.dpts || 0) + v / on[T].length; });
+        if (pp.owner === T) {
+          if (pp.capT !== -1 && pp.prog > 0) { const d = Math.min(pp.prog, rate * K.revert); pp.prog -= d; credit(d); if (pp.prog <= 0) { pp.prog = 0; pp.capT = -1; } }
+        } else if (pp.capT !== T && pp.prog > 0) { const d = Math.min(pp.prog, rate * K.revert); pp.prog -= d; credit(d); if (pp.prog <= 0) { pp.prog = 0; pp.capT = -1; } }
+        else {
+          pp.capT = T; pp.prog += rate; credit(rate);
+          if (pp.prog >= 100) this.ptCapture(T);
+        }
+      } else if (!pp.contest && pp.prog > 0) { pp.prog = Math.max(0, pp.prog - K.decay / TPS); if (pp.prog <= 0) pp.capT = -1; }
+      if (pp.owner >= 0) {
+        const o = pp.owner; pp.holdT[o]++;
+        const hs = !pp.contest ? 1 : (on[o].length > on[1 - o].length ? K.holdContest : 0);   // 교착이어도 점령한 팀의 인원이 더 많으면 조금 오름
+        if (hs > 0) { const d = Math.min(100 - pp.meter[o], K.hold * hs / TPS); pp.meter[o] += d; gain[o] = d; pp.lastGain[o] += d; if (on[o].length) on[o].forEach(u => { u.dpts = (u.dpts || 0) + d / on[o].length; }); }
+      }
+      if (pp.contest) pp.contT++;
+      for (const t of [0, 1]) this.score[t] = pp.meter[t];
+      for (const t of [0, 1]) if (pp.meter[t] >= 100) {
+        const threat = on[1 - t].length > 0 || (pp.capT === 1 - t && pp.prog > 0);
+        if (threat) { if (!pp.ot) { pp.ot = true; pp.otAt = this.t; this.rec.pp.ots.push({ t: this.t, team: t }); this.emit({ type: 'point', phase: 'ot', team: t }); } }
+        else { this.ptWin(t); return; }
+      }
+      if (pp.ot) pp.otT++;
+      this.ptSample();
+      if (this.t >= ticks(K.maxSec)) {
+        const m = pp.meter, hp = [0, 1].map(i => this.units.filter(u => u.team === i && !u.struct).reduce((s, u) => s + u.hp, 0));
+        this.ptWin(Math.abs(m[0] - m[1]) > 0.5 ? (m[0] > m[1] ? 0 : 1) : pp.owner >= 0 ? pp.owner : hp[0] >= hp[1] ? 0 : 1);
+      }
+    },
+    ptCapture(T) {
+      const pp = this.pp, prev = pp.owner;
+      pp.owner = T; pp.prog = 0; pp.capT = -1; pp.caps[T]++;
+      pp.on[T].forEach(u => { u.caps = (u.caps || 0) + 1; });
+      if (pp.ot) { pp.ot = false; const o = 1 - T; pp.meter[o] = Math.min(pp.meter[o], 99); }
+      if (!pp.firstCap) pp.firstCap = { t: this.t, team: T };
+      this.rec.pp.caps.push({ t: this.t, team: T, prev, n: pp.on[T].length, m: pp.meter.map(Math.round) });
+      this.rec.flips.push({ t: this.t, team: T, why: prev < 0 ? 'first' : 'capture' });
+      this.emit({ type: 'point', phase: 'capture', team: T, first: prev < 0 });
+      this.emit({ type: 'aoe', x: pp.z.x, y: pp.z.y, radius: pp.z.r, color: CONFIG.ui.teamColors[T] });
+    },
+    ptWin(t) { this.pp.winner = t; this.score[t] = Math.max(this.score[t], this.pp.meter[t]); this.emit({ type: 'point', phase: 'win', team: t }); this.endMatch(); },
+    ptSample() {
+      const K = CP(), pp = this.pp;
+      if (this.t % ticks(K.sample) !== 0) return;
+      const n = pp.on, R = this.rec.pp;
+      R.s.push([Math.round(this.t / TPS), +pp.meter[0].toFixed(1), +pp.meter[1].toFixed(1), pp.owner, n[0].length, n[1].length, +pp.prog.toFixed(1), pp.capT, this.units.filter(u => u.team === 0 && u.alive).length, this.units.filter(u => u.team === 1 && u.alive).length]);
+      for (const t of [0, 1]) if (pp.lastGain[t] > 0) { this.rec.pts.push({ t: this.t, team: t, pts: +pp.lastGain[t].toFixed(2), why: 'hold' }); pp.lastGain[t] = 0; }
+      if (pp.contest) R.contest.push(this.t);
+    },
+    ptState() { const pp = this.pp; return pp.contest ? 'contest' : pp.ot ? 'ot' : this.t < pp.lockAt ? 'lock' : pp.capT >= 0 ? 'capturing' : pp.owner >= 0 ? 'held' : 'neutral'; },
+
+    /* ---------- 디버그 로그 (CONFIG.point.debug.on) — 전투 로그 칸에 AI 판단을 출력 ---------- */
+    ptDbgOn() { const D = CP().debug; return !!(D && D.on && this.onEvent && this.pt); },
+    ptDbg(cat, html) { this.emit({ type: 'dbg', cat, html: `<span class="lt">${(this.t / TPS).toFixed(1)}s</span> ${html}` }); },
+    ptDbgName(u) { return `<b style="color:${CONFIG.ui.teamColors[u.team]}">${(u.ch && u.ch.name) || (u.f && u.f.name) || u.id}</b>`; },
+    ptDbgTeamName(tm) { return `<b style="color:${CONFIG.ui.teamColors[tm]}">${(this.teams[tm] && this.teams[tm].name) || ('팀' + tm)}</b>`; },
+    ptDbgIdle() { const pp = this.pp; return this.t < pp.lockAt ? 0 : (this.t - (pp.lastFight || pp.lockAt || 0)) / TPS; },
+    /* 팀 상황 요약: 지점 상태 · 통제율 · 마지막 교전 후 시간 + 팀별 생존·전력·긴급도·부활 대기·유닛별 현재 선택 */
+    ptDbgTeam() {
+      const pp = this.pp, D = CP().debug, idle = this.ptDbgIdle(), stall = this.t >= pp.lockAt && idle >= D.stall;
+      const ST = { contest: '양 팀 교착', ot: '연장전', lock: '개방 전', capturing: '점령 진행', held: '점유 중', neutral: '중립' };
+      let h = `<b>[${ST[this.ptState()]}]</b> 소유 ${pp.owner < 0 ? '없음' : this.ptDbgTeamName(pp.owner)} · 점령도 ${pp.prog.toFixed(0)}%${pp.capT >= 0 ? ' (' + this.ptDbgTeamName(pp.capT) + ')' : ''} · 통제율 ${pp.meter[0].toFixed(0)}:${pp.meter[1].toFixed(0)} · 지점 위 ${pp.on[0].length}:${pp.on[1].length} · 마지막 교전 후 ${idle.toFixed(1)}s${stall ? ' <i class="crit">교착</i>' : ''} · 압박 ${this.ptTempo().toFixed(2)}`;
+      for (const tm of [0, 1]) {
+        const S = this.ptRead(tm);
+        const us = S.us.map(u => `${this.ptDbgName(u)} ${u.pd ? (DK[u.pd.k] || u.pd.k) : '-'}${u.pdK ? ' ' + ((this.t - u.pdK.since) / TPS).toFixed(0) + 's' : ''} <small>${Math.round(hpR(u) * 100)}%${Math.hypot(u.x - pp.z.x, u.y - pp.z.y) <= pp.z.r ? ' 지점' : ''}</small>`).join(' · ');
+        h += `<br>${this.ptDbgTeamName(tm)} 생존 ${S.nU} · 전력 ${S.pU.toFixed(1)} (우세 ${Math.round(S.edge * 100)}%) · 긴급 ${S.urg.toFixed(2)} · 부활 대기 ${S.dU.length ? S.dU.map(x => x.toFixed(0) + 's').join(',') : '없음'} — ${us || '전원 사망'}`;
+      }
+      this.ptDbg('dbgT', h);
+    },
+    /* 유닛 판단: 선택이 바뀔 때 즉시, 교착 중에는 일정 간격으로 — 모든 선택지의 점수와 근거 수치를 함께 출력 */
+    ptDbgDecide(u, d, c, S) {
+      const D = CP().debug, stall = this.t >= this.pp.lockAt && this.ptDbgIdle() >= D.stall, prev = u.dbgK, chg = prev !== d.k;
+      if (!chg && !(stall && this.t - (u.dbgAt || -1e9) >= ticks(D.unit))) return;
+      u.dbgK = d.k; u.dbgAt = this.t;
+      const x = d.dbg, f = v => (v == null ? '-' : v.toFixed(2));
+      let body = '';
+      if (x) {
+        const list = x.opts.slice().sort((p, q) => q[1] - p[1]).map(([k, v]) => (k === d.k ? '<b>' : '') + (DK[k] || k) + ' ' + f(v) + (k === d.k ? '</b>' : '')).join(' · ');
+        body = ` ← ${list}<br><small>승산 ${f(x.pPt)} · 지점가치 ${f(x.Vp)} · 죽음비용 ${f(x.deathCost)} · 위기 ${f(x.crisis)} · 압박 ${f(x.press)} · 모임 ${f(x.gath)} · 지점 아군 ${x.onAl} · 재집결 유지 ${x.dwell.toFixed(1)}s</small>`;
+      } else body = ' <i>(지시·강제)</i>';
+      const tg = d.hunt ? ' → ' + this.ptDbgName(d.hunt) : d.follow ? ' → ' + this.ptDbgName(d.follow) : '', kill = d.kill ? ' <i class="crit">킬각</i>' : '';
+      const me = `<small>HP ${Math.round(hpR(u) * 100)}% · 지점까지 ${c.dPt.toFixed(0)} · 근처 적 ${c.near.length} · 교전 승률 ${f(c.pWin)}</small>`;
+      this.ptDbg(chg ? 'dbgD' : 'dbgS', `${this.ptDbgName(u)} ${chg ? (prev ? (DK[prev] || prev) + ' → ' : '') : '유지 '}<b>▶ ${DK[d.k] || d.k}</b>${tg}${kill}${body}<br>${me}${stall && !chg ? ' <i class="crit">교착</i>' : ''}`);
+    }
+  });
+
+  /* ---------- 기존 엔진 함수 보정 (점령전일 때만) ---------- */
+  const wrap = (name, fn) => { const o = P[name]; P[name] = function (...a) { return this.pt ? fn.call(this, o, ...a) : o.apply(this, a); }; };
+  wrap('eff', function (o, u, k) { const v = o.call(this, u, k); return k === 'spd' ? v * CP().speed : v; });
+  wrap('ownZones', function () { return []; });
+  wrap('clockText', function () { const s = Math.floor(this.t / TPS), pp = this.pp; if (this.t < pp.lockAt) return '개방 ' + Math.ceil((pp.lockAt - this.t) / TPS); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); });
+  wrap('orderBlock', function (o, team, id, isUnit, u, arg) {
+    if (!isUnit) return null;
+    if (id === 'escort') { const a = this.units.find(x => x.id === (arg && arg.target)); if (!a || !a.alive || a === u || a.team !== team) return '호위할 아군을 고르세요.'; }
+    if (id === 'hunt') { const e = this.units.find(x => x.id === (arg && arg.target)); if (!e || !e.alive || e.team === team || e.team > 1 || this.hidden(e)) return '쫓을 적이 보이지 않습니다.'; }
+    return null;
+  });
+  wrap('forcedMission', function () { return null; });
+  wrap('blocked', function (o, u, nx, ny) { if (u.team < 2 && this.inSafe(1 - u.team, nx, ny, 1)) return true; return o.call(this, u, nx, ny); });
+  wrap('onDeath', function (o, src, t) {
+    o.call(this, src, t);
+    if (t.team > 1 || t.struct) return;
+    const K = this.rec.kills[this.rec.kills.length - 1], z = this.pp.z;
+    if (K && K.v === t.id) { K.x = Math.round(t.x); K.y = Math.round(t.y); K.pt = Math.hypot(t.x - z.x, t.y - z.y) <= z.r + 10 ? 1 : 0; K.o = this.pp.owner; K.m = this.pp.meter.map(Math.round); }
+    if (!this.units.some(a => a.team === t.team && a.alive && !a.struct)) { this.rec.pp.wipes.push({ t: this.t, team: t.team, pt: K ? K.pt : 0, o: this.pp.owner }); this.emit({ type: 'point', phase: 'wipe', team: t.team }); }
+  });
+  wrap('finish', function (o, alive) {
+    const pp = this.pp, hp = [0, 1].map(i => { const us = this.units.filter(u => u.team === i && !u.struct); return us.reduce((s, u) => s + u.hp, 0) / us.reduce((s, u) => s + u.maxHp, 0); });
+    const sc = pp.meter.map(v => Math.round(v)), units = this.units.filter(u => u.team < 2 && !u.struct).map(u => {
+      const slot = Number(u.id.split('-')[1]) || 0, md = this.teams[u.team].moods, nick = (md && md[slot] && md[slot].nick) || '';
+      return { id: u.id, team: u.team, slot, nick, ch: u.f, dmg: Math.round(u.dmg), healed: Math.round(u.healed), kills: u.kills, alive: u.alive, deaths: u.deaths, taken: Math.round(u.taken || 0), skills: u.skN || 0, ults: u.ultN || 0, caps: u.caps || 0, onT: Math.round((u.onT || 0) / TPS), dpts: +(u.dpts || 0).toFixed(1), fb: u.fbApplied || null };
+    });
+    const mv = Battle.pickMvp(units), TC = CONFIG.tactics;
+    const tac = { st: this.strat.map(s => { const x = {}; TC.team.forEach(c => { x[c.id] = s[c.id]; }); return x; }), sl: [0, 1].map(i => this.units.filter(u => u.team === i && !u.struct).sort((a, b) => (Number(a.id.split('-')[1]) || 0) - (Number(b.id.split('-')[1]) || 0)).map(u => { const x = {}; TC.categories.forEach(c => { x[c.id] = (u.tac && u.tac[c.id + 'Id']) || c.neutral; }); return x; })) };
+    return {
+      mode: 'point', tac, winner: pp.winner, hp, score: sc, scoreText: sc[0] + ':' + sc[1], mvpTeam: mv ? mv.team : -1, mvpFighter: mv ? mv.ch.id : '', mvpName: mv ? (mv.nick || mv.ch.name) : '',
+      target: 100, capTime: [0, 0], bossKills: [0, 0], sudden: false, suddenWinner: null, suddenLoser: null, ticks: this.t, timeout: this.t >= ticks(CP().maxSec), respawn: false, overtime: pp.otT > 0,
+      pt: { caps: pp.caps.slice(), hold: pp.holdT.map(v => Math.round(v / TPS)), contest: Math.round(pp.contT / TPS), ot: Math.round(pp.otT / TPS), first: pp.firstCap ? pp.firstCap.team : -1, firstAt: pp.firstCap ? Math.round(pp.firstCap.t / TPS) : -1 },
+      units, rec: this.rec
+    };
+  });
+  const mvp0 = Battle.mvpScore;
+  Battle.mvpScore = u => (CONFIG.battle.map.mode === 'point' ? u.dmg + u.healed + (u.dpts || 0) * CONFIG.point.mvpPerPoint : mvp0(u));
+
+  /* ================================================================== */
+  /* 전투 AI                                                             */
+  /* ================================================================== */
+  const gOf = u => (u.g != null ? u.g : 0.67);
+  const half = v => clamp(0.5 + 0.5 * v, 0, 1);
+  const hpR = u => u.hp / Math.max(1, u.maxHp);
+  const pw = (b, u) => b.power(u) * (0.25 + 0.75 * hpR(u));
+
+  Object.assign(P, {
+    /* 팀 상황판 (0.5초마다 갱신) */
+    ptRead(team, force) {
+      if (!force && this.ptS[team] && this.t - this.ptSitAt[team] < 5) return this.ptS[team];
+      const pp = this.pp, f = 1 - team, z = pp.z, A = CP().ai;
+      const us = this.units.filter(u => u.team === team && u.alive && !u.struct), fo = this.units.filter(u => u.team === f && u.alive && !u.struct);
+      const known = new Set(this.foesOf(team).map(e => e.id));
+      const pU = us.reduce((s, a) => s + pw(this, a), 0), pF = fo.reduce((s, e) => s + pw(this, e) * (known.has(e.id) ? 1 : 0.9), 0);
+      const dead = tm => this.units.filter(u => u.team === tm && !u.alive && !u.struct && u.respawnAt).map(u => Math.max(0, (u.respawnAt - this.t) / TPS));
+      const owner = pp.owner, mine = owner === team, foeOwn = owner === f, mM = pp.meter[team], mF = pp.meter[f];
+      const lockLeft = Math.max(0, (pp.lockAt - this.t) / TPS);
+      const onF = pp.on[f].length, onU = pp.on[team].length;
+      const foeThreat = onF > 0 || (pp.capT === f && pp.prog > 0);
+      let urg;                                          // 지금 지점이 얼마나 급한가 (0~1.4)
+      if (foeOwn) urg = A.need.take + 0.9 * ramp(mF, 10, 90) + (pp.ot ? A.need.ot - 0.35 : 0);
+      else if (owner < 0) urg = A.need.take + 0.15 * ramp(this.t, pp.lockAt - 100, pp.lockAt + 200);
+      else urg = A.need.hold + 0.5 * ramp(mM, 10, 100) + (foeThreat ? 0.3 : 0) + (pp.ot ? 0.35 : 0);
+      const S = {
+        team, f, us, fo, nU: us.length, nF: fo.length, pU, pF, edge: (pU - pF) / Math.max(1e-6, pU + pF), mine, foeOwn, owner, mM, mF, lead: mM - mF, urg, lockLeft,
+        onU, onF, foeThreat, dU: dead(team), dF: dead(f), ot: pp.ot, contest: pp.contest, prog: pp.prog, capT: pp.capT, fin: ramp(Math.max(mM, mF), 65, 100),
+        near: this.ptFoeNear(team, 34), strat: Object.assign({}, this.strat[team]), ord: this.ordNow(team)
+      };
+      if (S.ord === 'group') S.strat.stance = 'steady'; if (S.ord === 'kill') S.strat.focus = 'weak';
+      this.ptS[team] = S; this.ptSitAt[team] = this.t; return S;
+    },
+    ptFoeNear(team, r) { const z = this.pp.z; return this.foesOf(team).filter(e => !e.struct && Math.hypot(e.x - z.x, e.y - z.y) <= r + z.r); },
+
+    /* 우회로 고르기: 걸리는 시간 + 위험(길목에 보이는 적) + 팀 성향 · 임무 · 분산 */
+    ptRoute(u, S) {
+      const rt = u.rt, keep = rt && this.t < rt.until; if (keep) return rt.r;
+      const rs = this.map.routes, st = S.strat || {}, T = u.tac || {}, q = this.evQ(u), spd = Math.max(1, this.eff(u, 'spd') * TPS);
+      const foes = this.foesOf(u.team).filter(e => !e.struct), mates = this.units.filter(a => a.team === u.team && a.alive && a !== u && !a.struct);
+      let best = null, bs = -1e9;
+      for (const r of rs) {
+        const wp = r.wp[u.team], F = this.pf.wp[r.id + u.team];
+        let len = fd(this, F[0], u.x, u.y);
+        for (let i = 0; i + 1 < wp.length; i++) len += Math.hypot(wp[i + 1].x - wp[i].x, wp[i + 1].y - wp[i].y);
+        len += fd(this, this.pf.point, wp[wp.length - 1].x, wp[wp.length - 1].y);
+        let risk = 0; for (const e of foes) { const dm = Math.min(...wp.map(p => Math.hypot(p.x - e.x, p.y - e.y))); risk += Math.max(0, 1 - dm / 30) * this.power(e) * (0.4 + 0.6 * q); }
+        const myP = Math.max(0.1, this.power(u)); let sc = -len / spd * 0.09 - risk / myP * 0.35;
+        const pref = st.route || 'auto', od = S.ord; if (od === 'flankN') sc += r.id === 'N' ? 1.6 : -0.4; else if (od === 'flankS') sc += r.id === 'S' ? 1.6 : -0.4;
+        if (pref === 'center') sc += r.id === 'C' ? 0.7 : -0.2;
+        else if (pref === 'north') sc += r.id === 'N' ? 0.8 : r.id === 'C' ? 0 : -0.5;
+        else if (pref === 'south') sc += r.id === 'S' ? 0.8 : r.id === 'C' ? 0 : -0.5;
+        else if (pref === 'split') { const slot = Number(u.id.split('-')[1]) || 0; sc += (['N', 'C', 'S'][slot % 3] === r.id ? 0.9 : -0.1) - 0.3 * mates.filter(a => a.rt && a.rt.r === r.id).length; }
+        const role = T.role;
+        if (role === 'flank') sc += r.id === 'C' ? -0.5 : 0.5; else if (role === 'support' || role === 'anchor') sc += r.id === 'C' ? 0.3 : -0.1;
+        const grp = (0.2 + 0.6 * half(u.sn.t)) * (st.stance === 'steady' || st.stance === 'counter' ? 1.3 : st.stance === 'aggressive' ? 0.7 : 1);
+        sc += grp * 0.45 * mates.filter(a => a.rt && a.rt.r === r.id).length;
+        sc += (Math.random() - 0.5) * CP().ai.noise * (1.2 - q);
+        if (sc > bs) { bs = sc; best = r.id; }
+      }
+      u.rt = { r: best, until: this.t + ticks(3 + 3 * q), i: 0 }; return best;
+    },
+    ptWayTarget(u, S, pre) {
+      const pp = this.pp, z = pp.z, r = this.map.routes.find(x => x.id === this.ptRoute(u, S)), wp = r.wp[u.team], F = this.pf.point;
+      const dU = fd(this, F, u.x, u.y);
+      if (dU <= z.r + 22) return { x: z.x, y: z.y, route: true };
+      for (let i = 0; i < wp.length; i++) { const p = wp[i]; if (Math.hypot(p.x - u.x, p.y - u.y) > 9 && fd(this, F, p.x, p.y) < dU - 4) return { x: p.x, y: p.y, route: true, last: i === wp.length - 1 }; }
+      return { x: z.x, y: z.y, route: true };
+    },
+
+    /* 지점 안에서 설 자리: 보이는 적의 사거리에 덜 노출되고, 아군과 가깝고, 내 사거리에 적이 들어오는 곳 */
+    ptHoldSpot(u, c) {
+      const z = this.pp.z, foes = c.foes, R = u.role.range || 6, q = this.evQ(u), cand = [{ x: z.x, y: z.y }];
+      const n = 8 + Math.round(6 * q);
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; for (const rr of [0.45, 0.85]) cand.push({ x: z.x + Math.cos(a) * z.r * rr, y: z.y + Math.sin(a) * z.r * rr }); }
+      const mates = c.mates.filter(a => a !== u), back = !!u.role.backline || R >= 14;
+      const score = p => {
+        let ex = 0, reach = 0;
+        for (const e of foes) { const d = Math.hypot(p.x - e.x, p.y - e.y), er = (e.role.range || 6); ex += Math.max(0, 1 - d / (er + 10)) * this.foeDps(e, u); if (d <= R + 1) reach += 1; }
+        let sc = -ex * (back ? 0.045 : 0.02) * (1 - 0.7 * (c.press || 0)) + reach * (back ? 0.2 : 0.5) - 0.02 * Math.hypot(p.x - u.x, p.y - u.y);      // 교착이 길수록(press↑) 적 사거리 노출을 덜 피함
+        for (const a of mates) sc -= Math.max(0, Math.hypot(p.x - a.x, p.y - a.y) - 14) * 0.02;
+        return sc;
+      };
+      let best = null, bs = -1e9;
+      for (const p of cand) { if (!this.navFree(p.x, p.y)) continue; const sc = score(p); if (sc > bs) { bs = sc; best = p; } }      // 걸어서 닿을 수 있는 칸만 (벽 테두리 칸은 제외)
+      const prev = u.hs && this.t < u.hs.until && this.navFree(u.hs.x, u.hs.y) ? u.hs : null;
+      if (prev && best && score(prev) >= bs - 0.25) best = prev;                    // 점수 차가 작으면 자리를 유지 — 두 자리를 오가며 떠는 것 방지
+      best = best || { x: z.x, y: z.y };
+      if (!prev || prev.x !== best.x || prev.y !== best.y) u.hs = { x: best.x, y: best.y, until: this.t + ticks(1.2) };
+      return best;
+    },
+    /* 재집결 지점: 고른 우회로의 웨이포인트 중 지점에서 걸어서 rally.dist 이상 떨어진 가장 가까운 곳 (내비 자유 칸으로 보정 · 잠시 유지)
+       — 예전에는 '지점→스폰 방향 거리'로 좌표를 계산해 벽 속에 잡히는 일이 있었고, 그 자리에서 유닛이 벽을 비비며 움직이지 않았습니다 */
+    ptRallyPoint(u, S) {
+      const rid = u.rt ? u.rt.r : 'C';
+      if (u.rp && this.t < u.rp.until && u.rp.r === rid) return u.rp.p;
+      const r = this.map.routes.find(x => x.id === rid) || this.map.routes[0], wp = r.wp[u.team], D = CP().ai.rally.dist;
+      let pick = wp[0], bd = 1e9;
+      for (const p of wp) { const d = fd(this, this.pf.point, p.x, p.y); if (d >= D && d < bd) { bd = d; pick = p; } }
+      const slot = Number(u.id.split('-')[1]) || 0, a = slot * 2.1, p = this.freeSpot(pick.x + Math.cos(a) * 4, pick.y + Math.sin(a) * 4, 6);
+      u.rp = { p, r: rid, until: this.t + ticks(2.5) }; return p;
+    },
+
+    /* ---------- 개인 상황 판단 ---------- */
+    ptSense(u, enemies, allies, S) {
+      const pp = this.pp, z = pp.z, q = this.evQ(u), st = S.strat || {}, T = u.tac || {};
+      const spd = Math.max(1, this.eff(u, 'spd') * TPS);
+      let aggro = this.cfg.aggro + (st.stance === 'aggressive' ? 5 : st.stance === 'steady' ? -4 : 0) + (u.role.front && !u.role.backline ? 5 : 0) + 8 * (q - 0.5) + (T.fightId === 'engage' ? 4 : T.fightId === 'counter' ? -3 : 0);
+      const press = this.ptTempo(); aggro += 3 + 6 * press;
+      if (Math.hypot(u.x - z.x, u.y - z.y) <= z.r + 6) aggro += 6;
+      aggro = Math.max(aggro, u.role.range * 1.15);
+      const foes = enemies.filter(e => !e.struct && !this.hidden(e));
+      const near = foes.filter(e => dist(u, e) <= aggro + 8);
+      const ass = this.assess(u, enemies, allies), ratio = Math.max(1e-3, ass.ratio), pWin = pOf(1, ratio);
+      const dps = near.reduce((s, e) => s + this.foeDps(e, u) * (dist(u, e) <= (e.role.range || 6) + 12 ? 1 : 0.35), 0);
+      const ttd = u.hp / Math.max(1, dps);
+      if (T.aim == null && st.focus && st.focus !== 'auto') u.tac.aim = st.focus === 'back' ? 'back' : st.focus === 'weak' ? 'weak' : 'near';
+      const c = { press, q, spd, aggro, foes, near, ratio, pWin, ttd, mates: ass.mates, dps, st, T, dPt: fd(this, this.pf.point, u.x, u.y), onPt: Math.hypot(u.x - z.x, u.y - z.y) <= z.r };
+      c.kill = this.ptKill(u, c, S);
+      return c;
+    },
+
+    /* 킬각: 인원이 불리해도 '잡을 수 있는 적'이 있는지 따로 평가
+       · 내 딜(+궁 · 스킬)과 합류할 아군 딜로 목표를 잡는 데 걸리는 시간
+       · 목표가 아군과 떨어져 있는 정도 (고립)
+       · 다른 적이 처치 시간 안에 도달하는지 (증원 전력)
+       · 잡은 뒤 빠져나올 수 있는지 (증원 대비 내 쪽 전력 · 체력)
+       판단 정확도는 evQ(선수 등급 u.g · 감각 u.sn) 가 정합니다 — 낮은 선수는 처치 확률을 부정확하게 어림합니다. */
+    ptTempo() { const T = CP().ai.tempo || {}; return ramp((this.t - (this.pp.lastFight || this.pp.lockAt || 0)) / TPS, T.from || 5, T.to || 18); },
+    ptRoam(a) {
+      const T = a.tac || {}, h = x => half(x || 0);
+      return Math.max(0.1, 0.5 + ({ slay: 0.35, objective: 0.1, defend: -0.35 }[a.mood && a.mood.style] || 0) + 0.3 * h(a.sn.f) + 0.15 * h(a.sn.j) + (T.role === 'flank' || T.role === 'hunt' ? 0.25 : T.role === 'anchor' || T.role === 'capture' ? -0.3 : 0));
+    },
+    ptCrisis(S, f) { return clamp(0.7 * S.fin + (S.ot ? 0.5 : 0) + (!S.mine && S.capT === f ? 0.25 : 0), 0, 1); },
+    ptStyle(u, S) {
+      const id = (u.mood && u.mood.style) || 'balanced', h = x => half(x || 0), k = CP().ai.sty || 0.1;
+      const t = { objective: [h(u.sn.o), { point: 1, pack: 0.4, rally: 0.2 }, 1, 0], capture: [h(u.sn.o), { pack: 1, spawn: 0.5, point: 0.5 }, 1, 0],
+        slay: [h(u.sn.f), { engage: 1, assist: 0.6 }, 1.2, 4], defend: [h(u.sn.p), { point: S.mine ? 1 : 0.3, spawn: 0.3, pack: 0.4, engage: -0.3 }, 0.85, -3] }[id];
+      return t ? { amp: Math.min(0.14, k * (0.7 + 0.6 * t[0]) * (0.8 + 0.4 * gOf(u))), W: t[1], kill: t[2], leash: t[3] } : { amp: 0, W: {}, kill: 1, leash: 0 };
+    },
+
+    ptKill(u, c, S) {
+      if (!c.foes.length) return null;
+      const A = CP().ai, KA = A.kill || {}, win = KA.win || 3.2, q = c.q, R = u.role.range || 6;
+      const sk = this.skillsOf(u), ultOn = u.ultCd <= 0;
+      const burst = 1 + (ultOn ? (KA.ult || 0.55) : 0) + (KA.skill || 0.12) * sk.list.filter(k => !((u.cds[k.id] || 0) > 0) && u.mp >= (k.cost || 0)).length;      // 평균 딜 배율 (쿨이 돈 궁 · 쓸 수 있는 스킬)
+      const myPow = Math.max(1e-3, pw(this, u)), mates = c.mates.filter(a => a !== u && a.alive);
+      const unseen = Math.max(0, S.nF - c.foes.length), unseenPw = S.nF ? S.pF / S.nF * (KA.unseen || 0.35) * (1 - 0.5 * q) : 0;
+      let best = null, bs = 0;
+      for (const e of c.foes) {
+        const d = dist(u, e); if (d > c.aggro + 16 + 30 * c.press) continue;
+        const myDps = Math.max(1, this.foeDps(u, e)) * burst, ap = Math.max(0, d - R) / c.spd;
+        let sup = 0, supPw = 0;                                              // 처치 시간 안에 같이 칠 수 있는 아군
+        for (const a of mates) {
+          const ea = Math.max(0, dist(a, e) - (a.role.range || 6)) / Math.max(1, this.eff(a, 'spd') * TPS);
+          if (ea <= ap + 2.5) { sup += Math.max(1, this.foeDps(a, e)) * 0.7; supPw += pw(this, a); }
+        }
+        const tt = ap + e.hp / (myDps + sup);
+        let reinf = unseen * unseenPw, dn = 60;
+        for (const g of c.foes) {
+          if (g === e) continue; dn = Math.min(dn, dist(g, e));
+          const eg = Math.max(0, dist(g, e) - (g.role.range || 6)) / Math.max(1, this.eff(g, 'spd') * TPS);
+          reinf += pw(this, g) * (1 - ramp(eg, 0.5 * tt, tt + 3));          // 처치 전에 도착할수록 크게 반영
+        }
+        const iso = ramp(dn, 8, 26);
+        const rr = reinf / Math.max(1e-3, myPow + supPw * 0.8);
+        const esc = (1 - ramp(rr, 0.35, 1.6)) * (0.5 + 0.5 * hpR(u));
+        let kp = sig(3.2 * (1 - tt / win));
+        kp = clamp(kp * (1 + (Math.random() - 0.5) * 0.5 * (1 - q)), 0, 1);
+        const kv = clamp(pw(this, e) / Math.max(1e-3, S.pF), 0.1, 1);
+        const sc = kp * kv * (0.5 + 0.5 * esc) * (0.6 + 0.4 * iso);
+        if (sc > bs) { bs = sc; best = { e, kp, esc, iso, tt, kv }; }
+      }
+      return best;
+    },
+
+    /* 선택지 점수 비교 → 목표 하나를 고름 (한 번 고르면 판단 품질만큼 유지) */
+    ptDecide(u, c, S) {
+      const pp = this.pp, z = pp.z, A = CP().ai, q = c.q, T = c.T, st = c.st, team = u.team, f = 1 - team;
+      const opts = [], hp = hpR(u), ord = S.ord, role = T.role, uo = this.orderOf(u);
+      let dwell = 0;
+      const SY = this.ptStyle(u, S), press = c.press * (S.mine ? 0.75 : 1);
+      if (uo) {
+        const tg = uo.target && this.units.find(x => x.id === uo.target);
+        if (uo.id === 'capture') return { k: 'point', v: 9, forced: true };
+        if (uo.id === 'pod') { let bp = null, bd = 1e9; this.map.pods.forEach((p, i) => { const d = fd(this, this.pf.pod[i], u.x, u.y) + Math.max(0, (p.readyAt - this.t) / TPS) * c.spd * 0.6; if (d < bd) { bd = d; bp = { x: p.x, y: p.y }; } }); if (bp) return { k: 'pack', v: 9, x: bp.x, y: bp.y, forced: true }; }
+        if (uo.id === 'escort' && tg && tg.alive) return { k: 'rally', v: 9, follow: tg, forced: true };
+        if (uo.id === 'hunt' && tg && tg.alive) return { k: 'engage', v: 9, hunt: tg, forced: true };
+      }
+      const respU = Math.max(0, ...[0].concat(S.dU)), myPow = pw(this, u);
+      /* 지점에서 싸울 때의 승산: 아군(곧 도착할 아군 포함) 대 지점 주변의 적(곧 도착할 적 포함) */
+      const arr = (x, y, sp) => fd(this, this.pf.point, x, y) / Math.max(1, sp);
+      const etaMe = c.dPt / c.spd;
+      let pu = myPow, pf = 0;
+      for (const a of c.mates) if (a !== u) { const ea = arr(a.x, a.y, this.eff(a, 'spd') * TPS); if (ea <= etaMe + 4 + 6 * q) pu += pw(this, a); }
+      for (const e of this.foesOf(team)) { if (e.struct) continue; const ee = arr(e.x, e.y, this.eff(e, 'spd') * TPS); if (ee <= etaMe + 3 + 4 * q) pf += pw(this, e); }
+      /* 곧 부활해 합류할 아군·적: 양쪽 모두 '부활 대기 + 스폰→지점 이동 시간'으로 같은 기준을 적용 (예전에는 적만 더해서 아군이 죽어 있으면 승산이 항상 낮게 나왔습니다) */
+      const spT = tm => fd(this, this.pf.spawn[tm], z.x, z.y) / c.spd * 0.85, spU = spT(team), spF = spT(f);
+      const avgU = S.pU / Math.max(1, S.nU || 1), avgF = S.pF / Math.max(1, S.nF || 1);
+      for (const d of S.dU) if (d + spU <= etaMe + 4 + 6 * q) pu += avgU * 0.8;
+      for (const d of S.dF) if (d + spF <= etaMe + 3 + 4 * q) pf += avgF * 0.6 * (1 - q * 0.3);
+      const pPt = pOf(pu, Math.max(pf, 1e-3) * (1 + (1 - q) * (Math.random() - 0.5) * 0.4));
+      const onAl = S.onU - (c.onPt ? 1 : 0);
+      let Vp = S.mine ? A.need.hold + 0.65 * (S.foeThreat ? 1 : S.near.length ? 0.6 : 0.2) * (1 + 0.5 * S.fin) : S.urg;
+      if (S.ot) Vp += S.mine ? 0.5 : 0.8;
+      Vp *= 1 + 0.6 * ((u.sn.o || 0) - 0.23);
+      if (st.stance === 'aggressive') Vp *= 1.15; if (role === 'capture') Vp *= 1.25; else if (role === 'anchor') Vp *= 0.85;
+      if (ord === 'push') Vp *= 1.5; else if (ord === 'regroup') Vp *= 0.5;
+      const mf = S.mine && !S.contest && !S.foeThreat ? Math.max(0.25, 1 - 0.4 * onAl) : Math.max(0.5, 1 - 0.18 * Math.max(0, onAl));
+      const brave = clamp(1 - u.brain.retreatHp * 1.2, 0.2, 1);                 // 위험을 감수하는 정도 (brain 성향)
+      const deathCost = (0.25 + 0.04 * Math.min(10, respU + 6)) * (0.8 + 0.5 * (1 - brave)) * (S.mine ? 0.9 : 1) * (1 - 0.4 * press);
+      const lockBlock = S.lockLeft > 0 ? ramp(c.dPt / c.spd, 0, S.lockLeft) : 0;
+      const al2 = c.mates.filter(a => a !== u && a.alive), gath = al2.length ? al2.filter(a => dist(u, a) <= 16).length / al2.length : 0;
+      const crisis = this.ptCrisis(S, f) * (0.6 + 0.4 * q), objP = S.mine ? 0 : clamp(0.4 + 0.6 * S.urg, 0, 1), solo = al2.length === 0 && !S.dU.length;
+      let Upt = Vp * mf * (0.3 + 0.7 * pPt) - (1 - pPt) * deathCost * 0.6 * (1 - 0.5 * S.fin * (S.mine ? 0 : 1)) * (1 - 0.7 * crisis) * (solo ? 0.5 : 1);
+      Upt += Vp * (0.15 * crisis + (solo && !S.mine ? 0.12 : 0) + (onAl > 0 && !S.mine ? 0.08 : 0) + (!S.mine && al2.length >= 2 && gath > 0.6 ? 0.1 : 0)) * (0.7 + 0.3 * q);
+      if (Upt > 0) Upt *= 1 + 0.25 * objP;
+      Upt += Vp * 0.12 * press * (S.mine ? 0 : 1);
+      if (S.lockLeft > 0 && c.dPt / c.spd < S.lockLeft - 2) Upt *= 0.55 + 0.4 * lockBlock;      // 열리기 전에 일찍 도착: 입구 대기
+      opts.push({ k: 'point', v: Upt, pPt });
+
+      /* 교전: 가까운 적을 상대로 싸울 때의 이득 */
+      if (c.near.length) {
+        const wk = c.near.reduce((s, e) => s + (1 - e.hp / e.maxHp) * (dist(u, e) <= u.role.range + 8 ? 1 : 0.5), 0) / c.near.length;
+        const onObj = c.near.some(e => Math.hypot(e.x - z.x, e.y - z.y) <= z.r + 4) ? Vp : 0;
+        const bold = (T.fightId === 'engage' ? 0.08 : T.fightId === 'counter' ? -0.06 : 0) + (st.stance === 'aggressive' ? 0.06 : st.stance === 'steady' ? -0.05 : 0) + (T.role === 'hunt' ? 0.08 : 0) + (u.brain.ratio - 3.4) * 0.03 + 0.05 + 0.12 * press;
+        const pLoc = clamp(c.pWin + bold, 0.02, 0.98), surv = ramp(c.ttd, 0.6, 3.2 + 2.5 * brave);
+        const Ue = pLoc * (0.32 + 0.55 * wk + 0.6 * onObj) - (1 - pLoc) * deathCost * (1 - 0.4 * q * 0) * (0.5 + 0.5 * (1 - surv)) + (c.onPt ? 0.15 * Vp : 0) + 0.15 * press;
+        opts.push({ k: 'engage', v: Ue });
+      }
+      /* 킬각: pLoc 가 낮아도(인원 열세) 잡을 수 있는 적이 있으면 교전 점수에 더함 */
+      if (c.kill) {
+        const K = c.kill, onK = Math.hypot(K.e.x - z.x, K.e.y - z.y) <= z.r + 4 ? Vp : 0;
+        const gain = 0.35 + 0.6 * K.kv + 0.2 * onK, acc = 0.4 + 0.6 * clamp(q * 0.6 + gOf(u) * 0.4, 0, 1);
+        let Uk = K.kp * (0.55 + 0.45 * K.esc) * gain - K.kp * (1 - K.esc) * deathCost * 0.5 - (1 - K.kp) * (1 - K.esc) * deathCost * 0.3;
+        Uk = clamp(Uk * acc, 0, 0.9) * SY.kill * clamp(1 - (0.5 * objP + 0.3 * crisis) * (onK ? 0 : 1), 0.2, 1) * (1 + 0.5 * press);
+        if (Uk > 0.02) {
+          const eo = opts.find(o => o.k === 'engage');
+          if (eo) { eo.v += Uk; if (Uk > 0.12) { eo.hunt = K.e; eo.kill = true; } }
+          else opts.push({ k: 'engage', v: Uk, hunt: K.e, kill: true });
+        }
+      }
+
+      /* 합류(assist): 싸우는 중인 아군(시야 밖이어도)에게 가서 같이 싸움 */
+      {
+        const AS = A.assist || {}, tau = AS.tau || 7, rng = AS.range || 80;
+        let ba = null, bv = 0;
+        for (const a of c.mates) {
+          if (a === u || !a.alive || a.struct) continue;
+          const fighting = this.t - (a.hitT || -1e9) < ticks(3) || this.t - (a.fxAtk || -1e9) < ticks(2.5);
+          if (!fighting) continue;
+          const da = dist(u, a); if (da > rng) continue;
+          let pfl = 0, known = 0; for (const e of this.foesOf(team)) if (!e.struct && dist(e, a) <= 22) { pfl += pw(this, e); known++; }
+          if (!known) pfl = S.pF / Math.max(1, S.nF || 1) * 0.8;
+          let pml = pw(this, a); for (const m of c.mates) if (m !== u && m !== a && m.alive && dist(m, a) <= 14) pml += pw(this, m);
+          const pAl = pOf(pml, Math.max(pfl, 1e-3)), pTog = pOf(pml + myPow, Math.max(pfl, 1e-3));
+          const need = 0.25 + 0.5 * (1 - pAl) + 0.2 * (1 - hpR(a)), eta = da / c.spd * 1.15;
+          let v = need * (0.35 + 0.65 * pTog) / (1 + eta / tau) - (1 - pTog) * deathCost * 0.35;
+          if (c.onPt) v *= (S.contest || S.foeThreat) ? 0.45 : 1.2;
+          if (ord === 'push') v *= 0.6; else if (ord === 'regroup') v *= 0.8; if (role === 'capture') v *= 0.7;
+          if (v > bv) { bv = v; ba = a; }
+        }
+        if (ba) opts.push({ k: 'assist', v: bv, follow: ba });
+      }
+
+      {
+        const PA = A.pick || {}, on2 = c.mates.filter(a => a !== u && a.alive && Math.hypot(a.x - z.x, a.y - z.y) <= z.r), my = this.ptRoam(u);
+        const ok = !c.onPt || (on2.length >= 1 && on2.every(a => { const r = this.ptRoam(a); return my > r || (my === r && u.id > a.id); }));
+        if (ok && !(c.near.length && c.pWin < 0.4) && ((S.mine && !S.foeThreat) || press > 0.5)) {
+          const ea = this.axis[f], sa0 = this.axis[team]; let wx = lerp(z.x, ea.hx, 0.45), wy = lerp(z.y, ea.hy, 0.45), wd = 1e9;
+          for (const p of this.map.pods) { if (Math.hypot(p.x - ea.hx, p.y - ea.hy) >= Math.hypot(p.x - sa0.hx, p.y - sa0.hy)) continue; const d = Math.hypot(p.x - u.x, p.y - u.y); if (d < wd) { wd = d; wx = p.x; wy = p.y; } }
+          const eta = Math.hypot(wx - u.x, wy - u.y) / c.spd * 1.2, stay = u.pdK && u.pdK.k === 'pick' && this.t - u.pdK.last < ticks(3) ? (this.t - u.pdK.since) / TPS : 0;
+          const v = ((PA.base || 0.32) + 0.4 * press) * my * (0.7 + 0.3 * q) / (1 + eta / 25) / (1 + Math.pow(stay / (PA.stay || 8), 2)) * (S.mine ? 1 : 0.6);
+          opts.push({ k: 'pick', v, x: wx, y: wy });
+        }
+      }
+
+      /* 회복: 팩 · 스폰 방 (잃은 체력 × 가까움 ÷ 기회비용) */
+      const miss = 1 - hp;
+      if (miss > 0.05) {
+        const tau = (A.packTau + A.packTauQ * q) * clamp(u.brain.podRun / 41, 0.6, 1.8), risk = c.near.length ? 0.55 : 1, need = Math.pow(miss, 1.25) * (0.7 + 0.9 * (1 - brave)) + (c.ttd < 3 ? 0.35 * (1 - ramp(c.ttd, 0.8, 3)) : 0);
+        let bp = null, bv = 0;
+        this.map.pods.forEach((p, i) => {
+          const d = fd(this, this.pf.pod[i], u.x, u.y), eta = d / c.spd, wait = Math.max(0, (p.readyAt - this.t) / TPS - eta);
+          if (wait > 4 + 6 * q) return;
+          if (this.foesOf(team).some(e => !e.struct && Math.hypot(e.x - p.x, e.y - p.y) < 10 + (e.role.range || 6) * 0.5)) return;
+          const gain = Math.min(miss, p.heal) * (1 + (p.big ? 0.25 : 0));
+          const v = (gain * 1.4 + need * 0.45) / (1 + (eta + wait) / tau) * risk;
+          if (v > bv) { bv = v; bp = { x: p.x, y: p.y, i }; }
+        });
+        if (bp) opts.push({ k: 'pack', v: bv * (ord === 'push' ? 0.6 : 1), x: bp.x, y: bp.y, i: bp.i });
+        const sa = this.axis[team], ds = fd(this, this.pf.spawn[team], u.x, u.y), etaS = ds / c.spd;
+        if (!this.inSafe(team, u.x, u.y)) opts.push({ k: 'spawn', v: (Math.min(miss, 0.6) * 1.1 + need * 0.4) / (1 + etaS / (A.safeTau + 8 * q)) * risk * 0.85, x: sa.hx, y: sa.hy });
+        else if (miss > 0.12) opts.push({ k: 'spawn', v: (miss * 1.2 + need * 0.3) * 0.95, x: sa.hx, y: sa.hy });
+      }
+
+      /* 재집결: 지점 쪽 승산이 낮을 때 재출격하는 아군을 기다렸다 같이 들어감 */
+      {
+        const wave = S.dU.reduce((s, d) => s + Math.exp(-d / A.rally.wave), 0) / Math.max(1, S.dU.length || 1) * Math.min(1, S.dU.length);
+        const sepa = c.mates.filter(a => a !== u).length === 0 ? -0.25 : 0;     // 혼자면 기다릴 이유가 없으므로 오히려 감점 (예전엔 +0.25 라 혼자 뒤에 서 있었습니다)
+        const wait = st.stance === 'counter' ? 1.25 : st.stance === 'aggressive' ? 0.75 : 1, rg = st.regroup === 'quick' ? 1.35 : st.regroup === 'stand' ? 0.6 : 1;
+        let Ur = (1 - pPt) * Math.max(Vp, 0.4) * Math.max(0.1, 0.45 + 0.6 * wave + sepa) * wait * rg * (0.7 + 0.5 * q) * (ord === 'regroup' ? 3 : 1);
+        if (role === 'support') Ur *= 1.15;
+        const RA = A.rally || {}, patience = RA.patience || 4, maxWait = RA.maxWait || 8, pk = u.pdK && this.t - u.pdK.last < ticks(3) ? u.pdK : null;
+        dwell = pk && pk.k === 'rally' ? (this.t - pk.since) / TPS : 0;
+        /* 기다림 비용: 아군이 올 때까지의 시간 동안 상대 통제율이 오르는 손해 · 오는 아군이 실제로 있는지 · 이미 먼저 들어간 아군이 있는지 */
+        const etaHelp = S.dU.length ? Math.min(...S.dU) + spU : Infinity, allies = c.mates.filter(a => a !== u && a.alive);
+        const waitCost = (RA.cost || 0.35) * S.urg * ramp(etaHelp, 2, 14) * (S.foeOwn || S.capT === f ? 1 : 0.5);
+        Ur -= waitCost;
+        Ur *= (1 - 0.65 * gath * (dwell > 1.5 ? 1 : 0.4)) * (1 - 0.6 * crisis) * (1 - 0.5 * press);
+        if (S.dU.length && Math.min(...S.dU) <= 4 && gath < 0.6 && this.inSafe(team, u.x, u.y)) Ur *= 1.3;
+        if (!isFinite(etaHelp) && allies.length === 0) Ur *= 0.3;                  // 올 아군이 없음
+        if (onAl > 0) Ur *= 0.35;                                                  // 이미 지점에 들어간 아군이 있음
+        if (ord !== 'regroup') { Ur *= 1 / (1 + Math.pow(dwell / patience, 2)); if (dwell > maxWait) Ur *= 0.25; }   // 오래 같은 선택이면 깎음
+        opts.push({ k: 'rally', v: Ur - (S.lockLeft > 0 ? 0.2 : 0) });
+      }
+
+      for (const o of opts) o.v += SY.amp * (SY.W[o.k] || 0);
+      const ban = u.ban && this.t < u.ban.until ? u.ban.k : null;
+      const cur = u.pd && this.t < u.pd.until ? u.pd.k : null, stick = A.stick + A.stickQ * q;
+      let best = null, bs = -1e9;
+      const stale = cur === 'rally' && dwell > ((A.rally && A.rally.maxWait) || 8) && ord !== 'regroup';
+      for (const o of opts) { if (o.k === ban && opts.length > 1) continue; const s = o.v * (1 + 0.15 * (Math.random() - 0.5) * (1 - q)) + (cur === o.k && !(stale && o.k === 'rally') ? stick : 0); if (s > bs) { bs = s; best = o; } }
+      if (best && this.ptDbgOn()) best.dbg = { opts: opts.map(o => [o.k, o.v]), pPt, Vp, deathCost, crisis, press, gath, onAl, dwell, mf };
+      return best;
+    },
+
+    /* ---------- 행동 ---------- */
+    ptAct(u) {
+      if (u.team > 1 || u.struct) return;
+      if (this.stunned(u) || this.gone(u)) return;
+      const cfg = this.cfg, enemies = this.foes(u).filter(e => this.knows(u.team, e)), allies = this.friends(u);
+      const fear = u.st.find(s => s.fear);
+      if (fear) { const src = fear.src && fear.src.alive ? fear.src : (enemies.length ? enemies.reduce((a, b) => (dist(u, a) <= dist(u, b) ? a : b)) : null); if (src) this.flee(u, src); return; }
+      if (this.dodgeStep(u, enemies)) return;
+      u.cd = Math.min(u.cd + this.eff(u, 'aspd'), 1.5);
+      if (u.st.some(s => s.channel)) { u.actT = this.t; return; }
+      if (this.t - u.actT > 36) { u.forceGo = this.t + 50; u.actT = this.t; }
+      const S = this.ptRead(u.team), c = this.ptSense(u, enemies, allies, S);
+      const pm = u.pm || (u.pm = { x: u.x, y: u.y, t: this.t, n: 0 }), pk0 = u.pd && u.pd.k, z0 = this.pp.z;
+      if (Math.hypot(u.x - pm.x, u.y - pm.y) > 2.5) { pm.x = u.x; pm.y = u.y; pm.t = this.t; pm.n = 0; }
+      else if (this.t - pm.t > ticks(3.6 - 1.5 * half(u.sn.r)) && !c.near.length && S.lockLeft <= 0 && Math.hypot(u.x - z0.x, u.y - z0.y) > z0.r && !(hpR(u) < 0.98 && (pk0 === 'pack' || pk0 === 'spawn'))) {
+        pm.t = this.t; pm.n++; u.ban = { k: pk0, until: this.t + ticks(4) }; u.pd = null; u.nav = null; u.side *= -1;
+        if (this.ptDbgOn()) this.ptDbg('dbgE', `${this.ptDbgName(u)} <i class="dis">끼임 감지</i> — '${DK[pk0] || pk0 || '-'}' 선택을 4초간 금지하고 우회${pm.n >= 2 ? ' · 위치 강제 이동' : ''}`);
+        u.detour = { until: this.t + ticks(1), ang: (Math.random() < 0.5 ? 1 : -1) * (1 + Math.random() * 0.6) };
+        if (pm.n >= 2) { pm.n = 0; const fs = this.freeSpot(u.x, u.y, 8); if (Math.hypot(fs.x - u.x, fs.y - u.y) > 0.5) { const p = this.pushOut(fs.x, fs.y); u.x = p.x; u.y = p.y; } }
+      }
+      if (!u.pd || this.t >= u.pd.until || (u.hitT === this.t - 1)) {
+        const d = this.ptDecide(u, c, S); u.pd = { ...d, until: this.t + ticks(CP().ai.every * (1.2 - 0.6 * half(u.sn.r)) + 0.1) };
+        if (this.ptDbgOn()) this.ptDbgDecide(u, d, c, S);
+        if (!u.pdK || u.pdK.k !== d.k || this.t - u.pdK.last >= ticks(3)) u.pdK = { k: d.k, since: this.t, last: this.t }; else u.pdK.last = this.t;     // 같은 선택을 이어 온 시간
+        if (u.pd.k !== 'point') u.rt = u.rt && this.t < u.rt.until ? u.rt : null;
+      }
+      const dec = u.pd, sk = this.skillsOf(u), ult = sk.ult, foesNear = c.foes.filter(e => dist(u, e) <= Math.max(c.aggro, 34));
+      for (const k of [...sk.list, ult]) if (u.rc[k.id] && this.tryRecast(u, k, k === ult ? 'ult' : 'skill', enemies, allies, true)) return;
+      const lock = dec.k === 'pack' || dec.k === 'spawn';
+      const zz = this.pp.z, loose = (foesNear.some(e => Math.hypot(e.x - zz.x, e.y - zz.y) <= zz.r + 8) || (c.onPt && foesNear.length > 0)) && Math.random() < 0.3 + 0.3 * this.ptCrisis(S, 1 - u.team) + 0.3 * half(u.sn.u);
+      if (foesNear.length || allies.some(a => a.hp < a.maxHp * 0.6)) {
+        if (!this.manual[u.team] && u.ultCd <= 0 && !(this.orderOf(u) && this.orderOf(u).id === 'ultHold')) {
+          const up = this.ultPolicy(u, foesNear, allies);
+          if (up.ok && this.trySkill(u, ult, 'ult', foesNear, allies, up.strict && !loose, !(up.chain || up.now || loose))) return;
+        }
+        for (const k of sk.list) { if (lock && k.move && !c.near.length) continue; if (this.trySkill(u, k, 'skill', foesNear, allies, false, !loose)) return; }
+      }
+      this.ptMove(u, dec, c, enemies, allies, S);
+    },
+
+    ptMove(u, dec, c, enemies, allies, S) {
+      const cfg = this.cfg, z = this.pp.z, near = c.near;
+      const go = (x, y, keep) => { if (Math.abs(x - u.x) > 0.5) u.facing = x > u.x ? 1 : -1; const d = Math.hypot(x - u.x, y - u.y); if (d > (keep || 1.2)) this.stepNav(u, x, y, Math.max(0.2, d - (keep || 0))); else u.actT = this.t; };
+      const fight = () => {
+        if (!near.length) return false;
+        if (!u.target || !u.target.alive || this.hidden(u.target) || !near.includes(u.target) || --u.retarget <= 0) { u.target = this.pick(u, near, allies); u.retarget = Math.round(cfg.retargetTicks * u.brain.retargetMul); }
+        const t = u.target; if (!t) return false; const d = dist(u, t);
+        if (Math.abs(t.x - u.x) > 0.5) u.facing = t.x > u.x ? 1 : -1;
+        if (u.cd >= 1 && d <= u.role.range && !u.st.some(s => s.disarm)) { u.cd -= 1; u.fxAtk = this.t; u.actT = this.t; this.attack(u, t); return true; }
+        return false;
+      };
+      const k = dec.k;
+      if (k === 'pack' || k === 'spawn') {
+        if (c.near.length && c.near.some(e => dist(u, e) <= (e.role.range || 6) + 3) && u.role.range >= 10) fight();
+        go(dec.x, dec.y, k === 'spawn' ? 3 : 0.8); return;
+      }
+      if (k === 'pick') { if (near.length && fight()) return; go(dec.x, dec.y, 4); return; }
+      if (k === 'assist') {
+        const a = dec.follow; if (!a || !a.alive) { go(z.x, z.y); return; }
+        if (near.length && fight()) return;
+        go(a.x, a.y, Math.max(5, (u.role.range || 6) * 0.7)); return;
+      }
+      if (k === 'rally' && dec.follow) {
+        const f = dec.follow; if (near.length && fight()) return;
+        go(f.x, f.y, 6); return;
+      }
+      if (k === 'rally') {
+        const p = this.ptRallyPoint(u, S), mates = c.mates.filter(a => a !== u);
+        if (c.near.length && dist(u, c.near[0]) <= u.role.range + 4) { if (fight()) return; }
+        const cx = mates.length ? mates.reduce((s, a) => s + a.x, 0) / mates.length : p.x, cy = mates.length ? mates.reduce((s, a) => s + a.y, 0) / mates.length : p.y;
+        const tq = this.freeSpot(lerp(p.x, cx, mates.length ? 0.4 : 0), lerp(p.y, cy, mates.length ? 0.4 : 0), 6), tx = tq.x, ty = tq.y;
+        if (c.near.length && c.near.some(e => dist(u, e) <= (e.role.range || 6) + 6)) { const th = c.near.reduce((a, b) => (dist(u, a) <= dist(u, b) ? a : b)); if (hpR(u) < 0.999 || c.ratio > 1) { this.retreatMove(u, allies, c.near); return; } this.kite(u, th); return; }
+        go(tx, ty, 3); return;
+      }
+      if (k === 'engage' && (near.length || (dec.hunt && dec.hunt.alive && !this.hidden(dec.hunt)))) {
+        if (dec.hunt && dec.hunt.alive && !this.hidden(dec.hunt)) { u.target = dec.hunt; u.retarget = 10; if (!near.includes(dec.hunt)) near.push(dec.hunt); }
+        if (!u.target || !u.target.alive || this.hidden(u.target) || !near.includes(u.target) || --u.retarget <= 0) { u.target = this.pick(u, near, allies); u.retarget = Math.round(cfg.retargetTicks * u.brain.retargetMul); }
+        const t = u.target; if (!t) { go(z.x, z.y); return; }
+        const d = dist(u, t), hold = S.mine && !S.foeThreat ? 0 : 1;
+        let chase = c.pWin * (1.3 - t.hp / t.maxHp) - (Math.hypot(t.x - z.x, t.y - z.y) / (CP().ai.chase.cost * clamp(u.brain.leash / 38.7, 0.5, 2))) * (S.mine ? 0.9 : 0.5) * (1 - 0.4 * c.q);
+        let leashed = false;
+        if (!(dec.kill && t === dec.hunt) && (c.onPt || Math.hypot(u.x - z.x, u.y - z.y) <= z.r + 6) && Math.hypot(t.x - z.x, t.y - z.y) - z.r > 5 + 0.4 * u.role.range + 4 * half(u.sn.p) + this.ptStyle(u, S).leash) { chase = Math.min(chase, c.onPt ? 0.1 : -0.05); leashed = true; }
+        if (dec.kill && t === dec.hunt) chase = Math.max(chase, 0.3);      // 킬각을 본 목표는 끝까지 쫓음 (지점으로 되돌아가지 않음)
+        if (dec.kill || c.press > 0.25 || c.onPt) u.forceGo = Math.max(u.forceGo || 0, this.t + 30);
+        if (Math.abs(t.x - u.x) > 0.5) u.facing = t.x > u.x ? 1 : -1;
+        if (u.cd >= 1 && d <= u.role.range && !u.st.some(s => s.disarm)) { u.cd -= 1; u.fxAtk = this.t; u.actT = this.t; this.attack(u, t); }
+        /* 지점 위 대치 해소: chase 는 체력이 가득 찬 적에게 최대 승률×0.3 이라 문턱(0.25)을 거의 못 넘었음 → 이길 확률이 높을수록 · 교착이 길어질수록(압박) · 양 팀이 지점 위에 같이 있을수록 다가가는 쪽으로 기울임 (멀리 벗어난 목표를 쫓지 않는 leash 규칙은 그대로) */
+        else if (c.onPt && d > u.role.range && chase + (leashed ? 0 : (c.pWin - 0.5) * 0.6 + 0.5 * c.press + (S.contest ? 0.15 : 0)) < 0.25) { const sp = this.ptHoldSpot(u, c); go(sp.x, sp.y, 1.5); }
+        else if (chase < 0 && d > u.role.range + 6 && !(u.hitBy === t && this.t - u.hitT < 40)) go(z.x, z.y, 4);
+        else this.move(u, t, d, enemies, allies);
+        return;
+      }
+      /* point (기본) */
+      const wt = this.ptWayTarget(u, S);
+      if (c.onPt || Math.hypot(u.x - z.x, u.y - z.y) <= z.r + 2) {
+        if (fight()) return;
+        if (near.length && !c.onPt) { go(z.x, z.y); return; }
+        const sp = near.length || c.foes.length ? this.ptHoldSpot(u, c) : { x: z.x, y: z.y };
+        const t = near.length ? this.pick(u, near, allies) : null;
+        if (t && dist(u, t) > u.role.range + 0.5 && dist(u, t) <= u.role.range + 14 && Math.hypot(t.x - z.x, t.y - z.y) <= z.r + 4 + 0.4 * u.role.range) { u.forceGo = Math.max(u.forceGo || 0, this.t + 30); this.move(u, t, dist(u, t), enemies, allies); }
+        else go(sp.x, sp.y, 2.5);
+        return;
+      }
+      if (near.length && c.pWin > 0.35 && near.some(e => dist(u, e) <= u.role.range + 2)) { if (fight()) return; }
+      if (S.lockLeft > 0 && wt.last && c.dPt / c.spd < S.lockLeft - 1) { go(wt.x, wt.y, 6); return; }
+      go(wt.x, wt.y, wt.route ? 0 : 1);
+    }
+  });
+  wrap('act', function (o, u) { return this.ptAct(u); });
+  wrap('assign', function () { });
+  wrap('teamPlan', function () { });
+  wrap('tickOrders', function (o) { return o.call(this); });
+  wrap('stuckProbe', function () { });
 })();

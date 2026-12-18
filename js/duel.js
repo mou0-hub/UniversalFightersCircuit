@@ -24,6 +24,7 @@ if (!CONFIG.duelOfficer) { console.error('[duel] duel-officer.js 를 duel.js 보
 
 CONFIG.duel = {
   key: 'cosmic_duel_2v2_v1',
+  arena: DUEL3.arena, map: DUEL3.map,      // 2대2 전용 경기장 (config.js buildDuelMap) — 3대3/5대5 맵과 따로 씁니다
   rule: { duel: true, pure: true, healMul: 0.7, arenaScale: [0.78, 0.6], maxTicks: 2400, gap: 30, spread: 13, protect: 2.5, ultMul: 1.8, ultStart: 0.4, respawn: { base: 5, perDeath: 0, max: 5, protect: 2.5, overtime: 20 } },     // respawn = 부활제(킬 점수제 · 동점이면 연장 · perDeath 0 = 부활 시간 고정 5초) — 이 항목을 지우면 전멸전 · pure = true 면 전술·선수 성향·폼/멘탈 영향 없이 캐릭터 스킬·스탯만으로 전투(false 로 두면 AI 전술을 적용) · arenaScale = 맵 크기 비율 [가로, 세로] — 기준은 3대3 원형 맵의 정사각 크기(230×230) · 값이 클수록 넓은 맵, 시작 간격 gap/spread 도 같은 비율로 줄어듦) · maxTicks 2400 = 120초(시간 종료 시 남은 체력 비율로 승패) · ultMul 궁극기 충전 배율(1=리그와 동일) · ultStart 시작 게이지 비율 · healMul 캐릭터가 주는 치유량 배율(0.7 = 30% 감소 · 1 이면 규칙 해제 · 대전과 균열침공 공통 · 생명력 흡수 포함, 자연 회복은 제외)
   riftRule: { respawn: null, maxTicks: 7200 },                             // 균열침공 전용(대전 규칙 위에 덮어씀): respawn 없음 = 부활 없는 전멸전(한 듀오가 모두 쓰러지면 종료) · maxTicks = 시간 제한이 아니라 무한 대치 방지용 안전장치(7200틱 = 6분, 넘으면 남은 체력이 많은 쪽이 승리 · 동률이면 실패)
   ring: { start: 900, end: 3600, min: 0.35 },                              // 경기장 축소: start 틱부터 줄어들어 end 틱에 처음 반지름의 min 배가 됨 (20틱 = 1초)

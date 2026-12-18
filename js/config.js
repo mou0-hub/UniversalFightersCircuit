@@ -52,31 +52,8 @@ const Util = Object.freeze({
 /* ================================================================== */
 /* ▼▼ map-config */
 /* ================================================================== */
-/* map-config.js — 맵 상수(장애물 · 공원 · 도로 · 코어 · 구역). CONFIG 보다 먼저 로드됩니다 (원래 config.js 의 윗부분) */
+/* 맵 상수(코어 · 구역). CONFIG 보다 먼저 로드됩니다 */
 
-const MAP_W = 225, MAP_H = 150, MAP_CX = 112.5, MAP_CY = 75;
-const _rot = o => (o.t === 'c' ? { ...o, x: MAP_W - o.x, y: MAP_H - o.y } : { ...o, x: MAP_W - o.x - o.w, y: MAP_H - o.y - o.h });
-const _rotPts = pts => pts.map(p => [MAP_W - p[0], MAP_H - p[1]]);
-const _half = [
-  { t: 'r', x: 28, y: 5,  w: 3,  h: 15, z: 12 }, { t: 'r', x: 5,  y: 28, w: 15, h: 3,  z: 12 },
-  { t: 'r', x: 96, y: 4,  w: 3,  h: 10, z: 12 }, { t: 'r', x: 126, y: 4, w: 3,  h: 10, z: 12 },
-  { t: 'r', x: 4,  y: 62, w: 14, h: 3,  z: 12 }, { t: 'r', x: 4,  y: 85, w: 14, h: 3,  z: 12 },
-  { t: 'r', x: 40, y: 16, w: 14, h: 10, z: 30 }, { t: 'r', x: 92, y: 22, w: 12, h: 8,  z: 22 },
-  { t: 'r', x: 66, y: 54, w: 10, h: 10, z: 26 }, { t: 'r', x: 36, y: 88, w: 12, h: 10, z: 28 },
-  { t: 'r', x: 54, y: 96, w: 3,  h: 12, z: 10 }, { t: 'r', x: 6,  y: 100, w: 14, h: 12, z: 34 },
-  ...[18, 63, 117, 162].map(a => ({ t: 'c', x: MAP_CX + 38 * Math.cos(a * Math.PI / 180), y: MAP_CY + 38 * Math.sin(a * Math.PI / 180), r: 3, z: 22 }))
-];
-const MAP_OBSTACLES = [..._half, ..._half.map(_rot)];
-const _parkHalf = [ { x: 20, y: 44, w: 12, h: 10 }, { x: 74, y: 30, w: 14, h: 8 } ];
-const MAP_PARKS = [..._parkHalf, ..._parkHalf.map(_rot)];
-const _ringHalf = [[23, 125], [22, 100], [22, 75], [24, 40], [40, 24], [112.5, 20], [190, 20], [202, 21]];
-const MAP_ROADS = [
-  { w: 8, pts: _ringHalf }, { w: 8, pts: _rotPts(_ringHalf) },
-  { w: 6, pts: [[22, 75], [86, 75]] }, { w: 6, pts: [[203, 75], [139, 75]] },
-  { w: 6, pts: [[112.5, 20], [112.5, 49]] }, { w: 6, pts: [[112.5, 130], [112.5, 101]] },
-  { w: 6, pts: [[23, 129], [88, 93]] }, { w: 6, pts: [[202, 21], [137, 57]] },
-  { w: 6, pts: [[14, 14], [88, 57]] }, { w: 6, pts: [[211, 136], [137, 93]] }
-];
 const MAP_CORE = {
   small: { value: 1, slots: 1 },
   carryCap: 6, slowPer: 0.03, slowMax: 0.18,
@@ -84,7 +61,7 @@ const MAP_CORE = {
   mode: 'mob',                               /* 'mob' = 코어는 자연 생성되지 않고, 맵의 몬스터(camps)를 잡아야만 떨어집니다 (예전 방식은 'wave') */
   startSmall: 0, startRing: [22, 48],        /* mode 'wave' 일 때만 사용 */
   wave: { every: 8, count: 0, max: 14, finalSec: 30, finalEveryMul: 0.5 },      /* mode 'wave' 일 때만 사용 */
-  deposit: { r: 12, channelSec: 1.2, perCoreSec: 0.3, comboAt: 4, comboBonus: 1, hitKeep: 0.5 },
+  deposit: { r: 12, channelSec: 1.2, perCoreSec: 0.3, comboAt: 4, comboBonus: 1, hitKeep: 0.2 },
   goal: {      /* 팀별 제출 지점 3곳 (위·중앙·아래) — 상대 팀이 코어를 내는 곳 */
     hp: 8, hpDeep: 11,           /* 상대가 이만큼(점수 기준) 제출하면 파괴 — 위·아래 / 중앙(깊은 곳) */
     deepMul: 1.25,               /* 중앙(깊은 곳) 제출 지점에 제출할 때 점수 배율 */
@@ -116,7 +93,7 @@ const MAP_CORE = {
     join: 0.7, joinMin: 14, joinRef: 70, hold: 6, holdBonus: 0.5, assassinHunt: 0.3, backPrey: 0.8,
     scoutV: 1.1, bossCarryPen: 0.6,   /* scoutV 코어를 못 찾을 때 구역 순회 가치 · bossCarryPen 코어 든 선수의 보스 개입 감점(코어 가치당) */
     searchMax: 6000,                  /* 목표 조합 탐색 예산 — 인원이 많을수록 선수당 후보 목표 수가 자동으로 줄어듭니다 (3대3 은 전부 · 5대5 는 5개) */
-    goal: { brk: 0.8, heal: 0.6, lane: 0.5, laneFocus: 0.45, laneOff: 0.25, laneBoth: 0.2, breakGate: 0.9, deepPref: 0.7, finishPref: 1.1 },      /* 제출 지점 판단: 파괴 직전 지점 가중 · 다친 선수가 내 제출 지점으로 회복하러 갈 때 가중 · 적 길(둔화) 통과 비용 가중 */
+    goal: { brk: 0.8, heal: 0.6, lane: 0.5, laneFocus: 0.45, laneOff: 0.25, laneBoth: 0.2 },      /* 제출 지점 판단: 파괴 직전 지점 가중 · 다친 선수가 내 제출 지점으로 회복하러 갈 때 가중 · 적 길(둔화) 통과 비용 가중 */
     camp: {                           /* 몬스터 사냥 판단 (전부 상황 계산의 가중치 — 값이 아니라 '얼마나 반영하나') */
       easeLo: 0.25, easeHi: 1.3,      /* 수월함(내 전력 ÷ 몬스터 전력) 반영 범위 */
       powMul: 1.6, selfMul: 0.2,      /* 몬스터를 실제보다 얼마나 세게 보나 · 내 전력이 수월함을 얼마나 올려 주나 */
@@ -130,81 +107,97 @@ const MAP_CORE = {
     }
   }
 };
-const _freeSpot = (x, y) => {
-  const hit = (px, py) => MAP_OBSTACLES.some(o => (o.t === 'c' ? Math.hypot(px - o.x, py - o.y) < o.r + 3 : px > o.x - 3 && px < o.x + o.w + 3 && py > o.y - 3 && py < o.y + o.h + 3));
-  if (!hit(x, y)) return { x, y };
-  for (let r = 1; r < 60; r++) for (let a = 0; a < 24; a++) { const px = x + r * Math.cos(a * Math.PI / 12), py = y + r * Math.sin(a * Math.PI / 12); if (!hit(px, py)) return { x: px, y: py }; }
-  return { x, y };
-};
-const _depN = _freeSpot(112.5, 30), _depS = { x: MAP_W - _depN.x, y: MAP_H - _depN.y };
-const MAP_ZONES = [
-  { id: 'pit', name: '중앙 보스 구덩이', x: MAP_CX, y: MAP_CY, r: 26, hub: true },
-  { id: 'depN', name: '제출 지점 북', x: _depN.x, y: _depN.y, r: MAP_CORE.deposit.r, deposit: true },
-  { id: 'depS', name: '제출 지점 남', x: _depS.x, y: _depS.y, r: MAP_CORE.deposit.r, deposit: true }
-];
 
-/* ================================================================== */
-/* 원형 맵 생성기 — buildRingMap(지름, 팀 인원)   (포켓몬 유나이티드식 골 구역)
-   · 팀마다 제출 지점 3곳(위·중앙·아래)을 가집니다. 상대 팀이 코어를 제출하는 곳이 '내 제출 지점'입니다 (자기 제출 지점에는 낼 수 없음)
-   · 내 제출 지점 안에서는 우리 팀 체력이 계속 회복되고, 우리 본진(태어나는 곳)에서 제출 지점까지 이어진 길 안의 적은 느려집니다 (core.goal)
-   · 상대가 제출 지점에 일정량(zone.hp) 제출하면 그 지점은 파괴되어 회복·둔화 효과가 사라지고 더는 제출할 수 없습니다 (마지막 한 곳은 파괴되지 않음)
-   · 맵 위·아래 가운데에는 중형 몬스터, 본진 앞과 위·아래 길목에는 작은 몬스터 · 길을 따라 끊어진 벽과 덤불을 배치합니다
-   · 3대3 리그는 아래 CONFIG.battle 이, 5대5 올림픽은 olympics.js 가 이 함수를 불러 씁니다 */
-function buildRingMap(D, n) {
+
+
+/* 2대2 투기장 전용 맵 데이터 — buildDuelMap(지름)
+   2대2는 3대3/5대5 점령전 맵과 따로 이 경기장 데이터를 씁니다. (제출 지점은 투기장 룰의 회복·길 둔화 판정에만 쓰이고, 코어·몬스터·보스·장애물은 없습니다) */
+function buildDuelMap(D) {
   const C = D / 2, R = C - 2, rad = a => a * Math.PI / 180, Kc = MAP_CORE, G = Kc.goal;
-  const P = (a, r) => ({ x: +(C + Math.cos(rad(a)) * r * R).toFixed(1), y: +(C + Math.sin(rad(a)) * r * R).toFixed(1) });      // 각도(0=오른쪽·90=아래) · 반지름 비율
-  const goal = (id, name, p, base, deep) => ({ id, name, x: p.x, y: p.y, r: Kc.deposit.r, deposit: true, base, mul: deep ? G.deepMul : 1, hp: deep ? G.hpDeep : G.hp, gate: !!deep });      // gate: 메인 지점 (위·아래 지점이 깨져야 열림)
-  const zones = [{ id: 'pit', name: '중앙 보스 구덩이', x: C, y: C, r: 26, hub: true },
-    goal('gW_n', '왼쪽 위 제출 지점', P(225, 0.64), 0), goal('gW_m', '왼쪽 중앙 제출 지점', P(180, 0.74), 0, true), goal('gW_s', '왼쪽 아래 제출 지점', P(135, 0.64), 0),
-    goal('gE_n', '오른쪽 위 제출 지점', P(315, 0.64), 1), goal('gE_m', '오른쪽 중앙 제출 지점', P(0, 0.74), 1, true), goal('gE_s', '오른쪽 아래 제출 지점', P(45, 0.64), 1)];
-  const spawn = side => ({ pts: Array.from({ length: n }, (_, i) => { const p = P(side ? 0 : 180, 0.90); return [+(p.x + (side ? -1 : 1) * (i % 2) * 5).toFixed(1), +(p.y + (i - (n - 1) / 2) * 7).toFixed(1)]; }) });
-  const camps = []; const add = (def, p) => camps.push({ id: 'c' + (camps.length + 1), def, x: p.x, y: p.y });
-  [180, 0].forEach(a => { for (let i = 0; i < n; i++) add('small', P(a + (i - (n - 1) / 2) * (64 / Math.max(2, n - 1)), 0.50)); });      // 본진 앞 작은 몬스터
-  const m = Math.max(2, n - 1);
-  [270, 90].forEach(a => { for (let i = 0; i < m; i++) add('small', P(a + (i - (m - 1) / 2) * 34, 0.52)); });                           // 위·아래 길목 작은 몬스터
-  [270, 90].forEach(a => { const k = n >= 5 ? 2 : 1; for (let i = 0; i < k; i++) add('mid', P(a + (k === 1 ? 0 : (i ? 8 : -8)), 0.80)); });      // 위·아래 가운데 중형 몬스터
-  const obstacles = [], parks = [];
-  for (let k = 0; k < 8; k++) { const p = P(22.5 + 45 * k, 0.40); obstacles.push({ t: 'c', x: p.x, y: p.y, r: 3.5, z: 26 }); }          // 구덩이를 둘러싼 기둥
-  const free = (x, y) => camps.every(c => Math.hypot(c.x - x, c.y - y) > 8) && zones.every(z => !z.deposit || Math.hypot(z.x - x, z.y - y) > z.r + 4.2) && [0, 1].every(s => { const h = P(s ? 0 : 180, 0.90); return Math.hypot(h.x - x, h.y - y) > 16; }) && Math.hypot(x - C, y - C) > 30;
-  const wall = (a, b, off, s0, s1, step) => {      // 길(a→b) 옆의 막힌 벽: 기둥을 겹치게 이어 세웁니다 (s0~s1 = a 에서 잰 거리, b 를 넘겨 지점 옆까지 감쌀 수 있음)
-    const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy * off, ny = ux * off;
-    for (let s = s0; s <= s1; s += step) { const x = +(a.x + ux * s + nx).toFixed(1), y = +(a.y + uy * s + ny).toFixed(1); if (free(x, y) && Math.hypot(x - C, y - C) < R - 6) obstacles.push({ t: 'c', x, y, r: 3.6, z: 16 }); }
-  };
-  const bush = (a, b, t, off, w, h) => { const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, x = a.x + (b.x - a.x) * t - uy * off, y = a.y + (b.y - a.y) * t + ux * off; if (free(x, y)) parks.push({ x: +(x - w / 2).toFixed(1), y: +(y - h / 2).toFixed(1), w, h }); };
-  const laneW = G.laneW, lanes = [{ w: 8, pts: Array.from({ length: 41 }, (_, i) => { const p = P(i * 9, 0.84); return [p.x, p.y]; }) }, { w: 6, pts: [[P(180, 0.74).x, C], [P(0, 0.74).x, C]] }];
-  [0, 1].forEach(s => {      // 팀별 본진 → 제출 지점 길 (위·중앙·아래)
-    const H = P(s ? 0 : 180, 0.90), gs = zones.filter(z => z.base === s);
-    gs.forEach(z => {
-      lanes.push({ w: 6, pts: [[H.x, H.y], [z.x, z.y]] });
-      const L = Math.hypot(z.x - H.x, z.y - H.y), off = z.r + 5;
-      if (!z.gate) {      // 위·아래 지점: 길 양옆을 막고, 지점 옆(바깥)까지 이어 사방에서 못 들어오게 함 — 정면(중앙 쪽)만 열려 있음
-        wall(H, z, off, L * 0.30, L + 14, 6.6); wall(H, z, -off, L * 0.30, L + 14, 6.6);
-        bush(H, z, 0.5, off + 9, 12, 8); bush(H, z, 0.5, -(off + 9), 12, 8);
-      } else {            // 메인 지점: 정면(중앙 쪽)을 가리는 방패벽 — 정면으로는 못 오고 위·아래 옆으로 돌아서 와야 함
-        const dir = z.x < C ? 1 : -1, wx = +(z.x + dir * (z.r + 8)).toFixed(1);
-        obstacles.push({ t: 'r', x: +(wx - 1.5).toFixed(1), y: +(z.y - z.r - 2).toFixed(1), w: 3, h: +(2 * z.r + 4).toFixed(1), z: 16 });
-        wall(H, z, off, 0, L + 6, 6.6); wall(H, z, -off, 0, L + 6, 6.6);      // 본진 쪽 옆면도 막음
-      }
-    });
-  });
-  [270, 90].forEach(a => {      // 위·아래 가운데: 중형 몬스터 양옆으로 끊어진 벽과 덤불
-    const c = P(a, 0.80), up = a === 270 ? -1 : 1;
-    [-1, 1].forEach(s => { const x = +(c.x + s * 24).toFixed(1), y = +(c.y + up * 7).toFixed(1); obstacles.push({ t: 'r', x: x - 8, y: y - 1.5, w: 16, h: 3, z: 12 }); const bx = c.x + s * 42, by = c.y + up * 14; if (free(bx, by)) parks.push({ x: +(bx - 7).toFixed(1), y: +(by - 4).toFixed(1), w: 14, h: 8 }); });
-  });
-  const pods = [225, 315, 45, 135].map(a => ({ ...P(a, 0.90), heal: 0.4, cd: 20, big: true })).concat([200, 340, 20, 160].map(a => ({ ...P(a, 0.62), heal: 0.3, cd: 20 })));
+  const P = (a, r) => ({ x: +(C + Math.cos(rad(a)) * r * R).toFixed(1), y: +(C + Math.sin(rad(a)) * r * R).toFixed(1) });
+  const goal = (id, name, p, base, deep) => ({ id, name, x: p.x, y: p.y, r: Kc.deposit.r, deposit: true, base, mul: deep ? G.deepMul : 1, hp: deep ? G.hpDeep : G.hp, gate: !!deep });
+  const zones = [{ id: 'pit', name: '중앙', x: C, y: C, r: 26, hub: true },
+    goal('gW_n', '왼쪽 위', P(225, 0.64), 0), goal('gW_m', '왼쪽 중앙', P(180, 0.74), 0, true), goal('gW_s', '왼쪽 아래', P(135, 0.64), 0),
+    goal('gE_n', '오른쪽 위', P(315, 0.64), 1), goal('gE_m', '오른쪽 중앙', P(0, 0.74), 1, true), goal('gE_s', '오른쪽 아래', P(45, 0.64), 1)];
+  const spawn = side => ({ pts: [0, 1].map(i => { const p = P(side ? 0 : 180, 0.90); return [+(p.x + (side ? -1 : 1) * (i % 2) * 5).toFixed(1), +(p.y + (i - 0.5) * 7).toFixed(1)]; }) });
   return {
     arena: { w: D, h: D },
     map: {
-      killPoints: 0, acePoints: 0, shape: 'circle', core: MAP_CORE,
+      killPoints: 0, acePoints: 0, shape: 'circle', core: Kc,
       bonus: { first: 0, cap: 0, shut: 0, shutAt: 3 },
-      sudden: { hpRatio: 1, maxTicks: 1500, protect: 3, pressSec: 30, kinds: ['playoff', 'msi', 'worlds'] },
-      spawns: [spawn(0), spawn(1)], zones, lanes, jungles: [], parks, obstacles, pods, camps,
-      bosses: [{ kind: 'mid', def: 'golem', at: 40, warn: 8, hpMul: 1 }, { kind: 'late', def: 'titan', after: 40, warn: 8, hpMul: 1 }],
-      lairs: [{ x: C, y: C }]
+      sudden: { hpRatio: 1, maxTicks: 1500, protect: 3, pressSec: 30, kinds: [] },
+      spawns: [spawn(0), spawn(1)], zones, lanes: [], jungles: [], parks: [], obstacles: [], pods: [], camps: [], bosses: [], lairs: [{ x: C, y: C }]
     }
   };
 }
-const RING3 = buildRingMap(230, 3);
+const DUEL3 = buildDuelMap(230);
+
+/* ================================================================== */
+/* 점령전 맵 생성기 — buildPointMap(가로, 세로) */
+function buildPointMap(W, H) {
+  const Cx = W / 2, Cy = H / 2, r1 = v => +v.toFixed(1);
+  const Q = {
+    pt: { r: 26 },
+    room: { x0: 8, x1: 40, y0: 58, door: 12, side: [16, 36] },
+    plaza: { R: 50, gateW: 26, gateD: 20 },
+    rocks: [[44, 50, 56, 50], [76, 50, 96, 50], [76, 50, 76, 70], [100, 12, 100, 30]],
+    barriers: [[56, 70, 56, 80], [90, 80, 90, 88], [80, 34, 92, 34], [120, 80, 120, 88]],      // (점령 지점 안쪽 대각선 벽 [135, 81, 143, 73] 제거)
+    pillars: [[128, 66], [62, 30], [110, 40]],
+    big: [[84, 20]], small: [[50, 66], [100, 58]],
+    routes: { N: [[66, 56], [84, 42], [102, 54]], S: null, C: [[56, 88], [82, 88]] }
+  };
+  const R = Q.room, P = Q.plaza, obstacles = [], seen = new Set();
+  const put = (o, key) => { if (seen.has(key)) return; seen.add(key); obstacles.push(o); };
+  const sg = (x1, y1, x2, y2, w, z, st) => {
+    const o = { t: 'p', x1: r1(x1), y1: r1(y1), x2: r1(x2), y2: r1(y2), w, z, st };
+    o.x = r1((x1 + x2) / 2); o.y = r1((y1 + y2) / 2); o.x0 = r1(Math.min(x1, x2) - w / 2); o.x1b = r1(Math.max(x1, x2) + w / 2); o.y0 = r1(Math.min(y1, y2) - w / 2); o.y1b = r1(Math.max(y1, y2) + w / 2);
+    put(o, 'p' + [[o.x1, o.y1], [o.x2, o.y2]].map(p => p.join(':')).sort().join('|'));
+  };
+  const quad = f => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([mx, my]) => f(v => (mx ? W - v : v), v => (my ? H - v : v)));
+  quad((X, Y) => {
+    sg(X(R.x0), Y(R.y0), X(R.side[0]), Y(R.y0), 5.5, 22, 'rock'); sg(X(R.side[1]), Y(R.y0), X(R.x1), Y(R.y0), 5.5, 22, 'rock');
+    sg(X(R.x1), Y(R.y0), X(R.x1), Y(Cy - R.door), 5.5, 22, 'rock'); sg(X(R.x0), Y(R.y0), X(R.x0), Y(Cy), 5.5, 22, 'rock');
+    Q.rocks.forEach(([a, b, c, d]) => sg(X(a), Y(b), X(c), Y(d), 5.5, 22, 'rock'));
+    Q.barriers.forEach(([a, b, c, d]) => sg(X(a), Y(b), X(c), Y(d), 3.5, 12, 'barrier'));
+    Q.pillars.forEach(([a, b]) => put({ t: 'c', x: r1(X(a)), y: r1(Y(b)), r: 3.6, z: 18 }, 'c' + r1(X(a)) + ',' + r1(Y(b))));
+  });
+  /* 팔각 광장 벽 (왼쪽 위 1/4: 서쪽 문 기둥 · 북서 대각선 문 · 북쪽 벽) */
+  {
+    const ang = d => d * Math.PI / 180, V = d => [Cx + P.R * Math.cos(ang(d)), Cy + P.R * Math.sin(ang(d))];
+    const v202 = V(202.5), v247 = V(247.5), ap = P.R * Math.cos(ang(22.5));
+    const L = Math.hypot(v247[0] - v202[0], v247[1] - v202[1]), ux = (v247[0] - v202[0]) / L, uy = (v247[1] - v202[1]) / L, stub = (L - P.gateD) / 2;
+    const draws = [
+      [v202[0], v202[1], v202[0], Cy - P.gateW / 2],                                   // 서쪽 큰 문 기둥
+      [v202[0], v202[1], v202[0] + ux * stub, v202[1] + uy * stub],                     // 북서 문 아래쪽 벽
+      [v247[0] - ux * stub, v247[1] - uy * stub, v247[0], v247[1]],                     // 북서 문 위쪽 벽
+      [v247[0], v247[1], Cx, v247[1]]                                                   // 북쪽 벽(절반)
+    ];
+    quad((X, Y) => draws.forEach(([a, b, c, d]) => sg(X(a), Y(b), X(c), Y(d), 5.5, 22, 'rock')));
+  }
+  const pods = [], addPod = (a, b, heal, cd, big) => [0, 1].forEach(mx => [0, 1].forEach(my => { const p = { x: r1(mx ? W - a : a), y: r1(my ? H - b : b), heal, cd }; if (big) p.big = true; if (!pods.some(q => q.x === p.x && q.y === p.y)) pods.push(p); }));
+  Q.big.forEach(([a, b]) => addPod(a, b, 0.4, 14, true)); Q.small.forEach(([a, b]) => addPod(a, b, 0.22, 9, false));
+  const spawn = side => ({ pts: [[r1(side ? W - 26 : 26), Cy - 9], [r1(side ? W - 22 : 22), Cy], [r1(side ? W - 26 : 26), Cy + 9]], by: { 5: [[26, -18], [23, -9], [22, 0], [23, 9], [26, 18]].map(([x, d]) => [r1(side ? W - x : x), Cy + d]) } });
+  const safe = [{ x: R.x0, y: R.y0, w: R.x1 - R.x0, h: H - 2 * R.y0 }, { x: W - R.x1, y: R.y0, w: R.x1 - R.x0, h: H - 2 * R.y0 }];
+  const flip = pts => pts.map(p => ({ x: r1(W - p[0]), y: p[1] })), pl = pts => pts.map(p => ({ x: p[0], y: p[1] }));
+  const mirY = pts => pts.map(p => [p[0], H - p[1]]);
+  Q.routes.S = mirY(Q.routes.N);
+  const routes = [['N', '위 우회로'], ['S', '아래 우회로'], ['C', '정면']].map(([id, name]) => ({ id, name, wp: [pl(Q.routes[id]), flip(Q.routes[id])] }));
+  const lane = pts => ({ w: 8, pts }), L = Q.routes;
+  const mx = pts => pts.map(p => [r1(W - p[0]), p[1]]), my = pts => pts.map(p => [p[0], r1(H - p[1])]);
+  const LN = [[26, R.y0 - 2], [30, 34], [60, 40], [84, 42], [102, 54], [Cx - 18, Cy - 26]];       // 스폰 옆문 → 북쪽 거리 → 광장 북서문
+  const lanes = [{ w: 12, pts: [[40, Cy], [W - 40, Cy]] }, lane(LN), lane(mx(LN)), lane(my(LN)), lane(my(mx(LN))), lane([[66, 52], [66, 76]]), lane(my([[66, 52], [66, 76]])), lane(mx([[66, 52], [66, 76]])), lane(my(mx([[66, 52], [66, 76]])))];
+  return {
+    arena: { w: W, h: H },
+    map: {
+      mode: 'point', shape: 'rect', killPoints: 0, acePoints: 0, core: MAP_CORE, dead: [], parks: [], jungles: [], camps: [], bosses: [], lairs: [],
+      bonus: { first: 0, cap: 0, shut: 0, shutAt: 3 }, sudden: { hpRatio: 1, maxTicks: 1500, protect: 3, pressSec: 30, kinds: [] },
+      spawns: [spawn(0), spawn(1)], safe,
+      zones: [{ id: 'point', name: '점령 지점', x: Cx, y: Cy, r: Q.pt.r, point: true }],
+      lanes: lanes, obstacles, pods, routes
+    }
+  };
+}
+const POINT3 = buildPointMap(300, 176);
 
 
 /* ================================================================== */
@@ -282,17 +275,16 @@ CONFIG.draft = {
 CONFIG.tactics = {
   maxLevel: 7,
   roles: [],
-  pre: {
-    level: 4,
-    team: ['engage', 'zone', 'formation', 'deposit', 'boss', 'ultT'],
-    slot: ['mission', 'entry', 'pos', 'act', 'fight', 'aim', 'ult'],
-  },
+  pre: { level: 4, team: ['stance', 'zone', 'deposit', 'boss'],
+  slot: ['job', 'fight']},
   stances: {
-    balanced: { post: 1,    kill: 1,    boss: 1,    pod: 1,    core: 1,    aggro: 0 },
-    collect:  { post: 0.95, kill: 0.92, boss: 0.92, pod: 1.1,  core: 1.15, aggro: -1 },
+    balanced: { post: 1,    kill: 1,    boss: 1,    pod: 1,    core: 1,    aggro: 0,  d: { engage: 'balanced',   form: 'auto',  zone: 'center', boss: 'smart',   campOwn: 1,   campFoe: 1 } },
+    raid:     { post: 0.9,  kill: 1.1,  boss: 0.95, pod: 0.95, core: 0.95, aggro: 2,  d: { engage: 'aggressive', form: 'split', zone: 'press',  boss: 'steal',   campOwn: 0.9, campFoe: 1.5 } },
+    collect:  { post: 0.95, kill: 0.92, boss: 0.92, pod: 1.1,  core: 1.15, aggro: -1, d: { engage: 'careful',    form: 'auto',  zone: 'center', boss: 'smart',   campOwn: 1.3, campFoe: 0.6 } },
+    brawl:    { post: 0.9,  kill: 1.1,  boss: 1.2,  pod: 1.05, core: 0.93, aggro: 2,  d: { engage: 'balanced',   form: 'group', zone: 'center', boss: 'contest', campOwn: 1,   campFoe: 1 } },
+    defend:   { post: 1.2,  kill: 0.92, boss: 0.85, pod: 1.1,  core: 1,    aggro: -2, d: { engage: 'careful',    form: 'auto',  zone: 'home',   boss: 'yield',   campOwn: 1.1, campFoe: 0.4 } },
     slay:     { post: 0.9,  kill: 1.2,  boss: 0.95, pod: 0.95, core: 0.92, aggro: 4 },
-    boss:     { post: 0.92, kill: 0.93, boss: 1.2,  pod: 1.12, core: 0.93, aggro: 0 },
-    defend:   { post: 1.2,  kill: 0.92, boss: 0.85, pod: 1.1,  core: 1,    aggro: -2 }
+    boss:     { post: 0.92, kill: 0.93, boss: 1.2,  pod: 1.12, core: 0.93, aggro: 0 }
   },
   axes: {
     engage: {
@@ -315,19 +307,13 @@ CONFIG.tactics = {
       duo:   { duo: 1 },
       group: { bond: 0.25,  ccap: 3, crowd: 0.1 }
     },
-    deposit: {
-      early: {}, normal: {}, full: {},
-      break:  { timing: 'normal', goal: 'break' },
-      deep:   { timing: 'full',   goal: 'deep' },
-      finish: { timing: 'early',  goal: 'finish' }
-    },
+    deposit: { early: {}, normal: {}, full: {} },
     boss: {
       yield:   { boss: 0.85 },
       smart:   {},
       steal:   { boss: 1 },
       contest: { boss: 1.12 }
-    },
-    ultT: { normal: {}, burst: {}, save: {}, clutch: {} }
+    }
   },
   adj: {
     bank:        { kill: 0.9,  post: 1.1,  aggro: -2 },
@@ -343,7 +329,7 @@ CONFIG.tactics = {
     lowHp:       { kill: 0.9,  aggro: -2 },
     limit:       { kill: [0.75, 1.3], post: [0.75, 1.4], boss: [0.6, 1.4], core: [0.7, 1.4], pod: [0.8, 1.4], aggro: [-6, 10] }
   },
-  categories: [
+  internal: [
     { id: 'mission', name: '주 활동 성향', neutral: 'free', options: [
       { id: 'free',   name: '자유',     desc: '정해 둔 주 활동 없이 상황에 맞춰 움직입니다.' },
       { id: 'collect', name: '코어 수집', desc: '코어 줍기를 먼저 챙기는 편입니다. 코어를 찾아 멀리까지 나가는 대신 교전 합류는 늦습니다.' },
@@ -381,44 +367,64 @@ CONFIG.tactics = {
       { id: 'save',   name: '한타·보스', desc: '적이 모였거나 보스 근처, 아군 위급할 때만 씁니다.' },
       { id: 'clutch', name: '위기 아낌', desc: '아군 체력이 위험할 때까지 아끼다 씁니다.' } ] }
   ],
+  jobs: {
+    farm:   { mission: 'collect' },
+    score:  { mission: 'collect', scorer: 1 },
+    hunt:   { mission: 'hunt', aim: 'carry' },
+    escort: { mission: 'escort', fight: 'support' },
+    fight:  { mission: 'free', fight: 'coop' }
+  },
+  fights: {
+    counter: { entry: 'late' },
+    normal:  {},
+    engage:  { entry: 'first', act: 'rush' }
+  },
+  power: 0.571,
+  slotPresets: [
+    { id: 'jungle',  name: '정글 파머',   job: 'farm',   fight: 'normal' },
+    { id: 'scorer',  name: '스코어러',    job: 'score',  fight: 'counter' },
+    { id: 'assassin', name: '스피드 암살', job: 'hunt',   fight: 'engage' },
+    { id: 'front',   name: '앞라인',      job: 'fight',  fight: 'engage' },
+    { id: 'support', name: '서포 호위',   job: 'escort', fight: 'counter' },
+    { id: 'dealer',  name: '후열 딜',     job: 'fight',  fight: 'counter' }
+  ],
+  categories: [
+    { id: 'job', name: '임무', neutral: 'auto', options: [
+      { id: 'auto',   name: '자동',   desc: '정해 둔 임무 없이 상황에 맞춰 움직입니다.' },
+      { id: 'farm',   name: '파머',   desc: '몬스터·코어 확보에 집중합니다. 교전 합류는 늦지만 코어 수급이 안정적입니다.' },
+      { id: 'score',  name: '운반',   desc: '코어를 모아 제출하는 일을 맡습니다. 제출 기준이 빨라지고 호위가 붙습니다.' },
+      { id: 'hunt',   name: '사냥꾼', desc: '코어를 든 적과 화력이 높은 적을 먼저 쫓습니다. 위험도 함께 커집니다.' },
+      { id: 'escort', name: '호위',   desc: '코어를 든 아군 곁에서 함께 움직이며 지켜줍니다.' },
+      { id: 'fight',  name: '전방',   desc: '아군과 함께 교전과 보스전을 받아냅니다.' } ] },
+    { id: 'fight', name: '교전 태도', neutral: 'normal', options: [
+      { id: 'counter', name: '받아치기',  desc: '아군이 닿는 범위에서 상대가 먼저 열게 하고 늦게 합류합니다.' },
+      { id: 'normal',  name: '보통',     desc: '상황에 맞춰 교전합니다.' },
+      { id: 'engage',  name: '먼저 열기', desc: '아군보다 먼저 붙어 교전을 엽니다. 이동속도는 오르고 방어력은 내려갑니다.' } ] }
+  ],
   team: [
-    { id: 'engage', group: '전투 성향', name: '교전 성향', neutral: 'balanced', options: [
-      { id: 'avoid',      name: '회피', desc: '싸움을 가급적 피하고 코어에 집중합니다. 손실은 적지만 킬과 압박이 줄어듭니다.' },
-      { id: 'careful',    name: '신중', desc: '유리할 때만 교전을 엽니다. 안정적인 대신 기회를 놓치기도 합니다.' },
-      { id: 'balanced',   name: '균형', desc: '교전과 코어 수집을 고르게 봅니다.' },
-      { id: 'aggressive', name: '적극', desc: '교전을 먼저 열고 추격합니다. 킬이 늘지만 손실 위험도 커집니다.' },
-      { id: 'allout',     name: '맹공', desc: '끝까지 몰아붙입니다. 킬과 데스가 함께 늘고 점수 쌓는 템포는 늦어집니다.' } ] },
-    { id: 'zone', group: '전투 성향', name: '라인 운영', neutral: 'center', options: [
-      { id: 'home',   name: '수비 위주', desc: '우리 제출 지점 근처에서 움직입니다. 압박받는 지점을 지키고 지점 안에서 체력이 회복되지만 먼 코어는 늦게 닿습니다.' },
-      { id: 'center', name: '균형',     desc: '위·아래 라인을 가리지 않고 상황에 맞춰 움직입니다.' },
-      { id: 'press',  name: '양쪽 압박', desc: '위·아래 적 제출 지점을 함께 노립니다. 적 길(둔화)을 지나야 하고 우리 진영이 비기 쉽습니다.' },
-      { id: 'top',    name: '위 압박',  desc: '위쪽 적 제출 지점에 제출을 몰아 부수고 중앙 지점을 먼저 엽니다. 아래쪽은 상대적으로 비웁니다.' },
-      { id: 'bottom', name: '아래 압박', desc: '아래쪽 적 제출 지점에 제출을 몰아 부수고 중앙 지점을 먼저 엽니다. 위쪽은 상대적으로 비웁니다.' } ] },
-    { id: 'formation', group: '전투 성향', name: '진형', neutral: 'auto', options: [
-      { id: 'split', name: '분산', desc: '셋이 넓게 흩어져 코어를 찾습니다. 수집은 빠르지만 고립되기 쉽습니다.' },
-      { id: 'auto',  name: '자동', desc: '코어 가치에 따라 자연스럽게 나뉩니다.' },
-      { id: 'duo',   name: '짝',   desc: '가장 가까운 아군 2명이 함께 움직이고 나머지 1명은 따로 움직입니다.' },
-      { id: 'group', name: '집결', desc: '셋이 함께 움직입니다. 교전은 강하지만 코어 수집 범위가 좁아집니다.' } ] },
-    { id: 'deposit', group: '운영', name: '제출 운영', neutral: 'normal', options: [
-      { id: 'early',  name: '수시', desc: '코어를 1~2개 모으면 바로 제출합니다. 점수는 빨리 쌓이지만 오가는 시간이 늘어납니다.' },
-      { id: 'normal', name: '보통', desc: '슬롯이 절반쯤 차면 제출하러 갑니다.' },
-      { id: 'full',   name: '가득', desc: '슬롯이 가득 차거나 주변이 안전할 때 제출합니다. 안전하지만 점수가 늦게 반영됩니다.' },
-      { id: 'break',  name: '파괴 우선', desc: '위·아래 지점을 먼저 부숴 중앙(깊은 곳) 지점을 엽니다. 중앙이 닫혀 있는 동안 위·아래 제출을 우선합니다.' },
-      { id: 'deep',   name: '깊은 곳 직행', desc: '중앙 지점이 열리면 ×1.25 배율을 노려 그쪽으로 모아서 제출합니다. 열리기 전에는 보통처럼 움직입니다.' },
-      { id: 'finish', name: '마무리 집중', desc: '파괴 직전인 지점을 먼저 마무리합니다. 지점이 깨지면 상대의 회복·둔화가 사라집니다.' } ] },
-    { id: 'boss', group: '운영', name: '보스 태도', neutral: 'smart', options: [
+    { id: 'stance', ui: true, group: '팀 전술', name: '기조', neutral: 'balanced', options: [
+      { id: 'balanced', name: '균형',     desc: '한쪽으로 치우치지 않고 상황에 맞춰 움직입니다.' },
+      { id: 'raid',     name: '침투',     desc: '상대 쪽 캠프를 점령하고 운반하는 적을 끊습니다. 우리 쪽이 비기 쉽고 파밍 팀에 강합니다.' },
+      { id: 'collect',  name: '파밍',     desc: '우리 쪽 캠프를 안정적으로 수급하고 모아서 냅니다. 교전은 피하며 한타 팀에 강합니다.' },
+      { id: 'brawl',    name: '한타',     desc: '중앙과 보스에 뭉쳐 싸웁니다. 교전과 보스전이 강하고 수비반격 팀에 강합니다.' },
+      { id: 'defend',   name: '수비반격', desc: '내 지점을 지키고 회복하며 길목에서 운반자를 요격합니다. 침투 팀에 강합니다.' },
+      { id: 'slay',     name: '사냥', internal: true, desc: '' },
+      { id: 'boss',     name: '보스', internal: true, desc: '' } ] },
+    { id: 'zone', ui: true, group: '팀 전술', name: '라인', neutral: 'center', options: [
+      { id: 'center', name: '자동',     desc: '기조와 상황에 맞춰 위·아래 라인을 고릅니다.' },
+      { id: 'top',    name: '위 집중',  desc: '위쪽 적 제출 지점에 제출을 몰아 부수고 중앙 지점을 먼저 엽니다. 아래쪽은 비웁니다.' },
+      { id: 'bottom', name: '아래 집중', desc: '아래쪽 적 제출 지점에 제출을 몰아 부수고 중앙 지점을 먼저 엽니다. 위쪽은 비웁니다.' },
+      { id: 'press',  name: '양쪽 분산', desc: '위·아래 적 제출 지점을 함께 노립니다. 적 길(둔화)을 지나야 하고 우리 진영이 비기 쉽습니다.' },
+      { id: 'home',   name: '수비', internal: true, desc: '' } ] },
+    { id: 'deposit', ui: true, group: '팀 전술', name: '제출', neutral: 'normal', options: [
+      { id: 'early',  name: '빨리',   desc: '코어를 1~2개 모으면 바로 제출합니다. 점수는 빨리 쌓이지만 오가는 시간이 늘어납니다.' },
+      { id: 'normal', name: '보통',   desc: '슬롯이 절반쯤 차면 제출하러 갑니다.' },
+      { id: 'full',   name: '모아서', desc: '슬롯이 가득 차거나 주변이 안전할 때 제출합니다. 안전하지만 점수가 늦게 반영됩니다.' } ] },
+    { id: 'boss', ui: true, group: '팀 전술', name: '보스', neutral: 'smart', options: [
+      { id: 'smart',   name: '자동',     desc: '기조를 따라 합류할지 기다릴지 정합니다.' },
       { id: 'yield',   name: '양보',     desc: '보스 비중을 낮추고 코어에 집중합니다. 이득이 크면 합류합니다.' },
-      { id: 'smart',   name: '상황 판단', desc: '점수와 위치를 보고 합류할지 기다릴지 정합니다.' },
-      { id: 'steal',   name: '스틸',     desc: '보스 구덩이 가장자리에서 기다리다 체력이 깎이면 끼어듭니다.' },
-      { id: 'contest', name: '적극',     desc: '보스가 나오면 먼저 달려듭니다. 보스전 부담이 커집니다.' } ] },
-    { id: 'ultT', group: '운영', name: '궁 운용', neutral: 'normal', options: [
-      { id: 'normal', name: '효율',        desc: '개인 궁 설정이 우선이고, 없으면 효율 좋은 타이밍에 씁니다.' },
-      { id: 'burst',  name: '즉시',        desc: '쿨이 오면 빨리 쓰도록 느슨한 조건을 씁니다.' },
-      { id: 'save',   name: '한타/보스 보존', desc: '큰 교전·보스 타이밍까지 궁을 아낍니다.' },
-      { id: 'clutch', name: '위기',        desc: '아군이 위험할 때 쓰기 쉽게 맞춥니다.' } ] },
-    /* 내부용(플레이어 UI 미노출): 경기 중 지시·상황 프로필 호환 */
-    { id: 'stance', group: '내부', name: '내부 성향', neutral: 'balanced', options: [
-      { id: 'balanced', name: '균형', desc: '' }, { id: 'collect', name: '수집', desc: '' }, { id: 'slay', name: '사냥', desc: '' }, { id: 'boss', name: '보스', desc: '' }, { id: 'defend', name: '수비', desc: '' } ] },
+      { id: 'steal',   name: '가로채기', desc: '보스 구덩이 가장자리에서 기다리다 체력이 깎이면 끼어듭니다.' },
+      { id: 'contest', name: '경합',     desc: '보스가 나오면 먼저 달려듭니다. 보스전 부담이 커집니다.' } ] },
     { id: 'retreat', group: '내부', name: '내부 열세 대응', neutral: 'careful', options: [
       { id: 'careful', name: '신중', desc: '' }, { id: 'brave', name: '강행', desc: '' } ] }
   ],
@@ -440,6 +446,67 @@ CONFIG.tactics = {
 };
 
 
+/* ---------- 점령전 전술 (3대3 리그 · 5대5 올림픽 공통) ---------- */
+
+CONFIG.tactics = Object.assign({}, CONFIG.tactics, {
+  pre: { level: 4, team: ['stance', 'route', 'regroup', 'focus'], slot: ['job', 'fight'] },
+  stances: { balanced: { aggro: 0 }, aggressive: { aggro: 4 }, steady: { aggro: -3 }, counter: { aggro: -1 } },
+  internal: CONFIG.tactics.internal.concat([
+    { id: 'role', name: '점령 임무', neutral: 'free', options: [{ id: 'free', name: '자유', desc: '' }, { id: 'capture', name: '점령', desc: '' }, { id: 'flank', name: '측면', desc: '' }, { id: 'anchor', name: '거점', desc: '' }, { id: 'support', name: '지원', desc: '' }, { id: 'hunt', name: '사냥', desc: '' }] }
+  ]),
+  jobs: {
+    capture: { role: 'capture', pos: 'front' },
+    flank:   { role: 'flank', entry: 'flank', aim: 'back' },
+    anchor:  { role: 'anchor', pos: 'cover' },
+    support: { role: 'support', fight: 'support', entry: 'support' },
+    hunt:    { role: 'hunt', aim: 'weak' }
+  },
+  fights: { counter: { entry: 'late' }, normal: {}, engage: { entry: 'first', act: 'rush' } },
+  slotPresets: [
+    { id: 'front',    name: '앞라인',      job: 'capture', fight: 'engage' },
+    { id: 'assassin', name: '측면 침투',   job: 'flank',   fight: 'engage' },
+    { id: 'dealer',   name: '후열 딜',     job: 'anchor',  fight: 'counter' },
+    { id: 'support',  name: '서포터',      job: 'support', fight: 'counter' },
+    { id: 'hunter',   name: '사냥꾼',      job: 'hunt',    fight: 'normal' }
+  ],
+  categories: [
+    { id: 'job', name: '임무', neutral: 'auto', options: [
+      { id: 'auto',    name: '자동',   desc: '상황에 맞춰 움직입니다.' },
+      { id: 'capture', name: '점령',   desc: '지점 위에서 버팁니다.' },
+      { id: 'flank',   name: '측면',   desc: '우회로로 돌아 후열을 노립니다.' },
+      { id: 'anchor',  name: '거점',   desc: '지점 가장자리 엄폐에서 딜합니다.' },
+      { id: 'support', name: '지원',   desc: '아군 곁에서 돕습니다.' },
+      { id: 'hunt',    name: '사냥',   desc: '약한 적을 먼저 노립니다.' } ] },
+    { id: 'fight', name: '교전 태도', neutral: 'normal', options: [
+      { id: 'counter', name: '받아치기',  desc: '상대가 열면 합류합니다.' },
+      { id: 'normal',  name: '보통',     desc: '상황에 맞춥니다.' },
+      { id: 'engage',  name: '먼저 열기', desc: '먼저 붙습니다. 방어력↓ 속도↑' } ] }
+  ],
+  team: [
+    { id: 'stance', ui: true, group: '팀 전술', name: '기조', neutral: 'balanced', options: [
+      { id: 'balanced',   name: '균형', desc: '상황에 맞춥니다.' },
+      { id: 'aggressive', name: '공세', desc: '일찍 들어가 교전을 받아들입니다.' },
+      { id: 'steady',     name: '안정', desc: '모여서 유리할 때 싸웁니다.' },
+      { id: 'counter',    name: '반격', desc: '물러났다 재출격과 함께 되받습니다.' } ] },
+    { id: 'route', ui: true, group: '팀 전술', name: '진입로', neutral: 'auto', options: [
+      { id: 'auto',   name: '자동',     desc: '적 위치를 보고 고릅니다.' },
+      { id: 'center', name: '정면',     desc: '중앙 홀로 모여 진입합니다.' },
+      { id: 'north',  name: '위 우회',  desc: '위쪽 우회로를 씁니다.' },
+      { id: 'south',  name: '아래 우회', desc: '아래쪽 우회로를 씁니다.' },
+      { id: 'split',  name: '분산',     desc: '선수마다 다른 길로 갑니다.' } ] },
+    { id: 'regroup', ui: true, group: '팀 전술', name: '재정비', neutral: 'normal', options: [
+      { id: 'normal', name: '보통',     desc: '불리하면 재출격을 기다립니다.' },
+      { id: 'quick',  name: '빠른 후퇴', desc: '일찍 물러나 재집결합니다.' },
+      { id: 'stand',  name: '끝까지',   desc: '지점에서 끝까지 버팁니다.' } ] },
+    { id: 'focus', ui: true, group: '팀 전술', name: '집중', neutral: 'auto', options: [
+      { id: 'auto',  name: '자동',     desc: '선수 판단에 맡깁니다.' },
+      { id: 'back',  name: '후방 딜러', desc: '뒤쪽 딜러를 먼저 노립니다.' },
+      { id: 'front', name: '전열',     desc: '가까운 적부터 처리합니다.' },
+      { id: 'weak',  name: '마무리',   desc: '체력 낮은 적을 끊습니다.' } ] }
+  ]
+});
+
+
 /* ================================================================== */
 /* ▼▼ report-scout-config */
 /* ================================================================== */
@@ -448,26 +515,22 @@ CONFIG.tactics = {
 CONFIG.report = {
   /* AI 전술 보정: 새 실제 전투 minGames 경기 중 패배 minLosses 이상이고, 어떤 패인이 패배의 share 이상이면 그 패인의 첫 일치 규칙을 적용 (한 번에 최대 max 항목) */
   adapt: { on: true, minGames: 5, minLosses: 3, share: 0.4, max: 2, rules: [
-    { cause: 'boss',     axis: 'boss',      from: ['yield'],                to: 'smart' },
-    { cause: 'boss',     axis: 'boss',      from: ['smart', 'contest'],     to: 'steal' },
-    { cause: 'carry',    axis: 'deposit',   from: ['full', 'normal'],       to: 'early' },
-    { cause: 'carry',    axis: 'formation', from: ['split'],                to: 'auto' },
-    { cause: 'deposit',  axis: 'deposit',   from: ['full'],                 to: 'normal' },
-    { cause: 'deposit',  axis: 'deposit',   from: ['normal'],               to: 'early' },
-    { cause: 'solo',     axis: 'formation', from: ['split', 'auto'],        to: 'group' },
-    { cause: 'solo',     axis: 'engage',    from: ['aggressive', 'allout'], to: 'balanced' },
-    { cause: 'collapse', axis: 'boss',      from: ['yield'],                to: 'smart' },
-    { cause: 'kills',    axis: 'engage',    from: ['aggressive', 'allout'], to: 'balanced' },
-    { cause: 'kills',    axis: 'formation', from: ['split', 'auto'],        to: 'duo' },
-    { cause: 'collapse', axis: 'zone',      from: ['press', 'top', 'bottom'], to: 'center' },
-    { cause: 'collapse', axis: 'deposit',   from: ['full'],                 to: 'normal' },
-    { cause: 'sudden',   axis: 'ultT',      from: ['normal', 'burst'],      to: 'save' },
-    { cause: 'deaths',   axis: 'zone',      from: ['press', 'top', 'bottom'], to: 'center' },
-    { cause: 'deaths',   axis: 'engage',    from: ['allout'],               to: 'aggressive' },
-    { cause: 'brk',      axis: 'deposit',   from: ['early', 'normal', 'full'], to: 'break' },
-    { cause: 'brk',      axis: 'zone',      from: ['center', 'home'],       to: 'press' },
-    { cause: 'camp',     axis: 'formation', from: ['group'],                to: 'auto' },
-    { cause: 'camp',     axis: 'formation', from: ['duo', 'auto'],          to: 'split' }
+    { cause: 'kills',    axis: 'stance',  from: ['aggressive'],           to: 'balanced' },
+    { cause: 'kills',    axis: 'stance',  from: ['balanced'],             to: 'steady' },
+    { cause: 'solo',     axis: 'route',   from: ['split', 'north', 'south'], to: 'center' },
+    { cause: 'solo',     axis: 'stance',  from: ['aggressive'],           to: 'steady' },
+    { cause: 'hold',     axis: 'stance',  from: ['steady', 'counter'],    to: 'balanced' },
+    { cause: 'hold',     axis: 'stance',  from: ['balanced'],             to: 'aggressive' },
+    { cause: 'first',    axis: 'route',   from: ['auto', 'north', 'south', 'split'], to: 'center' },
+    { cause: 'first',    axis: 'stance',  from: ['counter'],              to: 'balanced' },
+    { cause: 'wipe',     axis: 'regroup', from: ['stand'],                to: 'normal' },
+    { cause: 'wipe',     axis: 'regroup', from: ['normal'],               to: 'quick' },
+    { cause: 'wipe',     axis: 'stance',  from: ['aggressive'],           to: 'balanced' },
+    { cause: 'collapse', axis: 'regroup', from: ['stand'],                to: 'normal' },
+    { cause: 'collapse', axis: 'stance',  from: ['aggressive'],           to: 'steady' },
+    { cause: 'ot',       axis: 'stance',  from: ['counter'],              to: 'balanced' },
+    { cause: 'ot',       axis: 'regroup', from: ['quick'],                to: 'normal' },
+    { cause: 'deaths',   axis: 'route',   from: ['split', 'north', 'south'], to: 'center' }
   ] },
   photo: { dir: 'img/analyst/', ext: 'png', gif: 'gif', gifMs: 6000,   /* 분석관 사진 한 폴더: AnalystLast1.png(최근 경기) · AnalystScout1.png(다음 상대 팝업 포함) · AnalystAll1.png(전체·시즌별) … count = 종류별 준비한 장수 · 누르면 같은 번호 .gif 가 gifMs(ms) 동안 나왔다가 png 로 복귀 */
     last: { prefix: 'AnalystLast', count: 1 }, scout: { prefix: 'AnalystScout', count: 1 }, all: { prefix: 'AnalystAll', count: 1 },
@@ -482,52 +545,36 @@ CONFIG.scout = {
     lines: ['상대 데이터 정리해 뒀습니다. 천천히 보세요.', '조정 제안은 참고만 하세요. 최종 판단은 감독님 몫입니다.', '상대의 예상 운영 방식부터 확인해 보세요.', '밴 추천도 놓치지 마세요. 의외로 승부가 갈립니다.', '표본이 적으면 예측이 빗나갈 수 있습니다. 그건 감안해 주세요.'] },
   risk: { mental: 65, form: 45, trouble: 60, slack: 60 },
   margin: 0.35, prior: 8, dataK: 3, scale: { gap: 12, skill: 10 },
-  conflicts: [[['engage', 'allout'], ['zone', 'home']], [['engage', 'allout'], ['deposit', 'full']], [['engage', 'careful'], ['zone', 'press']], [['engage', 'avoid'], ['boss', 'contest']]],
+  conflicts: [[['stance', 'steady'], ['route', 'split']], [['stance', 'counter'], ['regroup', 'stand']], [['stance', 'aggressive'], ['regroup', 'quick']]],
   model: {
-    engage: {
-      avoid:      { _: -0.9, adv: -1.0, tiltMy: 0.6, oppAggro: 0.2, lvF: 0.2 },
-      careful:    { _: 0.05, adv: -0.6, oppAggro: 0.5, tiltMy: 0.6, eJudge: -0.2, eFight: -0.3, myBack: 0.4, oppAsn: 0.3, lvF: 0.15 },
+    stance: {
       balanced:   { _: 0.25 },
-      aggressive: { _: -0.35, adv: 0.9, oppAggro: -0.5, eFight: 0.5, eReact: 0.3, eClutch: 0.2, eJudge: 0.2, myAsn: 0.4, myFront: 0.3, oppBack: 0.35, tiltOpp: 0.5, tiltMy: -0.7 },
-      allout:     { _: -1.0, adv: 1.0, oppAggro: -0.8, eFight: 0.4, eReact: 0.2, oppBack: 0.3, tiltOpp: 0.4, tiltMy: -1.0 }
+      aggressive: { _: -0.3, adv: 0.8, oppAggro: -0.3, eFight: 0.4, eReact: 0.3, myAsn: 0.4, oppBack: 0.35, tiltOpp: 0.4, tiltMy: -0.6 },
+      steady:     { _: 0.1, adv: -0.5, oppAggro: 0.5, eTeam: 0.4, myBack: 0.4, tiltMy: 0.4, eJudge: 0.2 },
+      counter:    { _: -0.1, adv: -0.6, oppAggro: 0.6, oppPress: 0.4, myBack: 0.3, eReact: 0.3, eClutch: 0.3, tiltMy: 0.3 }
     },
-    zone: {
-      home:   { _: -0.1, adv: -0.5, oppPress: 0.6, oppAsn: 0.3, myBack: 0.4, tiltMy: 0.3, eTeam: -0.2 },
-      center: { _: 0.2 },
-      press:  { _: -0.35, adv: 0.6, oppPress: -0.5, eTeam: 0.3, myAsn: 0.4, oppBack: 0.2, tiltMy: -0.4, rng: 0.2 },
-      top:    { _: -0.3, adv: 0.5, oppPress: -0.3, eTeam: 0.3, ePosn: 0.2, tiltMy: -0.3 },
-      bottom: { _: -0.3, adv: 0.5, oppPress: -0.3, eTeam: 0.3, ePosn: 0.2, tiltMy: -0.3 }
+    route: {
+      auto:   { _: 0.2 },
+      center: { _: 0.05, eTeam: 0.4, oppSplit: 0.4, myFront: 0.3 },
+      north:  { _: -0.3, ePosn: 0.3, myAsn: 0.4, oppBack: 0.2, eReact: 0.2, tiltMy: -0.3, oppSplit: -0.3 },
+      south:  { _: -0.3, ePosn: 0.3, myAsn: 0.4, oppBack: 0.2, eReact: 0.2, tiltMy: -0.3, oppSplit: -0.3 },
+      split:  { _: -0.25, adv: 0.5, myAsn: 0.5, oppBack: 0.4, ePosn: 0.3, eTeam: 0.2, tiltMy: -0.4 }
     },
-    formation: {
-      split: { _: -0.4, adv: 0.3, eJudge: 0.5, ePosn: 0.4, eObj: 0.4, oppAsn: -0.8, oppAggro: -0.5, tiltMy: -0.3, myAsn: 0.2 },
-      auto:  { _: 0.2 },
-      duo:   { _: 0.05, oppAsn: 0.5, oppAggro: 0.2, eTeam: 0.1 },
-      group: { _: -0.05, adv: -0.5, oppAsn: 0.4, oppAggro: 0.4, oppSplit: 0.5, eTeam: 0.5, myBack: 0.3, tiltMy: 0.2, eObj: -0.3 }
-    },
-    deposit: {
-      early:  { _: 0, adv: -0.3, oppAggro: 0.4, oppAsn: 0.4, oppPress: 0.4, tiltMy: 0.3, eObj: -0.3, eJudge: -0.2 },
+    regroup: {
       normal: { _: 0.2 },
-      full:   { _: -0.2, adv: 0.4, oppAggro: -0.6, oppPress: -0.5, oppAsn: -0.4, eJudge: 0.4, ePosn: 0.3, eObj: 0.4 },
-      break:  { _: -0.25, adv: 0.3, eObj: 0.5, eJudge: 0.3, oppAggro: -0.3 },
-      deep:   { _: -0.35, adv: 0.5, eObj: 0.5, ePosn: 0.3, oppAggro: -0.4, oppPress: -0.3 },
-      finish: { _: -0.25, adv: 0.2, eObj: 0.4, eReact: 0.3, eJudge: 0.3 }
+      quick:  { _: 0, adv: -0.4, oppAggro: 0.4, eJudge: 0.3, myBack: 0.3, tiltMy: 0.3 },
+      stand:  { _: -0.2, adv: 0.7, eFight: 0.4, eClutch: 0.3, myFront: 0.4, tiltMy: -0.5 }
     },
-    boss: {
-      yield:   { _: -0.1, adv: -0.6, oppBoss: 0.5, tiltMy: 0.4, myBack: 0.2, eTeam: -0.4, eJudge: -0.2 },
-      smart:   { _: 0.25, eJudge: 0.4, eReact: 0.3, oppBoss: 0.3 },
-      steal:   { _: -0.2, adv: 0.1, oppBoss: 0.7, eReact: 0.5, eJudge: 0.3, eFight: 0.3, myAsn: 0.3 },
-      contest: { _: -0.35, adv: 0.9, oppBoss: -0.8, eTeam: 0.5, eFight: 0.4, eUlt: 0.2, myFront: 0.4, tiltMy: -0.5 }
-    },
-    ultT: {
-      normal: { _: 0.25 },
-      burst:  { _: -0.2, adv: 0.4, myAsn: 0.3, oppBack: 0.3, eUlt: 0.3, tiltOpp: 0.2, oppAsn: -0.2 },
-      save:   { _: 0, adv: -0.2, eTeam: 0.5, eJudge: 0.3, oppBoss: 0.5, oppAggro: 0.3 },
-      clutch: { _: -0.1, adv: -0.4, eClutch: 0.3, myBack: 0.5, oppAsn: 0.6, oppAggro: 0.4, tiltMy: 0.3 }
+    focus: {
+      auto:  { _: 0.2 },
+      back:  { _: -0.05, oppBack: 0.6, myAsn: 0.4, eAim: 0.4, eFight: 0.2 },
+      front: { _: 0, oppFront: -0.3, eTeam: 0.3, myFront: 0.2 },
+      weak:  { _: 0, eFight: 0.5, eAim: 0.2, eJudge: 0.2 }
     }
   },
   feat: {
-    adv: ['전력이 평균 {v} 앞섬', '전력이 평균 {v} 뒤짐'], oppAggro: ['상대가 교전을 일찍 여는 성향', '상대가 교전에 신중한 성향'], oppPress: ['상대가 우리 진영까지 올라오는 편', '상대가 자기 진영에서 버티는 편'],
-    oppSplit: ['상대가 흩어져 움직이는 편', '상대가 뭉쳐 다니는 편'], oppEarly: ['상대가 코어를 일찍 제출하는 편', '상대가 코어를 가득 채워 제출하는 편'], oppBoss: ['상대가 보스에 적극적', '상대가 보스를 양보하는 편'],
+    adv: ['전력이 평균 {v} 앞섬', '전력이 평균 {v} 뒤짐'], oppAggro: ['상대가 교전을 일찍 여는 성향', '상대가 교전에 신중한 성향'], oppPress: ['상대가 지점을 일찍 선점하는 편', '상대가 물러나서 받아치는 편'],
+    oppSplit: ['상대가 흩어져 움직이는 편', '상대가 뭉쳐 다니는 편'], oppEarly: ['상대가 일찍 물러나 재정비하는 편', '상대가 지점에서 끝까지 버티는 편'],
     oppAsn: ['상대에 암살자형이 있어 후열이 위험', '상대에 암살자형이 없어 후방이 비교적 안전'], oppBack: ['상대 후열 딜러가 많아 파고들 틈이 있음', '상대 후열이 적어 정면 싸움 중심'], oppFront: ['상대 전열이 두터움', '상대 전열이 얇음'],
     myAsn: ['우리에게 침투형 파이터가 있음', '우리에게 침투형 파이터가 없음'], myBack: ['우리 후열 비중이 높아 보호가 필요', '우리 후열이 적어 기동이 자유로움'], myFront: ['우리 전열이 탄탄함', '우리 전열이 얇음'],
     rng: ['우리 쪽 사거리가 더 김', '상대 쪽 사거리가 더 김'], eAim: ['스킬샷 정확도가 {v} 앞섬', '스킬샷 정확도가 {v} 뒤짐'], eJudge: ['판단력이 {v} 앞섬', '판단력이 {v} 뒤짐'], eFight: ['교전 마무리 능력이 {v} 앞섬', '교전 마무리 능력이 {v} 뒤짐'],
@@ -536,25 +583,21 @@ CONFIG.scout = {
     tiltOpp: ['상대 선수 중 폼·멘탈이 불안한 선수가 있음', '상대 선수들의 컨디션이 안정적'], trblMy: ['우리 선수 중 트러블·태업 성향이 있어 변수가 큼', ''], lvF: ['상대 AI 난이도가 높아 실수가 적음', '상대 AI 난이도가 낮아 실수가 잦음']
   },
   effect: {
-    engage: { avoid: '손실을 최소화하고 코어 운영에 집중합니다', careful: '불리한 교전을 피해 손실을 줄입니다', balanced: '변수를 줄이고 상황에 맞춰 대응합니다', aggressive: '교전 주도권을 잡아 킬과 압박을 늘립니다', allout: '끝까지 몰아붙여 상대 흐름을 끊습니다' },
-    zone: { home: '압박받는 우리 지점을 지키며 회복합니다', center: '위·아래 라인을 고르게 봅니다', press: '양쪽 적 지점을 함께 눌러 점수 템포를 늦춥니다', top: '위쪽 적 지점을 집중 공략해 중앙을 엽니다', bottom: '아래쪽 적 지점을 집중 공략해 중앙을 엽니다' },
-    formation: { split: '코어를 넓게 빨리 찾습니다', auto: '코어 가치에 따라 자연스럽게 나뉩니다', duo: '고립을 피하면서 수집 범위를 유지합니다', group: '한타 힘이 커지고 고립이 사라집니다' },
-    deposit: { early: '점수를 일찍 확정해 코어 손실을 막습니다', normal: '수집과 제출의 균형을 잡습니다', full: '왕복 횟수를 줄여 한 번에 큰 점수를 냅니다', break: '위·아래 지점을 먼저 부숴 중앙을 엽니다', deep: '열린 중앙 지점에 모아 ×1.25 배율을 노립니다', finish: '파괴 직전 지점을 마무리해 상대 회복·둔화를 끊습니다' },
-    boss: { yield: '보스 부담을 덜고 코어 수집에 집중합니다', smart: '점수와 위치를 보고 합류 여부를 정합니다', steal: '체력이 깎인 보스를 가로챌 기회가 늘어납니다', contest: '보스를 먼저 잡아 큰 점수를 선점합니다' },
-    ultT: { normal: '개인 궁 설정에 맞춰 효율적으로 씁니다', burst: '궁을 아끼지 않고 흐름을 잡습니다', save: '큰 교전과 보스 타이밍에 궁을 맞춥니다', clutch: '아군이 위험할 때 궁이 곧바로 나갑니다' }
+    stance: { balanced: '변수를 줄이고 상황에 맞춰 대응합니다', aggressive: '일찍 지점에 들어가 교전을 받아들이며 점령을 선점합니다', steady: '모여서 유리할 때만 교전해 손실을 줄입니다', counter: '물러났다 재출격과 함께 되받아 칩니다' },
+    route: { auto: '적 위치를 보고 진입로를 고릅니다', center: '중앙 홀로 모여 진입합니다', north: '위 우회로로 옆을 칩니다', south: '아래 우회로로 옆을 칩니다', split: '길을 나눠 후열을 노립니다' },
+    regroup: { normal: '불리하면 재출격을 기다립니다', quick: '일찍 물러나 전멸을 피합니다', stand: '지점에서 끝까지 버텨 교착을 유지합니다' },
+    focus: { auto: '선수 판단에 맡깁니다', back: '뒤쪽 딜러를 먼저 끊습니다', front: '가까운 적부터 처리합니다', weak: '체력 낮은 적을 마무리합니다' }
   },
   risk: {
-    engage: { avoid: '킬·압박이 줄어 역전 수단이 부족합니다', careful: '기회를 놓칠 수 있습니다', balanced: '뚜렷한 장점이 없습니다', aggressive: '컨디션이 흔들리면 손실이 커집니다', allout: '데스가 늘고 점수 템포가 늦어집니다' },
-    zone: { home: '먼 코어는 늦게 닿습니다', center: '한쪽 라인 우위를 못 만들 수 있습니다', press: '우리 진영이 비기 쉽습니다', top: '아래쪽 수비·압박이 약해집니다', bottom: '위쪽 수비·압박이 약해집니다' },
-    formation: { split: '고립되면 암살자에게 노출됩니다', auto: '조합 특성을 못 살릴 수 있습니다', duo: '나머지 1명이 고립됩니다', group: '코어 수집 범위가 좁아집니다' },
-    deposit: { early: '오가는 시간이 늘어납니다', normal: '', full: '운반 중 사망하면 손실이 큽니다', break: '지점이 열릴 때까지 점수 반영이 느립니다', deep: '중앙이 닫혀 있으면 효과가 없습니다', finish: '파괴 직전 지점이 없으면 효과가 작습니다' },
-    boss: { yield: '보스 점수를 내줄 수 있습니다', smart: '', steal: '타이밍을 놓치면 아무것도 못 얻습니다', contest: '보스전에서 체력과 궁을 많이 씁니다' },
-    ultT: { normal: '', burst: '큰 교전에서 궁이 비어 있을 수 있습니다', save: '아끼다가 못 쓰고 지는 경우가 있습니다', clutch: '선제 타이밍을 놓칠 수 있습니다' }
+    stance: { balanced: '뚜렷한 장점이 없습니다', aggressive: '뒤늦게 합류하면 전멸하기 쉽습니다', steady: '선점을 내줄 수 있습니다', counter: '지점을 오래 내주면 통제율이 쌓입니다' },
+    route: { auto: '', center: '정면이 막히면 답답합니다', north: '아래쪽이 비기 쉽습니다', south: '위쪽이 비기 쉽습니다', split: '합류가 늦으면 각개격파당합니다' },
+    regroup: { normal: '', quick: '지점을 오래 비웁니다', stand: '전멸하면 점령이 한 번에 뒤집힙니다' },
+    focus: { auto: '', back: '앞이 단단하면 닿지 않습니다', front: '후열 딜러가 자유로워집니다', weak: '체력 낮은 적이 도망치면 헛돕니다' }
   },
   insights: [
     { f: 'oppAsn', gte: 0.6, text: '상대에 암살자형이 있습니다. 후열이 고립되지 않게 주의하세요.' },
     { f: 'oppBack', gte: 0.6, text: '상대 후열 딜러가 많습니다. 전열이 파고들 수 있는 구도입니다.' },
-    { f: 'oppFront', gte: 0.9, text: '상대 전열이 두텁습니다. 정면 교전보다 코어 운영이 유리할 수 있습니다.' },
+    { f: 'oppFront', gte: 0.9, text: '상대 전열이 두텁습니다. 정면 교전보다 우회로 진입이 유리할 수 있습니다.' },
     { f: 'myBack', gte: 0.9, text: '우리 후열 비중이 높습니다. 전열 보호와 사거리 활용이 핵심입니다.' },
     { f: 'rng', gte: 0.5, text: '사거리 우위가 있습니다. 거리를 유지하며 싸우는 편이 유리합니다.' },
     { f: 'rng', lte: -0.5, text: '상대 사거리가 더 깁니다. 거리를 좁힐 타이밍이 중요합니다.' },
@@ -682,38 +725,73 @@ CONFIG.orders = {
     idleSec: 5, idleSpd: 1.2, calmR: 30, idleBoost: 1.5, podHp: 0.4, podV: 2.5, passive: ['retreat'],
     cx: { asn: 0.22, aggr: 0.2, back: 0.15, kite: 0.12, myAsn: 0.1, boss: 0.15, wave: 0.15, backGate: 0.5, aggrGate: 0.3 }          // 상대 조합·운영에 따른 지시 가치 보정 폭
   },
-  /* 경기 중 지시 (CP 1 소모). grp 는 화면의 묶음 제목 */
+  /* 경기 중 지시 (CP 1 소모). grp 는 화면의 묶음 제목 — 점령전용 (코어·보스 지시는 올림픽 엔진에서 쓰이지 않습니다) */
   team: [
-    { id: 'group', name: '뭉쳐 싸우기', icon: '🤝', grp: '기조', cost: 1, desc: '셋이 붙어 다니며 단독 교전을 피하고, 같이 싸울 수 있을 때만 교전합니다.' },
-    { id: 'hold', name: '안전 수집', icon: '💎', grp: '기조', cost: 1, desc: '코어는 계속 모으되 바로바로 제출하고, 무리한 교전은 줄입니다. 앞서 있을 때도 멈추지 않습니다.' },
-    { id: 'retreat', name: '후퇴', icon: '↩', grp: '기조', cost: 1, desc: '우리 제출 지점으로 물러나 수비하며 체력을 회복합니다.' },
-    { id: 'boss', name: '보스 총공', icon: '👹', grp: '작전', cost: 1, desc: '전원이 보스를 공격합니다.' },
-    { id: 'camp', name: '몬스터 사냥', icon: '🐲', grp: '작전', cost: 1, desc: '전원이 가까운 몬스터를 사냥해 코어를 만듭니다. 몬스터가 클수록 코어가 많이 나옵니다. (코어는 몬스터에서만 나옵니다)' },
-    { id: 'pushN', name: '위 라인 푸시', icon: '⬆', grp: '작전', cost: 1, desc: '위쪽 적 제출 지점에 제출을 몰아 부숩니다. 부서지면 중앙 지점이 열립니다.' },
-    { id: 'pushS', name: '아래 라인 푸시', icon: '⬇', grp: '작전', cost: 1, desc: '아래쪽 적 제출 지점에 제출을 몰아 부숩니다. 부서지면 중앙 지점이 열립니다.' },
-    { id: 'defend', name: '지점 사수', icon: '🏰', grp: '기조', cost: 1, desc: '압박받는 우리 제출 지점으로 모여 운반하는 적을 막고 회복합니다.' },
-    { id: 'kill', name: '운반자 사냥', icon: '🎯', grp: '작전', cost: 1, desc: '코어를 든 적을 우선 노립니다.' }
+    { id: 'push', name: '지점 총공', icon: '⚔', grp: '작전', cost: 1, desc: '전원이 지점으로 들어가 점령합니다.' },
+    { id: 'group', name: '뭉쳐 싸우기', icon: '🤝', grp: '기조', cost: 1, desc: '모여 다니며 같이 싸울 때만 교전합니다.' },
+    { id: 'regroup', name: '재집결', icon: '↩', grp: '기조', cost: 1, desc: '물러나 재출격하는 아군과 합류한 뒤 들어갑니다.' },
+    { id: 'flankN', name: '위 우회', icon: '⬆', grp: '작전', cost: 1, desc: '위쪽 우회로로 진입합니다.' },
+    { id: 'flankS', name: '아래 우회', icon: '⬇', grp: '작전', cost: 1, desc: '아래쪽 우회로로 진입합니다.' },
+    { id: 'kill', name: '약한 적 집중', icon: '🎯', grp: '작전', cost: 1, desc: '체력 낮은 적을 먼저 끊습니다.' }
   ],
   unit: [
-    { id: 'deposit', name: '지금 제출', icon: '⬇', cost: 1, desc: '들고 있는 코어를 바로 제출하러 갑니다.' },
+    { id: 'capture', name: '지점 진입', icon: '◎', cost: 1, desc: '지점으로 가서 버팁니다.' },
     { id: 'escort', name: '호위', icon: '🛡', target: 'ally', cost: 1, desc: '지정한 아군을 따라다니며 지킵니다.' },
     { id: 'hunt', name: '사냥', icon: '🎯', target: 'foe', cost: 1, desc: '지정한 적을 쫓습니다.' },
-    { id: 'pod', name: '회복', icon: '✚', cost: 1, desc: '가까운 회복 펄스로 갑니다.' },
+    { id: 'pod', name: '회복', icon: '✚', cost: 1, desc: '가까운 회복 장치로 갑니다.' },
     { id: 'ultNow', name: '궁 즉발', icon: '⚡', cost: 1, desc: '궁극기가 준비되면 바로 씁니다.' },
     { id: 'ultHold', name: '궁 대기', icon: '⏸', cost: 1, desc: '지시가 끝날 때까지 궁극기를 아낍니다.' }
   ]
 };
+/* ---------- 점령전 (3대3 리그) — 오버워치 '쟁탈'식 ----------
+     중앙 점령 지점 1곳 · 시간 제한 없음 · 지점 안에 한 팀만 있으면 점령도가 오르고(인원이 많을수록 빠름), 양 팀이 함께 있으면 정지(교착)합니다.
+     지점을 가진 팀은 통제율이 오르고 100% 가 되면 승리 — 이때 상대가 지점 안에 있거나 점령도가 남아 있으면 연장전(상대를 치울 때까지)입니다. */
+CONFIG.point = {
+  lockSec: 12,                          /* 경기 시작 후 지점이 열리기까지 */
+  rate: [0, 6.0, 10.0, 13.5, 16.0, 18.0],         /* 점령 속도(%/초) — 지점 안 인원수별 (인원이 많을수록 가파르게 빨라짐: 1명 약 17초 · 2명 10초 · 3명 7.4초) */
+  revert: 2.5,                          /* 상대의 점령도를 되돌리는 속도 배율 (상대가 쌓은 점령도를 뺏는 속도 = 인원별 속도 × 이 값) */
+  decay: 2.0,                           /* 아무도 없을 때 점령도가 줄어드는 속도(%/초) */
+  hold: 1.0,                            /* 지점을 가진 팀의 통제율 상승(%/초) — 교착 중에는 멈춤 */
+  holdContest: 0.4, 
+  safeHeal: 0.10,                       /* 우리 스폰 방 안 체력 회복(최대 체력 비율/초) */
+  respawn: { base: 7, perDeath: 0.4, max: 10, protect: 2 },
+  maxSec: 1500,                         /* 안전장치: 이 시간을 넘기면 통제율로 판정 */
+  mvpPerPoint: 25,                      /* MVP 점수: 점령 기여 1%p 당 환산 */
+  speed: 1.5,                           /* 점령전 이동 속도 배율 (맵이 넓어 걷는 시간이 너무 길어지지 않게) */
+  sample: 2,                            /* 경기 기록(점령 곡선) 간격(초) */
+  ai: {
+    every: 0.35, pLog: 1.6,             /* 판단 간격(초) · 전력비 로그 기울기 */
+    need: { hold: 0.35, take: 0.55, ot: 0.8 },
+    stick: 0.12, stickQ: 0.18, noise: 0.22,
+    packTau: 8, packTauQ: 6, safeTau: 12,
+    rally: { wave: 8, dist: 56, patience: 4, maxWait: 8, cost: 0.35 },   /* patience: 재집결을 이 시간(초)쯤 이어가면 점수가 절반으로 · maxWait: 이 시간(초)을 넘기면 크게 감점 · cost: 기다림 비용 배율 */
+    kill: { win: 3.2, ult: 0.55, skill: 0.12, unseen: 0.35 },            /* 킬각: win 이 시간(초) 안에 잡을 수 있으면 높은 점수 · ult/skill 준비된 궁·스킬의 딜 보너스 · unseen 안 보이는 적의 증원 반영 */
+    assist: { tau: 7, range: 80 },
+    tempo: { from: 5, to: 18 },                                          /* 교착: 싸움이 없는 지 from초부터 공격성이 오르기 시작해 to초에 최대 */
+    pick: { base: 0.32, stay: 8 },                                        /* 점령 후 적 진영 쪽으로 나가 적을 자르는 행동 강도 · stay초 넘게 머물면 점수 감소 */
+    sty: 0.1,                                                            /* 선수 성향(균형/힐장악/교전/오브젝트/수비) 가중치 강도 · 최대 0.14 */                                        /* 합류: tau 가 작을수록 가까운 아군만 도움 · range 이 거리 안의 싸우는 아군만 대상 */
+    chase: { cost: 60 }
+  }
+};
+
+/* 점령전 디버그 로그: on 이면 전투 로그 칸에 '기존 전투 로그' 대신 AI 판단 로그만 표시합니다 (끄려면 on: false)
+   team  : 팀 상황 요약 줄 간격(초)
+   stall : 마지막 교전 후 이 시간(초)이 지나면 '교착'으로 보고, 유닛별 선택지 점수를 계속 출력
+   unit  : 교착 중 같은 유닛의 점수 줄을 찍는 최소 간격(초) — 선택이 바뀔 때는 간격과 상관없이 즉시 출력
+   keepPoint : 점령·연장·전멸·승리 같은 지점 이벤트 줄은 남김 (false 면 디버그 줄만) */
+CONFIG.point.debug = { on: true, team: 2, stall: 6, unit: 1.5, keepPoint: true };
+
 CONFIG.battle = {
   tickMs: 50, maxTicks: 3600, retargetTicks: 12,
-  arena: RING3.arena, unitRadius: 2.2,
+  arena: POINT3.arena, unitRadius: 2.2,
   cam: { on: true, mode: 'fight', zmax: 1.6, pad: 40, minW: 90, minH: 60, focus: 40, follow: 0.07 },      // 3대3 카메라: 싸움이 벌어지는 곳으로 확대·이동 (on: false 면 맵 전체 고정 · mode 'all' 이면 모든 유닛이 보이게) · zmax 최대 확대 배율 · follow 따라가는 속도
   aggro: 26,
-  respawn: { base: 6, perDeath: 1.5, max: 14, protect: 2 },
+  respawn: { base: 6, perDeath: 1.5, max: 14, protect: 2 },      /* 올림픽(5대5) 몬스터전 부활 — 3대3 점령전은 CONFIG.point.respawn */
   damage: { variance: 0.08 },
   hpScale: 1.45,
   speeds: [1, 2, 4,16],
   mana: { regenPerSec: 0.05, onHit: 4, onHurt: 3, startRatio: 0.4 },
-  map: RING3.map,                      // 3대3 원형 맵 (buildRingMap)
+  map: POINT3.map,                     // 3대3·5대5 점령전 맵 (buildPointMap)
 
   skillStartCdRatio: 0.3, ultStart: 0.2, ultAtk: 2.5, ultSkill: 8, ultRefCd: 32,      /* 궁 게이지: 시작 비율 · 기본공격/스킬 1회 충전량(%) · 기준 cd(궁 cd가 클수록 충전 느림) */
   /* 파이터별 궁 충전 배율 (1 = 기본, 클수록 빨리 참 / 작을수록 천천히 참). 위 cd 보정에 추가로 곱해집니다. 없는 파이터는 1.
@@ -767,9 +845,9 @@ CONFIG.news = {
   analysis: {                                       // 경기 후 전투 분석 칼럼 (News.analysis)
     mode: 'chance',                                 // 'all' 내 경기 전부 · 'important' 중요 경기만 · 'chance' 중요 경기 + 일반 경기는 확률 · 'off' 끔
     chance: 0.4,                                    // mode 'chance' 일 때 일반 경기에서 생성될 확률
-    bigDiff: 6,                                     // 최종 점수 차가 이 값 이상이면 중요 경기 (플레이오프·MSI·월즈·서든데스는 항상 중요)
+    bigDiff: 40,                                    // 최종 통제율 차가 이 값 이상이면 중요 경기 (플레이오프·MSI·월즈·서든데스는 항상 중요)
     fightSec: 10, fightMin: 3,                      // 한타 판정: 이 시간(초) 안에 처치가 이 수 이상
-    leadGap: 3,                                     // 이 점수 차 이상 앞섰다가/뒤졌다가 뒤집히면 '역전' 으로 서술
+    leadGap: 20,                                    // 이 통제율 차(%p) 이상 앞섰다가/뒤졌다가 뒤집히면 '역전' 으로 서술
     slumpDeaths: 3, slumpShare: 0.2, slumpDeath: 0.15,   // 부진 판정: 데스 수 · 팀 기여도 하한 · 데스 1회당 기여도 감점
     tankShare: 0.4,                                 // 받은 피해가 팀 전체의 이 비율 이상이면 전열 서술
     rushDeaths: 3, deathsHigh: 6, ultLow: 1,        // 개인 지시 실패 데스 수 · 팀 데스 많음 · 궁극기 사용 적음 기준

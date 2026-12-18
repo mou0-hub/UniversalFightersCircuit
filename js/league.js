@@ -582,34 +582,32 @@ const Analyst = (() => {
 (() => {
   const T = CONFIG.tactics, FD = id => CONFIG.fighters[id];
   const neutralTactic = () => { const o = {}; T.categories.forEach(c => { o[c.id] = [c.neutral, 4]; }); return o; };
-  const AXIS_NEUTRAL = { engage: 'balanced', zone: 'center', formation: 'auto', deposit: 'normal', boss: 'smart', ultT: 'normal' };
-  const neutralStrategy = () => {
-    const o = {};
-    T.team.forEach(c => { o[c.id] = [c.neutral, 4]; });
-    Object.entries(AXIS_NEUTRAL).forEach(([k, v]) => { if (!o[k]) o[k] = [v, 4]; });
-    return o;
-  };
+  const neutralStrategy = () => { const o = {}; T.team.forEach(c => { o[c.id] = [c.neutral, 4]; }); return o; };
   const set = (o, id, v, lv) => { o[id] = [v, lv == null ? 4 : lv]; return o; };
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const { pick } = Util;
 
-  /* 팀 스타일 프리셋: set = 팀 축 */
+  /* 팀 스타일 프리셋: set = 팀 전술(기조·진입로·재정비·집중) */
   const PRESETS = {
     steady: {
-      name: '안정 운영', desc: '우리 진영에서 신중하게 버티며 코어를 가득 채워 제출합니다.',
-      set: { engage: ['careful', 4], zone: ['home', 4], formation: ['duo', 4], deposit: ['full', 4], boss: ['smart', 4], ultT: ['save', 4] }
+      name: '안정 운영', desc: '모여서 정면으로 들어가 유리할 때 싸웁니다.',
+      set: { stance: ['steady', 4], route: ['center', 4], regroup: ['normal', 4], focus: ['auto', 4] }
     },
     attack: {
-      name: '공격 교전', desc: '적진을 압박하며 먼저 교전을 열고, 코어는 틈틈이 바로 제출합니다.',
-      set: { engage: ['aggressive', 4], zone: ['press', 4], formation: ['split', 4], deposit: ['early', 4], boss: ['steal', 4], ultT: ['burst', 4] }
+      name: '공세 압박', desc: '일찍 들어가 교전을 받아들이고 약한 적을 끊습니다.',
+      set: { stance: ['aggressive', 4], route: ['auto', 4], regroup: ['stand', 4], focus: ['weak', 4] }
     },
-    brawl: {
-      name: '한타 중심', desc: '중앙에 모여 큰 교전과 보스전에서 힘을 합쳐 싸웁니다.',
-      set: { engage: ['balanced', 4], zone: ['center', 4], formation: ['group', 4], deposit: ['normal', 4], boss: ['contest', 4], ultT: ['save', 4] }
+    flank: {
+      name: '우회 침투', desc: '선수마다 다른 길로 들어가 후열을 노립니다.',
+      set: { stance: ['aggressive', 4], route: ['split', 4], regroup: ['normal', 4], focus: ['back', 4] }
+    },
+    counter: {
+      name: '수비 반격', desc: '물러났다 재출격과 함께 되받아칩니다.',
+      set: { stance: ['counter', 4], route: ['center', 4], regroup: ['quick', 4], focus: ['front', 4] }
     },
     balanced: {
-      name: '유연 밸런스', desc: '한쪽으로 치우치지 않고 상황에 맞춰 고르게 움직입니다.',
-      set: { engage: ['balanced', 4], zone: ['center', 4], formation: ['auto', 4], deposit: ['normal', 4], boss: ['smart', 4], ultT: ['normal', 4] }
+      name: '유연 밸런스', desc: '한쪽으로 치우치지 않고 상황에 맞춥니다.',
+      set: { stance: ['balanced', 4], route: ['auto', 4], regroup: ['normal', 4], focus: ['auto', 4] }
     }
   };
 
@@ -629,26 +627,26 @@ const Analyst = (() => {
     let S;
     if (level === 'easy') {
       S = neutralStrategy();
-      set(S, 'engage', pick(['careful', 'balanced', 'balanced', 'aggressive']), rnd(2, 5));
-      set(S, 'zone', pick(['center', 'center', 'top', 'bottom'])); set(S, 'formation', pick(['auto', 'group', 'split']), rnd(2, 5));
-      set(S, 'deposit', 'early', rnd(2, 5)); set(S, 'boss', 'yield');
+      set(S, 'stance', pick(['balanced', 'balanced', 'steady', 'aggressive']));
+      set(S, 'route', pick(['auto', 'center']));
     } else {
-      const name = level === 'normal' ? 'balanced' : pick(['steady', 'attack', 'brawl', 'balanced']);
+      const name = level === 'normal' ? 'balanced' : pick(['steady', 'attack', 'flank', 'counter', 'balanced']);
       S = presetStrategy(name);
-      if (name === 'attack') { set(S, 'zone', pick(['press', 'top', 'bottom'])); if (level === 'master') set(S, 'deposit', pick(['early', 'break', 'finish'])); }
-      if (name === 'brawl' && level === 'master') set(S, 'deposit', pick(['normal', 'deep']));
-      if (level === 'master') set(S, 'ultT', 'save', 4);
     }
     return { strategy: S, tactics: ids.map(() => neutralTactic()) };
   }
 
-  /* 정도는 모두 pre.level 로 고정 */
   function normalizeStrategy(S) {
-    const P = T.pre, keys = new Set([...P.team, ...Object.keys(AXIS_NEUTRAL)]);
-    keys.forEach(k => { if (S[k]) S[k][1] = P.level; }); return S;
+    Object.keys(S).forEach(k => { if (!T.team.some(c => c.id === k)) delete S[k]; });
+    T.team.forEach(c => { const v = S[c.id]; S[c.id] = [v && c.options.some(o => o.id === v[0]) ? v[0] : c.neutral, T.pre.level]; });
+    return S;
   }
   function normalizeSlots(arr) {
-    const P = T.pre; arr.forEach(t => T.categories.forEach(c => { if (t[c.id]) t[c.id][1] = P.level; })); return arr;
+    arr.forEach(t => {
+      Object.keys(t).forEach(k => { if (!T.categories.some(c => c.id === k)) delete t[k]; });
+      T.categories.forEach(c => { const v = t[c.id]; t[c.id] = [v && c.options.some(o => o.id === v[0]) ? v[0] : c.neutral, T.pre.level]; });
+    });
+    return arr;
   }
 
   function slotsFor(G, ids) {
@@ -679,7 +677,7 @@ const Feedback = (() => {
     skill: { name: '스킬 회전', hi: '스킬 빠르게', lo: '스킬 아끼기', fx: [['brain', 'skillPatience', 'mul', -1], ['brain', 'recastHold', 'mul', -0.5]] },
     ult: { name: '궁극기 속도', hi: '궁 빠르게', lo: '궁 아끼기', fx: [['brain', 'ultWait', 'mul', -1]] },
     heal: { name: '회복 장치', hi: '더 자주 이용', lo: '덜 이용', fx: [['brain', 'podRun', 'mul', 1]] },
-    obj: { name: '코어·보스 의식', hi: '더 챙기기', lo: '전투 위주', fx: [['sn', 'o', 'add', 1]] },
+    obj: { name: '점령 의식', hi: '지점 더 챙기기', lo: '교전 위주', fx: [['sn', 'o', 'add', 1]] },
     team: { name: '팀 합류', hi: '동료와 더 뭉치기', lo: '독립적으로', fx: [['sn', 't', 'add', 1], ['brain', 'assist', 'add', 1]] },
     finish: { name: '마무리', hi: '막타 노리기', lo: '막타 덜 노리기', fx: [['brain', 'finish', 'add', 1]] },
     aim: { name: '스킬 정확도', hi: '더 정확하게', lo: '정확도 완화', fx: [['brain', 'whiff', 'add', -1]] },
@@ -687,13 +685,8 @@ const Feedback = (() => {
     react: { name: '타겟 전환', hi: '더 빠르게 전환', lo: '타겟 유지', fx: [['brain', 'retargetMul', 'mul', -1], ['sn', 'r', 'add', 1]] },
     posn: { name: '위치 선정', hi: '더 안전한 위치', lo: '더 위험한 위치', fx: [['sn', 'p', 'add', 1]] },
     clutch: { name: '위기 침착함', hi: '위기에 더 강하게', lo: '위기에 흔들리기', fx: [['brain', 'moodGuard', 'add', 1], ['sn', 'c', 'add', 1]] },
-    boss: { name: '보스 타이밍', hi: '놓치지 않기', lo: '신경 덜 쓰기', bool: 'ensureBoss' },
-    podwait: { name: '회복 장치 대기', hi: '리젠까지 기다리기', lo: '기다리지 않기', bool: 'waitPod' },
-    mcollect: { name: '코어 수집·탐색', hi: '맵을 넓게 쓰며 수집', lo: '수집 임무 해제', tac: ['mission', 'collect', null] },
-    mambush: { name: '제출 매복', hi: '제출 길목 매복', lo: '매복 해제', tac: ['mission', 'ambush', null] },
-    mhunt: { name: '운반자 사냥', hi: '코어 든 적 추격', lo: '사냥 해제', tac: ['mission', 'hunt', null] },
-    mboss: { name: '보스 대기', hi: '보스에 우선 합류', lo: '보스 대기 해제', tac: ['mission', 'boss', null] },
-    mescort: { name: '호위', hi: '아군 옆 지키기', lo: '호위 해제', tac: ['mission', 'escort', null] },
+    mhunt: { name: '약한 적 사냥', hi: '체력 낮은 적 추격', lo: '사냥 해제', tac: ['role', 'hunt', null] },
+    mescort: { name: '지원', hi: '아군 옆 지키기', lo: '지원 해제', tac: ['role', 'support', null] },
     act: { name: '교전 태도', hi: '돌진', lo: '카이팅', tac: ['act', 'rush', 'retreat'] },
     fcoop: { name: '집중 공격', hi: '아군과 같은 적 공격', lo: '집중 해제', tac: ['fight', 'coop', null] },
     fsup: { name: '아군 지원', hi: '위급한 아군 쪽 지원', lo: '지원 해제', tac: ['fight', 'support', null] },
@@ -704,7 +697,6 @@ const Feedback = (() => {
     aimw: { name: '표적: 체력 낮은 적', hi: '처치 노리기', lo: '해제', tac: ['aim', 'weak', null] },
     aimb: { name: '표적: 후방 딜러', hi: '뒤쪽 딜러 우선', lo: '해제', tac: ['aim', 'back', null] },
     aimc: { name: '표적: 고화력', hi: '화력 높은 적 우선', lo: '해제', tac: ['aim', 'carry', null] },
-    aimcap: { name: '표적: 보스 딜러', hi: '보스 치는 적 견제', lo: '해제', tac: ['aim', 'capper', null] },
     aimn: { name: '표적: 가까운 적', hi: '가까운 적 우선', lo: '해제', tac: ['aim', 'near', null] },
     ultsave: { name: '궁: 한타·보스', hi: '큰 교전에서만 사용', lo: '해제', tac: ['ult', 'save', null] },
     ultclutch: { name: '궁: 위기 대응', hi: '아군 위기 때 사용', lo: '해제', tac: ['ult', 'clutch', null] }
@@ -714,10 +706,10 @@ const Feedback = (() => {
   const fmt = (k, v) => PCT.includes(k) ? Math.round(v * 100) + '%' : SNK.includes(k) ? v.toFixed(2) : v.toFixed(1);
   const WL = { late: '후반', early: '초반', lowhp: '체력 낮을 때', behind: '지고 있을 때', ahead: '이기고 있을 때', boss: '보스 등장 시' };
   const CONDS = [['lowhp', /(체력|피|hp)\s*(이|가)?\s*(없으면|없을|없어|낮으면|낮을|떨어지면|떨어질|부족|위험|빠지면|모자라)/i], ['late', /후반|막판|종반|마지막|끝날 ?때|막바지/], ['early', /초반|시작할 ?때|처음에|경기 ?초/], ['behind', /지고 ?있|뒤지|밀리고|밀릴 ?때|열세|역전|점수.{0,4}(뒤|밀|낮)/], ['ahead', /이기고 ?있|앞서|리드|굳히|점수.{0,4}(앞|높)/], ['boss', /보스.{0,4}(나오면|뜨면|등장|떴을|나올)/]];
-  const HINT = /제출 ?(시점|타이밍)|(빨리|일찍|늦게|모아서) ?제출|제출.{0,4}(빨리|일찍|늦게|바로)|분산|흩어|집결|뭉쳐서 ?다|짝 ?운영|운영 기조|보스 방침/;
+  const HINT = /진입로|우회로|(빨리|일찍) ?후퇴|재정비|분산|흩어|집결|뭉쳐서 ?다|운영 기조/;
 
   // [주제, 표현, 항목, 방향, 불만(0 보통 / 1 그 자체가 불만 / 2 항상 그대로), 그룹]
-  const GU = /궁극|궁(?!금)|얼티|ult/i, HP = /힐|회복|팩|장치/, CO = /코어|보스|제출|오브젝트|목표|점수/;
+  const GU = /궁극|궁(?!금)|얼티|ult/i, HP = /힐|회복|팩|장치/, CO = /지점|점령|거점|오브젝트|목표|점령도/;
   const R = [
     [null, /소극|겁|몸을? ?사|방어적|수비적|움츠/, 'bold', -1, 1],
     [null, /무모|무리(?:해|하게|한)|막 ?싸|덤비|돌격/, 'bold', 1, 1],
@@ -735,16 +727,10 @@ const Feedback = (() => {
     [/스킬|기술/, /아끼|아껴|모아|늦게|천천히/, 'skill', -1, 0],
     [/스킬|기술/, /낭비|남발|난사/, 'skill', 1, 1],
     [/스킬|기술/, /빨리|바로|자주|연속|쿨|회전|많이|써|쓰|사용/, 'skill', 1, 0],
-    [HP, /기다|대기|리젠/, 'podwait', 1, 0, 'heal'],
     [HP, /덜|적게/, 'heal', -1, 0],
     [HP, /챙|먹|활용|이용|들러|가|쓰|많이|자주/, 'heal', 1, 0],
-    [null, /운반자|코어 ?(든|가진)|사냥|추적자/, 'mhunt', 1, 0, 'mission'],
-    [null, /매복|길목|입금하러/, 'mambush', 1, 0, 'mission'],
-    [null, /호위|엄호|아군 옆|지켜|보호/, 'mescort', 1, 0, 'mission'],
-    [/보스/, /대기|기다|합류|나오면|뜨면/, 'mboss', 1, 0, 'join'],
-    [null, /코어.{0,16}(찾|모으|모아|줍|주워|탐색)|맵.{0,10}(넓|돌|누비|탐색)|넓게.{0,12}(찾|탐색|돌|다니)|탐색|돌아다니|수집/, 'mcollect', 1, 0, 'mission'],
-    [/보스/, /놓치|무시|소홀|안 ?챙|못 ?챙/, 'boss', -1, 1, 'mission'],
-    [/보스/, /타이밍|챙|신경/, 'boss', 1, 0, 'mission'],
+    [null, /운반자|사냥|약한 적|추적자/, 'mhunt', 1, 0, 'mission'],
+    [null, /호위|엄호|아군 옆|지켜|보호|지원/, 'mescort', 1, 0, 'mission'],
     [CO, /놓치|무시|방치|소홀|안 ?챙|못 ?챙/, 'obj', -1, 1, 'mission'],
     [CO, /챙|집중|우선|신경|먹|잡|가져|운반|노려/, 'obj', 1, 0, 'mission'],
     [null, /후진입|나중에 (들어|합류|붙)|기다렸다|눈치 ?보고|늦게 (들어|합류)/, 'efirst', -1, 0, 'join'],
@@ -764,7 +750,6 @@ const Feedback = (() => {
     [null, /멘탈|클러치|위기 ?(에|때)? ?(강|침착)|집중력/, 'clutch', 1, 0],
     [/타겟|대상|딜/, /고정|집착|유지|끈질/, 'react', -1, 0],
     [/타겟|대상|딜/, /바꾸|바꿔|전환|유연|빨리|옮/, 'react', 1, 0],
-    [null, /보스 ?딜러|보스 (치는|때리는) 적|막타 ?(스틸|뺏)/, 'aimcap', 1, 0, 'tgt'],
     [null, /(체력|피).{0,3}(낮은|적은) 적|딸피|약한 적|피 ?빠진 적/, 'aimw', 1, 0, 'tgt'],
     [null, /후방 딜러|원딜|마법사|뒤쪽 딜러|딜러 (먼저|위주|우선)/, 'aimb', 1, 0, 'tgt'],
     [null, /고화력|딜 ?(센|높은)|캐리|아픈 적/, 'aimc', 1, 0, 'tgt'],
@@ -820,7 +805,7 @@ const Feedback = (() => {
   }
 
   const lvOf = v => clamp(Math.round(2 + 4 * Math.abs(v)), 1, 6);
-  const optName = (cat, id) => { const c = CONFIG.tactics.categories.find(x => x.id === cat), o = c && c.options.find(x => x.id === id); return c ? `${c.name}: ${o ? o.name : '기본'}` : ''; };
+  const optName = (cat, id) => { const c = CONFIG.tactics.internal.find(x => x.id === cat), o = c && c.options.find(x => x.id === id); return c ? `${c.name}: ${o ? o.name : '기본'}` : ''; };
   const room = (tg, mode, base, lim) => mode === 'mul' ? Math.abs(base) * CAP : CAP * (tg === 'sn' ? 1 : (lim ? lim[1] - lim[0] : 1));
   const limOf = (tg, k) => tg === 'sn' ? [-1, 1] : CONFIG.brain.stat.limits[k];
 
@@ -1034,15 +1019,15 @@ const League = (() => {
     if (picks && picks[0] && picks[1] && picks[0].length && picks[1].length) { try { const m = Draft.matchup(picks[0], picks[1]); diff += 14 * Math.log(m.mk / m.tk); } catch (e) { /* 조합 정보 없으면 능력치만 */ } }
     const pA = Math.min(0.95, Math.max(0.05, 1 / (1 + Math.pow(10, -diff / 32))));      // 능력치 10 차이 ≈ 승률 67%
     const w = Math.random() < pA ? 0 : 1, r = Math.random(), hp = [0, 0], sc = [0, 0];
-    hp[w] = 0.4 + 0.5 * r; hp[1 - w] = 0.1 + 0.3 * r; sc[w] = 12 + Math.floor(r * 8); sc[1 - w] = 4 + Math.floor(Math.random() * 8);
-    return { winner: w, hp, score: sc, scoreText: sc[0] + ':' + sc[1], ticks: 3600 };
+    hp[w] = 0.4 + 0.5 * r; hp[1 - w] = 0.1 + 0.3 * r; sc[w] = 100; sc[1 - w] = Math.floor(Math.random() * Math.random() * 95);      // 통제율: 승자 100% · 패자는 접전일수록 높음
+    return { winner: w, hp, score: sc, scoreText: sc[0] + ':' + sc[1], ticks: 3600, mode: 'point' };
   }
   /* 내 경기(finishMatch)도 받을 수 있게 전투 결과와 같은 모양으로 채운 빠른 결과. fast:true 이며 units 는 전투 기록 없이 0 값(rec 도 없음) */
   function quickResult(G, aId, bId, picks) {
     const r = quick(G, aId, bId, picks), FD = CONFIG.fighters, pk = picks || [[], []], mv = (pk[r.winner] || [])[0] || '';
     r.picks = pk;
-    r.units = [0, 1].flatMap(tm => (pk[tm] || []).map((f, i) => ({ id: tm + '-' + i, team: tm, slot: i, nick: '', ch: FD[f], dmg: 0, taken: 0, healed: 0, kills: 0, deaths: 0, alive: true, skills: 0, ults: 0, deliv: 0, coresIn: 0, dpts: 0, fb: null })));
-    Object.assign(r, { mvpTeam: r.winner, mvpFighter: mv, mvpName: mv && FD[mv] ? FD[mv].name : '', target: 0, capTime: [0, 0], bossKills: [0, 0], sudden: false, suddenWinner: null, suddenLoser: null, timeout: true, fast: true });
+    r.units = [0, 1].flatMap(tm => (pk[tm] || []).map((f, i) => ({ id: tm + '-' + i, team: tm, slot: i, nick: '', ch: FD[f], dmg: 0, taken: 0, healed: 0, kills: 0, deaths: 0, alive: true, skills: 0, ults: 0, caps: 0, onT: 0, dpts: 0, fb: null })));
+    Object.assign(r, { mvpTeam: r.winner, mvpFighter: mv, mvpName: mv && FD[mv] ? FD[mv].name : '', target: 100, capTime: [0, 0], bossKills: [0, 0], sudden: false, suddenWinner: null, suddenLoser: null, timeout: true, fast: true, pt: { caps: [0, 0], hold: [0, 0], contest: 0, ot: 0, first: -1, firstAt: -1 } });
     return r;
   }
   function simulate(G, aId, bId, rule, series) {
@@ -1387,7 +1372,7 @@ const News = (() => {
   };
   const perfCtx = (G, res, M) => {
     const tp = sideMvp(res, M, false); if (!tp) return {};
-    return { top: nickOf(G, M, tp) || (tp.ch && tp.ch.name) || '', pk: tp.kills || 0, pdl: tp.deliv || 0, phl: Math.round(tp.healed || 0), pdeath: tp.deaths || 0, clean: (tp.deaths || 0) === 0 ? 1 : 0 };
+    return { top: nickOf(G, M, tp) || (tp.ch && tp.ch.name) || '', pk: tp.kills || 0, pdl: tp.caps || 0, phl: Math.round(tp.healed || 0), pdeath: tp.deaths || 0, clean: (tp.deaths || 0) === 0 ? 1 : 0 };
   };
   const achCtx = G => ({ titles: (G.trophies || []).length, rp: ensureRep(G).v, rec: G.streak >= 4 && G.streak === G.bestStreak ? 1 : 0 });
 
@@ -1529,9 +1514,9 @@ const News = (() => {
     [(v, m) => v.pk >= 4 && m === 'win', 'cheer', ['{top} 선수 오늘 너무 멋졌어요 ㅠㅠ 처치 {pk}회']],
     [(v, m) => v.pk >= 4 && m === 'win', 'meme', ['{top} 오늘 처치 {pk}회 ㅋㅋ 상대 입장에선 공포 영화']],
     [(v, m) => v.pk >= 4 && m === 'win', 'analyst', ['{top}의 처치 {pk}회가 점수 차의 본질. 교전 선공이 먹혔음']],
-    [(v, m) => v.pdl >= 3 && m === 'win', 'hype', ['{top} 코어 {pdl}회 제출 버스 기사 인정 ㅋㅋ']],
-    [(v, m) => v.pdl >= 3 && m === 'win', 'analyst', ['{top} 운반 {pdl}회 — 호위 동선이 좋았음']],
-    [(v, m) => v.pdl >= 3 && m === 'win', 'cheer', ['운반 호위해준 동료들도 고마워요 {top} 최고']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'hype', ['{top} 점령 {pdl}회 참여 지점 지배 ㅋㅋ']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'analyst', ['{top} 점령 {pdl}회 — 지점 위 합류 타이밍이 좋았음']],
+    [(v, m) => v.pdl >= 3 && m === 'win', 'cheer', ['같이 지점 지켜준 동료들도 고마워요 {top} 최고']],
     [(v, m) => v.clean && v.pk >= 2 && m === 'win', 'hype', ['{top} 데스 0 ㄷㄷㄷ 무결점']],
     [(v, m) => v.clean && v.pk >= 2 && m === 'win', 'meme', ['{top} 안 죽는 버튼 눌렀냐 ㅋㅋ']],
     [(v, m) => v.pk >= 4 && m === 'lose', 'cheer', ['졌지만 {top} 선수 처치 {pk}회는 인정해요 ㅠㅠ']],
@@ -1597,7 +1582,7 @@ const News = (() => {
     const add = (k, w) => (Q[k] || []).forEach(x => { for (let i = 0; i < w; i++) pool.push(x); });
     if (kind === 'win' && su) {
       if (su.kills >= 3) add('winKill', 2);
-      if ((su.deliv || 0) >= 2) add('winDeliv', 2);
+      if ((su.caps || 0) >= 2) add('winDeliv', 2);
       if (su.healed > su.dmg) add('winHeal', 2);
     }
     if (v.cup) add(kind + (v.mid ? 'Mid' : v.grp ? 'Grp' : 'Cup'), 3);
@@ -1969,7 +1954,7 @@ const News = (() => {
   const fmtT = t => { const s = Math.round(t / tps()); return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`; };
   const S = (pool, v) => fill(rnd(pool), v).replace(/\s{2,}/g, ' ').trim();
   const num = n => Math.round(n).toLocaleString();
-  const HOW = { deliver: '코어 제출' };
+  const HOW = { first: '첫 점령', capture: '점령' };
   const bossName = b => (CONFIG.bossDefs && CONFIG.bossDefs[b.def] && CONFIG.bossDefs[b.def].name) || (b.kind === 'mid' ? '중앙 보스' : '후반 보스');
   const optName = (list, c, id) => { const k = list.find(x => x.id === c), o = k && k.options.find(x => x.id === id); return o ? o.name : id; };
   const tacVal = (list, raw, c) => { const k = list.find(x => x.id === c), v = raw && raw[c]; return v && k && k.options.some(o => o.id === v[0]) ? v[0] : (k ? k.neutral : ''); };
@@ -2010,8 +1995,9 @@ const News = (() => {
       pv: u => whoOf(G, M, u), nm: u => whoOf(G, M, u).who,
       mineTot: mine.reduce((q, u) => q + con(u), 0), mineTaken: sum(mine, 'taken'),
       k: [sum(mine, 'kills'), sum(theirs, 'kills')], d: [sum(mine, 'deaths'), sum(theirs, 'deaths')], u: [sum(mine, 'ults'), sum(theirs, 'ults')],
-      dl: [sum(mine, 'deliv'), sum(theirs, 'deliv')], dp: [sum(mine, 'dpts'), sum(theirs, 'dpts')], b: [res.bossKills[my], res.bossKills[op]], hp: [Math.round(res.hp[my] * 100), Math.round(res.hp[op] * 100)], sc: [res.score[my], res.score[op]]
+      dl: [sum(mine, 'caps'), sum(theirs, 'caps')], dp: [Math.round(sum(mine, 'dpts')), Math.round(sum(theirs, 'dpts'))], b: [res.bossKills[my], res.bossKills[op]], hp: [Math.round(res.hp[my] * 100), Math.round(res.hp[op] * 100)], sc: [res.score[my], res.score[op]]
     };
+    D.pt = res.pt || { caps: [0, 0], hold: [0, 0], ot: 0 }; D.wipes = [0, 1].map(t => ((R.pp && R.pp.wipes) || []).filter(w => w.team === t).length);
     const lf = R.flips[R.flips.length - 1];
     D.lostLead = !!(lf && res.winner === op && lf.team === op && lead[my] >= A.leadGap);
     return D;
@@ -2020,25 +2006,18 @@ const News = (() => {
   /* 승부처 후보 → 가중치 상위 2개를 시간순으로 */
   function moments(D) {
     const { res, R, my, op, lead } = D, A = AN(), out = [], wt = res.winner, side = t => (t === my ? D.me : D.opp), unit = id => (id ? D.byId[id] : null);
-    if (res.sudden) {
-      const dep = R.cores.find(e => e.kind === 'deposit' && e.t >= R.suddenAt), sd = dep;
-      let txt;
-      if (wt === -1) txt = S(P.sudDraw, {});
-      else if (res.suddenWinner != null && dep) txt = S(P.sudDep, { t: fmtT(dep.t), who: dep.u && D.byId[dep.u] ? D.nm(D.byId[dep.u]) : (dep.team === my ? D.me : D.opp) });
-      else txt = S(P.sudHp, { a: D.hp[0], b: D.hp[1] });
-      out.push({ kind: 'sudden', w: 6, t: sd ? sd.t : R.suddenAt, txt, hv: {} });
-    }
     const lf = R.flips[R.flips.length - 1];
-    if (lf && wt >= 0 && lf.team === wt) {
-      const behind = lead[1 - wt], big = behind >= A.leadGap, how = HOW[lf.why] || '득점', t = fmtT(lf.t);
+    if (res.overtime && wt >= 0) { const w = ((R.pp && R.pp.ots) || [])[0], t = fmtT(w ? w.t : res.ticks); out.push({ kind: 'ot', w: 6, t: w ? w.t : res.ticks, txt: S(wt === my ? P.otW : P.otL, { side: D.me, t: fmtT(res.ticks) }), hv: { t } }); }
+    if (lf && wt >= 0 && lf.team === wt && R.flips.length >= 2) {
+      const behind = Math.round(lead[1 - wt]), big = behind >= A.leadGap, how = HOW[lf.why] || '점령', t = fmtT(lf.t);
       if (wt === my) out.push({ kind: big ? 'comeback' : 'close', w: big ? 5 : 3, t: lf.t, txt: S(big ? P.comeback : P.closeW, { side: D.me, def: behind, t, how }), hv: { t } });
       else out.push({ kind: big ? 'lostlead' : 'close', w: big ? 5 : 3, t: lf.t, txt: S(big ? P.lostLead : P.closeL, { me: D.me, opp: D.opp, lead: behind, t, how }), hv: { t } });
     }
-    const bd = R.boss.filter(b => b.ph === 'down').sort((a, b) => a.t - b.t)[0];
-    if (bd) { const t = fmtT(bd.t), boss = bossName(bd); out.push({ kind: 'boss', w: bd.team === wt ? 4 : 2.5, t: bd.t, txt: S(bd.team === wt ? P.bossW : P.bossL, { side: side(bd.team), t, boss, n: bd.n }), hv: { t, boss } }); }
+    const lw = ((R.pp && R.pp.wipes) || []).filter(w => w.team === (wt >= 0 ? 1 - wt : -1)).slice(-1)[0];
+    if (lw && wt >= 0) out.push({ kind: 'wipe', w: 4, t: lw.t, txt: S(P.wipe, { side: lw.team === my ? D.me : D.opp, t: fmtT(lw.t) }), hv: { t: fmtT(lw.t) } });
     const f = D.fight;
     if (f && f.gap >= 1) out.push({ kind: 'fight', w: 3.5, t: f.from, txt: S(P.fight, { side: side(f.win), from: fmtT(f.from), to: fmtT(f.to), n: f.n, a: f.c[f.win], b: f.c[1 - f.win], ab: `${f.c[f.win]}:${f.c[1 - f.win]}` }), hv: { t: fmtT(f.from) } });
-    if (!R.flips.length && wt >= 0 && Math.abs(res.score[0] - res.score[1]) >= 2) out.push({ kind: 'wire', w: 2, t: R.first ? R.first.t : 0, txt: S(P.wire, { side: side(wt) }), hv: {} });
+    if (R.flips.length <= 1 && wt >= 0 && Math.abs(res.score[0] - res.score[1]) >= 30) out.push({ kind: 'wire', w: 2, t: R.first ? R.first.t : 0, txt: S(P.wire, { side: side(wt) }), hv: {} });
     out.sort((a, b) => b.w - a.w || Math.random() - 0.5);
     const top = out[0] || null;
     return { top, list: out.slice(0, 2).sort((a, b) => a.t - b.t) };
@@ -2071,7 +2050,7 @@ const News = (() => {
     }
     if (D.dl[0] + D.dl[1] > 0) out.push(S(P.dlv, { me: D.me, opp: D.opp, a: D.dl[0], b: D.dl[1], ap: D.dp[0], bp: D.dp[1] }));
     const dtop = D.mine.reduce((a, u) => (!a || (u.dpts || 0) > (a.dpts || 0) ? u : a), null);
-    if (dtop && dtop.dpts > 0) out.push(S(P.dlvTop, { ...D.pv(dtop), n: dtop.deliv, pts: dtop.dpts }));
+    if (dtop && dtop.dpts > 0) out.push(S(P.dlvTop, { ...D.pv(dtop), n: dtop.caps, pts: Math.round(dtop.dpts) }));
     else if (!D.dl[0]) out.push(S(P.dlv0, {}));
     if (D.u[0] === 0) out.push(S(P.ult0, {}));
     else if (D.u[1] - D.u[0] >= 2) out.push(S(P.ultLess, { a: D.u[0], b: D.u[1] }));
@@ -2082,17 +2061,14 @@ const News = (() => {
   /* 개인 지시가 결과와 이어졌는지: +면 성공, -면 실패, 0이면 언급 안 함 */
   function judgeTac(c, id, u, D, A) {
     const sh = D.mineTot ? (u.dmg + u.healed) / D.mineTot : 0, tk = D.mineTaken ? u.taken / D.mineTaken : 0;
-    if (c === 'act' && id === 'rush') return u.deaths >= A.rushDeaths ? -2 : (u.kills >= 2 && u.deaths <= 1 ? 2 : 0);
-    if (c === 'act' && id === 'retreat') return u.deaths <= 1 && sh >= 0.3 ? 2 : (sh < A.slumpShare ? -1 : 0);
-    if (c === 'mission' && id === 'hunt') return u.kills >= 2 ? 2 : (u.kills === 0 && u.deaths >= 2 ? -2 : 0);
-    if (c === 'mission' && id === 'collect') return u.coresIn >= 2 ? 2 : (u.coresIn === 0 && u.deaths >= 2 ? -2 : 0);
-    if (c === 'mission' && id === 'ambush') return u.kills >= 1 ? 1 : (u.deaths >= A.rushDeaths ? -1 : 0);
-    if (c === 'mission') return u.deaths <= 1 ? 1 : (u.deaths >= A.rushDeaths ? -1 : 0);
-    if (c === 'pos' && id === 'front') return u.deaths >= A.rushDeaths ? -2 : (u.deaths <= 1 && tk >= A.tankShare ? 2 : 0);
-    if (c === 'pos' && id === 'cover') return u.deaths <= 1 && sh >= 0.3 ? 2 : 0;
-    if (c === 'aim') return u.kills >= 2 ? 1 : (u.kills === 0 && u.deaths >= 2 ? -1 : 0);
-    if (c === 'ult' && id === 'burst') return u.ults >= 2 ? 1 : 0;
-    if (c === 'ult' && (id === 'save' || id === 'clutch')) return u.ults === 0 ? -1 : 0;
+    const ot = u.onT || 0;
+    if (c === 'job' && id === 'capture') return ot >= 25 && u.deaths <= 2 ? 2 : (ot < 10 && u.deaths >= 2 ? -2 : 0);
+    if (c === 'job' && id === 'flank') return u.kills >= 2 && u.deaths <= 2 ? 2 : (u.kills === 0 && u.deaths >= 2 ? -2 : 0);
+    if (c === 'job' && id === 'anchor') return u.deaths <= 1 && sh >= 0.3 ? 2 : (sh < A.slumpShare ? -1 : 0);
+    if (c === 'job' && id === 'support') return u.deaths <= 1 ? 1 : (u.deaths >= A.rushDeaths ? -1 : 0);
+    if (c === 'job' && id === 'hunt') return u.kills >= 2 ? 2 : (u.kills === 0 && u.deaths >= 2 ? -2 : 0);
+    if (c === 'fight' && id === 'engage') return u.deaths >= A.rushDeaths ? -2 : (u.kills >= 2 && u.deaths <= 1 ? 2 : 0);
+    if (c === 'fight' && id === 'counter') return u.deaths <= 1 && sh >= 0.3 ? 2 : (sh < A.slumpShare ? -1 : 0);
     return 0;
   }
 
@@ -2118,9 +2094,9 @@ const News = (() => {
     const A = AN(), { M, res, my, op } = D, won = res.winner === my, ok = won || res.winner === -1, T = CONFIG.tactics, mt = M.teams[my], st = mt.strategy, out = [];
     const sv = id => tacVal(T.team, st, id), nmOf = id => optName(T.team, id, sv(id));
     const [kA, kB] = D.k, [bA, bB] = D.b;
-    const stance = STANCE[sv('stance')] ? sv('stance') : 'balanced';
-    const good = { slay: kA > kB, boss: bA > bB || (bA === bB && won), collect: D.dp[0] >= D.dp[1], defend: ok, balanced: won }[stance];
-    let line = S(STANCE[stance][good ? 'g' : 'b'], { nm: nmOf('stance'), kk: `${kA}:${kB}`, bb: `${bA}:${bB}`, hpA: D.hp[0], hpB: D.hp[1], dA: D.d[0], dl: `${D.dl[0]}:${D.dl[1]}`, opp: D.opp });
+    const stance = STANCE[sv('stance')] ? sv('stance') : 'balanced', ww = D.wipes[0];
+    const good = { aggressive: kA > kB, steady: D.d[0] <= D.d[1] || won, counter: won, balanced: won }[stance];
+    let line = S(STANCE[stance][good ? 'g' : 'b'], { nm: nmOf('stance'), kk: `${kA}:${kB}`, bb: `${bA}:${bB}`, hpA: D.hp[0], hpB: D.hp[1], ww, dA: D.d[0], dl: `${D.dl[0]}:${D.dl[1]}`, opp: D.opp });
     const os = optName(T.team, 'stance', tacVal(T.team, M.teams[op].strategy, 'stance'));
     if (os !== nmOf('stance')) line += ` 상대 ${D.opp}의 기조는 '${os}'.`;
     out.push(line);
@@ -2128,7 +2104,7 @@ const News = (() => {
     const picks = [];
     D.mine.forEach(u => {
       const raw = mt.tactics && mt.tactics[u.slot]; if (!raw) return;
-      ['act', 'mission', 'pos', 'aim', 'ult'].forEach(c => {
+      ['job', 'fight'].forEach(c => {
         const cat = T.categories.find(x => x.id === c), id = cat ? tacVal(T.categories, raw, c) : ''; if (!cat || id === cat.neutral) return;
         const sc = judgeTac(c, id, u, D, A); if (sc) picks.push({ u, c, id, sc, cat: cat.name });
       });
@@ -2140,15 +2116,12 @@ const News = (() => {
       out.push(S(p.sc > 0 ? P.tacG : P.tacB, { ...D.pv(p.u), opt: optName(T.categories, p.c, p.id), cat: p.cat, k: p.u.kills, d: p.u.deaths }));
     });
     if (!used.size) out.push(S(P.tacNone, {}));
-    const bp = sv('boss');
-    if (BOSSP[bp]) out.push(S(BOSSP[bp][{ contest: bA > bB, steal: bA >= 1, yield: kA > kB }[bp] ? 'g' : 'b'], { nm: nmOf('boss'), bA, bb: `${bA}:${bB}`, kk: `${kA}:${kB}` }));
-    const ld = sv('lead'), tr = sv('trail');
-    if (SCOREP[ld] && D.lead[my] >= 2) out.push(S(SCOREP[ld][won ? 'g' : 'b'], { nm: nmOf('lead') }));
-    else if (SCOREP[tr] && D.lead[op] >= 2) out.push(S(SCOREP[tr][won ? 'g' : 'b'], { nm: nmOf('trail') }));
+    const rg = sv('regroup'), rgOk = { quick: ww <= 1, stand: won, normal: ww <= 2 }[rg];
+    if (BOSSP[rg]) out.push(S(BOSSP[rg][rgOk ? 'g' : 'b'], { nm: nmOf('regroup'), ww }));
     const mo = ((res.rec && res.rec.orders) || []).filter(o => o.team === my);
     if (mo.length) {
       const OC = CONFIG.orders, nameOf = o => ((o.scope === 'team' ? OC.team : OC.unit).find(d => d.id === o.id) || {}).name || o.id;
-      const rd = o => ({ boss: bA > bB, bossWait: bA >= 1, kill: kA > kB, wave: D.dp[0] >= D.dp[1], convoy: D.dp[0] >= D.dp[1], ambush: ok, retreat: ok })[o.id];
+      const rd = o => ({ push: won, group: ok, regroup: ok, flankN: ok, flankS: ok, kill: kA > kB, capture: ok, escort: ok, hunt: kA > kB, pod: ok })[o.id];
       const judged = mo.filter(o => rd(o) !== undefined), good = judged.filter(rd), bad = judged.filter(o => !rd(o));
       let t = `지휘 ${mo.length}회(${[...new Set(mo.map(nameOf))].slice(0, 3).join('·')}).`;
       if (good.length) t += ` '${nameOf(good[0])}' 지시가 통했다.`;
@@ -2161,10 +2134,10 @@ const News = (() => {
   function pNext(D) {
     const A = AN(), { G, M, res, my } = D, won = res.winner === my, draw = res.winner === -1, T = [];
     if (D.d[0] >= A.deathsHigh) T.push({ p: 5, txt: S(['재출격 공백을 줄이는 것이 최우선이다. 이번 경기 팀 데스는 {d}회였다.', '무리한 교전을 줄여 데스({d}회)부터 관리해야 한다.'], { d: D.d[0] }) });
-    if (D.lostLead) T.push({ p: 4, txt: S(['앞서던 점수를 지키는 법이 숙제다. 리드 중 \'굳히기\' 지침을 검토해 볼 만하다.', '리드를 잡은 뒤 흐름을 놓친 장면을 되짚어야 한다.'], {}) });
-    if (D.dl[0] < D.dl[1]) T.push({ p: 4, txt: S(['코어 제출에서 {ab:으로/로} 밀렸다. 운반자 호위와 제출 시점 설정을 다시 점검하자.', '제출 횟수({a}:{b})를 따라잡을 수집 동선이 필요하다.'], { a: D.dl[0], b: D.dl[1], ab: `${D.dl[0]}:${D.dl[1]}` }) });
-    if (D.b[0] < D.b[1]) T.push({ p: 4, txt: S(['보스 싸움에서 {ab:으로/로} 밀렸다. 등장 시각에 맞춘 합류와 보스 방침을 다시 점검하자.', '보스 타이밍에서의 손해({a}:{b})를 줄이는 것이 과제다.'], { a: D.b[0], b: D.b[1], ab: `${D.b[0]}:${D.b[1]}` }) });
-    if (res.sudden && !won && !draw) T.push({ p: 3, txt: S(['정규 시간 안에 점수 차를 벌려 서든데스를 피하는 운영이 필요하다.'], {}) });
+    if (D.lostLead) T.push({ p: 4, txt: S(['앞서던 통제율을 지키는 법이 숙제다. 리드를 잡은 뒤 재정비 설정과 지점 수비를 검토해 볼 만하다.', '리드를 잡은 뒤 흐름을 놓친 장면을 되짚어야 한다.'], {}) });
+    if (D.pt.hold[0] < D.pt.hold[1]) T.push({ p: 4, txt: S(['점령 유지 시간이 {a}초 대 {b}초로 밀렸다. 첫 교전 이후 지점을 비우지 않는 운영이 필요하다.', '지점을 가진 시간({a}초:{b}초)을 따라잡을 진입 구도가 과제다.'], { a: D.pt.hold[0], b: D.pt.hold[1] }) });
+    if (D.wipes[0] >= 2 && D.wipes[0] > D.wipes[1]) T.push({ p: 4, txt: S(['전멸을 {n}번 당했다. 따로 들어가지 말고 재출격 아군과 합류한 뒤 진입하는 편이 낫다.', '전멸 {n}회가 지점 상실로 이어졌다. 재정비 설정을 점검하자.'], { n: D.wipes[0] }) });
+    if (res.overtime && !won && !draw) T.push({ p: 3, txt: S(['통제율 100% 직전에 뒤집힌 만큼, 마지막 교전의 지점 위 인원과 궁극기 타이밍을 아껴 두는 운영이 필요하다.'], {}) });
     if (D.u[0] <= A.ultLow) T.push({ p: 3, txt: S(['궁극기 사용이 적었다. 궁 타이밍 설정과 자원 관리를 손볼 필요가 있다.', '궁극기를 아끼다 놓친 장면이 없었는지 확인해 보자.'], {}) });
     if (D.k[0] < D.k[1]) T.push({ p: 3, txt: S(['교전에서 {ab:으로/로} 밀린 만큼 포지션과 집중 지시를 다시 점검할 필요가 있다.', '처치 수({a}:{b})를 따라잡을 교전 구도가 필요하다.'], { a: D.k[0], b: D.k[1], ab: `${D.k[0]}:${D.k[1]}` }) });
     if (D.ctr < 0) T.push({ p: 2, txt: S(['밴픽 단계에서 상성 열세를 피하는 선택이 필요하다.', '다음엔 상대 조합을 의식한 밴 카드가 과제다.'], {}) });
@@ -2225,7 +2198,7 @@ const News = (() => {
         const su = sideMvp(res, M, false);
         if (su) {
           const w = whoOf(G, M, su), vv = { ...v, who: w.who }, [h, t] = quoteFor('win', vv, su);
-          const stat = `${w.who}${w.nick ? '(' + w.ch + ')' : ''} 이날 기록: 처치 ${su.kills}회 · 피해 ${num(su.dmg)} · 데스 ${su.deaths}회${su.deliv ? ' · 코어 제출 ' + su.deliv + '회' : ''}${su.healed ? ' · 치유 ' + num(su.healed) : ''}`;
+          const stat = `${w.who}${w.nick ? '(' + w.ch + ')' : ''} 이날 기록: 처치 ${su.kills}회 · 피해 ${num(su.dmg)} · 데스 ${su.deaths}회${su.caps ? ' · 점령 참여 ' + su.caps + '회' : ''}${su.healed ? ' · 치유 ' + num(su.healed) : ''}`;
           const [, ct] = quoteFor('coachWin', vv, null);
           mk(G, date, 'interview', scope, `[수훈 인터뷰] ${w.who}, "${h}"`, [
             `${G.teamName} ${w.who} 선수가 경기 후 인터뷰에서 ${fill('{opp:과/와}', vv)}의 ${v.mid ? v.game + '세트' : '경기'}를 돌아봤다.`,
@@ -2295,9 +2268,9 @@ const News = (() => {
     if (v.top && !v.mid && chance(cup ? 0.6 : 0.35) || (v.top && v.mid && chance(0.35))) {
       const kind = v.pk >= 4 ? 'perfKill' : v.pdl >= 3 ? 'perfDeliv' : v.clean && v.pk >= 2 && won ? 'perfClean' : null;
       if (kind) {
-        const head = !won && kind === 'perfKill' ? `[활약] 패배 속 빛난 ${v.top} — 처치 ${v.pk}회` : kind === 'perfKill' ? `[활약] ${v.top}, 처치 ${v.pk}회로 ${v.opp}전 지배` : kind === 'perfDeliv' ? `[활약] ${v.top}, 코어 ${v.pdl}회 제출 — ${v.team}의 운반 머신` : `[활약] ${v.top}, 데스 0 — 무결점 경기`;
+        const head = !won && kind === 'perfKill' ? `[활약] 패배 속 빛난 ${v.top} — 처치 ${v.pk}회` : kind === 'perfKill' ? `[활약] ${v.top}, 처치 ${v.pk}회로 ${v.opp}전 지배` : kind === 'perfDeliv' ? `[활약] ${v.top}, 점령 ${v.pdl}회 참여 — ${v.team}의 지점 지배자` : `[활약] ${v.top}, 데스 0 — 무결점 경기`;
         mk(G, date, 'feature', scope, head, [
-          `${v.top} 이날 기록: 처치 ${v.pk}회 · 코어 제출 ${v.pdl}회 · 데스 ${v.pdeath}회`,
+          `${v.top} 이날 기록: 처치 ${v.pk}회 · 점령 참여 ${v.pdl}회 · 데스 ${v.pdeath}회`,
           won ? '팬 커뮤니티에는 활약상을 담은 게시물이 이어졌다.' : '팀은 졌지만 개인 기량만큼은 인정해야 한다는 반응이 나온다.'
         ], eventComments(kind, { ...v, who: v.top }, 6), { dupKey: 'pf' + key });
       }
@@ -2928,14 +2901,14 @@ const Scout = (() => {
   const trblOf = (m, R) => (m && m.length ? m.filter(x => x.trouble >= R.trouble || x.slack >= R.slack).length / m.length : 0);
 
   function features(G, t, S, o) {
-    const K = C(), R = K.risk, em = { avoid: -1, careful: -0.6, balanced: 0, aggressive: 0.7, allout: 1 }, pm = { home: -1, center: 0, press: 1 }, sm = { split: 1, auto: 0, duo: 0, group: -1 };
-    const dm = { early: 1, normal: 0, full: -1 }, bm = { yield: -1, smart: 0, steal: 0.7, contest: 1 };
+    const K = C(), R = K.risk, em = { aggressive: 0.7, balanced: 0, steady: -0.5, counter: -0.7 }, pm = { aggressive: 1, balanced: 0, steady: -0.3, counter: -1 }, sm = { split: 1, north: 0.5, south: 0.5, auto: 0, center: -1 }, stn = S.stance && S.stance[0];
+    const dm = { quick: 1, normal: 0, stand: -1 };
     const lv = Object.keys(CONFIG.ai.levels), li = lv.indexOf(o.level), raw = {}, F = {};
     const sk = k => { if (!o.sOpp || !o.sMe) return 0; raw[k] = Math.round(o.sMe[k] - o.sOpp[k]); return clamp(raw[k] / K.scale.skill, -1.5, 1.5); };
     raw.adv = o.gap;
     Object.assign(F, {
       adv: o.gap == null ? 0 : clamp(o.gap / K.scale.gap, -1.5, 1.5),
-      oppAggro: em[S.engage && S.engage[0]] || 0, oppPress: pm[S.zone && S.zone[0]] || 0, oppSplit: sm[S.formation && S.formation[0]] || 0, oppEarly: dm[S.deposit && S.deposit[0]] || 0, oppBoss: bm[S.boss && S.boss[0]] || 0,
+      oppAggro: em[stn] || 0, oppPress: pm[stn] || 0, oppSplit: sm[S.route && S.route[0]] || 0, oppEarly: dm[S.regroup && S.regroup[0]] || 0,
       oppAsn: o.cOpp ? o.cOpp.asn : 0, oppBack: o.cOpp ? o.cOpp.back : 0, oppFront: o.cOpp ? o.cOpp.front : 0,
       myAsn: o.cMe ? o.cMe.asn : 0, myBack: o.cMe ? o.cMe.back : 0, myFront: o.cMe ? o.cMe.front : 0,
       rng: o.cOpp && o.cMe ? clamp((o.cMe.range - o.cOpp.range) / 10, -1.2, 1.2) : 0,
@@ -2965,9 +2938,9 @@ const Scout = (() => {
     const sum = l => l.reduce((a, x) => a + x.v, 0);
     return { risk: sum(R), edge: sum(E), R, E };
   }
-  const ENG = { avoid: -1, careful: -0.6, balanced: 0, aggressive: 0.7, allout: 1 }, ZN = { home: -1, center: 0, press: 1 };
+  const ENG = { aggressive: 0.7, balanced: 0, steady: -0.4, counter: -0.7 }, ZN = { split: 0.6, north: 0.3, south: 0.3, center: 0, auto: 0 };
   function kitAdj(axis, opt, k) {
-    const s = axis === 'engage' ? ENG[opt] : axis === 'zone' ? ZN[opt] * 0.6 : null;
+    const s = axis === 'stance' ? ENG[opt] : axis === 'route' ? ZN[opt] : null;
     if (!k || s == null) return { d: 0, w: [] };
     const dir = k.edge - k.risk; let d = s * dir;
     if (s > 0 && k.edge < 0.5) d -= 0.35 * s;                       // 받쳐주는 구성이 없으면 적극 운영 감점
@@ -3011,7 +2984,7 @@ const Scout = (() => {
   }
 
   /* 건너뛰기 자동 운영: 상대 예상 운영·조합·능력치 격차로 축마다 맞는 옵션을 고름. 전력 우위(adv)는 비중을 줄이고 맹공·보스 적극은 자동으로 고르지 않음 */
-  const PLAN = { advK: 0.45, margin: 0.25, ban: { engage: ['allout'], boss: ['contest'] }, axes: ['engage', 'zone', 'formation', 'deposit', 'boss', 'ultT'] };
+  const PLAN = { advK: 0.45, margin: 0.25, ban: {}, axes: ['stance', 'route', 'regroup', 'focus'] };
   function plan(G, oppId, myIds, oppIds, base) {
     const K = C(), M = K.model, t = League.team(G, oppId), level = t.level || League.lgOf(G).diff, S = Draft.aiTeam(level, oppIds, myIds).strategy;
     const sOpp = skillAvg(G, oppId), sMe = skillAvg(G, 'player'), pOpp = powerOf(G, oppId), pMe = powerOf(G, 'player');
@@ -3052,7 +3025,7 @@ const Scout = (() => {
     let myIds = [];
     try { myIds = ((G.club && G.club.roster) || []).map(pid => Pros.get(G, pid)).filter(Boolean).sort((a, b) => b.ovr - a.ovr).slice(0, 3).map(p => (p.favs || [])[0]).filter(Boolean); } catch (e) { myIds = []; }
     const ai = Draft.aiTeam(level, oppIds, myIds), S = ai.strategy;
-    const strat = ['engage', 'zone', 'formation', 'deposit', 'boss'].filter(k => S[k]).map(k => ({ ...optName(k, S[k][0]), id: S[k][0], key: k }));
+    const strat = ['stance', 'route', 'regroup', 'focus'].filter(k => S[k]).map(k => ({ ...optName(k, S[k][0]), id: S[k][0], key: k }));
     const sOpp = skillAvg(G, id), sMe = skillAvg(G, 'player');
     const pOpp = powerOf(G, id), pMe = powerOf(G, 'player');
     const gap = pOpp != null && pMe != null ? Math.round((pMe - pOpp) * 10) / 10 : null;

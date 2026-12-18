@@ -28,6 +28,17 @@ const Battle = (() => {
     stats: { hp: 1, mp: 0, aspd: 0.01, spd: 0, atk: 0, ap: 0, def: 30, res: 30, ten: 0, pen: 0, ls: 0, range: 0 },
     basic: { type: 'phys', atk: 0, ap: 0, proj: 'none' }, ai: { threat: 0.7 }, skills: [], ult: { id: 'struct_ult', name: '-', cd: 9999, desc: '', plan: () => null, cast() {} } };
 
+  /* 다각형(점 목록 [[x,y],…]) 과 점 (x,y): 안쪽인지(inside) · 가장 가까운 테두리 점(cx,cy) 과 거리(d) */
+  function polyNear(pts, x, y) {
+    let inside = false, d = 1e9, cx = 0, cy = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), px = a[0] + dx * k, py = a[1] + dy * k, dd = Math.hypot(x - px, y - py);
+      if (dd < d) { d = dd; cx = px; cy = py; }
+    }
+    return { inside, d, cx, cy };
+  }
   const RING = { ring: true };      // 원형 경기장 밖을 뜻하는 벽 표식
 class Battle {
     /* teams: [{name, fighters:[id x3], tactics:[...]}, {...}]   opts.manual: [bool,bool] 해당 팀 궁극기를 수동 발동 */
@@ -36,13 +47,15 @@ class Battle {
       /* 2대2 투기장: 이 전투만 맵을 줄인다(rule.arenaScale = [가로, 세로] 비율). 엔진은 전부 this.cfg.arena 를 쓰므로 길찾기·벽·스폰·AI 가 같이 줄어든다. 리그 전투(CONFIG.battle)는 그대로 */
       /* 2대2 투기장 '순수 모드'(rule.pure): 팀 전술·개인 전술·선수 성향(brain)·폼/멘탈·선수 능력치를 전부 걷어내고 캐릭터의 스킬·스탯·역할(F.ai)만으로 싸운다. 양 팀 모두 같은 기본값을 쓴다 */
       if (rule && rule.duel && rule.pure) teams = teams.map(t => ({ ...t, tactics: null, strategy: null, brains: null, brain: null, moods: null }));
-      if (rule && rule.duel && rule.arenaScale) { const A0 = CONFIG.battle.arena, k = rule.arenaScale; this.cfg = { ...CONFIG.battle, arena: { ...A0, w: Math.round(A0.w * k[0]), h: Math.round(A0.h * k[1]) } }; }
+      this.mc = rule && rule.duel ? CONFIG.duel.map : CONFIG.battle.map;      // 이 전투가 쓰는 맵 (2대2는 전용 경기장)
+      if (rule && rule.duel && rule.arenaScale) { const A0 = CONFIG.duel.arena, k = rule.arenaScale; this.cfg = { ...CONFIG.battle, arena: { ...A0, w: Math.round(A0.w * k[0]), h: Math.round(A0.h * k[1]) } }; }
       this.manual = (opts && opts.manual) || [false, false];
       this.t = 0; this.over = false; this.res = null; this.teams = teams; this.units = []; this.zones = []; this.timers = [];
-      const MC = CONFIG.battle.map;
+      const MC = this.mc;
+      this.pt = !(rule && rule.duel) && MC.mode === 'point';      // 3대3 점령전 (point.js)
       this.map = {
         zones: MC.zones.map(z => ({ ...z })),
-        pods: MC.pods.map(p => ({ ...p, readyAt: 0 })), obstacles: MC.obstacles.slice()
+        pods: MC.pods.map(p => ({ ...p, readyAt: 0 })), obstacles: MC.obstacles.slice(), dead: (MC.dead || []).map(d => d.pts), safe: MC.safe, routes: MC.routes      // dead: 진입 금지 다각형(점 목록)
       };
       this.map.zones.forEach(z => { if (z.gate) z.locked = true; });      // 메인 지점은 처음에 봉인
       this.zonePods = this.map.zones.filter(z => z.deposit && z.base != null).map(z => ({ x: z.x, y: z.y, zone: z, base: z.base, heal: 0.4, cd: 0, big: false, get readyAt() { return z.dead ? 1e12 : 0; }, set readyAt(v) {} }));      // 내 제출 지점 = 계속 회복되는 회복 장소 (AI 가 메디팩처럼 찾아감)
@@ -52,19 +65,20 @@ class Battle {
       this.ord = [null, null]; this.cmdAt = [0, 0]; this.aiAt = [0, 0]; this.autoCmd = [0, 1].map(i => teams[i].cmd || (opts && opts.cmd && opts.cmd[i]) || null); this.cp = [0, 1].map(() => ({ v: CONFIG.orders.cpStart, prog: 0 }));
       this.aiInit(); if (this.hmInit) this.hmInit(teams);
       const lairs = MC.lairs.slice();
-      if (rule && rule.duel) { this.duel = true; this.map.obstacles = []; this.map.pods.forEach(p => { p.readyAt = 1e12; }); }      // 2대2 투기장: 장애물 없는 빈 맵
-      this.initAxis(); this.initNav(); this.initCores();
+      if (rule && rule.duel) { this.duel = true; this.map.obstacles = []; this.map.dead = []; this.map.pods.forEach(p => { p.readyAt = 1e12; }); }      // 2대2 투기장: 장애물 없는 빈 맵
+      this.initAxis(); this.initNav(); if (!this.pt) this.initCores();
       this.bossPlan = (MC.bosses || []).map((b, i) => ({ ...b, lair: lairs[i % lairs.length], unit: null, spawned: false, warned: false, atTick: b.at != null ? ticks(b.at) : null }));
       teams.forEach((tm, ti) => tm.fighters.forEach((id, i) => this.units.push(this.makeUnit(CONFIG.fighters[id], ti, i, tm.fighters.length, tm.tactics && tm.tactics[i], (tm.brains && tm.brains[i]) || tm.brain, tm.moods && tm.moods[i]))));
-      this.mobs = []; this.circ = !(rule && rule.duel) && CONFIG.battle.map.shape === 'circle';      // 원형 맵 · 몬스터(코어 공급원)
-      if (!this.duel && CONFIG.battle.map.core.mode === 'mob') this.initMobs();
+      this.mobs = []; this.circ = !(rule && rule.duel) && this.mc.shape === 'circle';      // 원형 맵 · 몬스터(코어 공급원)
+      if (!this.duel && !this.pt && this.mc.core.mode === 'mob') this.initMobs();
       for (const u of this.units) { const p = u.f.passive; if (p && p.init) p.init(this, u); }
       if (this.duel) this.startDuel(rule);
+      if (this.pt) this.ptInit();
     }
 
     /* 2대2 투기장: 서든데스와 같은 '순수 교전' 상태로 시작(코어·보스·부활 없음). 전투 AI 는 그대로 사용합니다 */
     startDuel(rule) {
-      const A = this.cfg.arena, kx = A.w / CONFIG.battle.arena.w, ky = A.h / CONFIG.battle.arena.h, gap = (rule.gap || 30) * kx, spread = (rule.spread || 13) * ky, prot = rule.protect == null ? 2.5 : rule.protect;
+      const A = this.cfg.arena, kx = A.w / CONFIG.duel.arena.w, ky = A.h / CONFIG.duel.arena.h, gap = (rule.gap || 30) * kx, spread = (rule.spread || 13) * ky, prot = rule.protect == null ? 2.5 : rule.protect;
       this.sudden = true; this.suddenAt = 0; this.rec.suddenAt = 0; this.duelMax = rule.maxTicks || 2400; this.duelUlt = rule.ultMul || 1;
       /* 부활제(rule.respawn): 죽어도 부활하고, 제한 시간 동안 킬 점수(score)가 높은 팀이 승리 · 동점이면 연장(다음 킬 승리) */
       this.dr = rule.respawn ? Object.assign({ base: 5, perDeath: 0.5, max: 9, protect: 2.5, overtime: 20 }, rule.respawn === true ? {} : rule.respawn) : null;
@@ -85,7 +99,7 @@ class Battle {
     makeUnit(F, team, i, n, tactic, brainId, mood) {
       if (this.duel && this.rule && this.rule.pure) { tactic = null; brainId = null; mood = { form: 50, mental: 50, trouble: 0, slack: 0, sk: {} }; }          // 순수 모드: 선수·전술 영향 없음(폼 50·멘탈 50 = 보정 0, 세부 능력치 = 중간값)
       const s = F.stats, ru = this.rule || {}, fm = (team === 1 && ru.foe) || {}, role = { ...F.ai, range: s.range };      // fm: 균열침공 등에서 2번 팀에만 거는 배율 {hp,atk,ap,def}
-      const spp = this.spawnPt(team, i), x = spp.x, y = spp.y;
+      const spp = this.spawnPt(team, i, n), x = spp.x, y = spp.y;
       /* 선수 폼/멘탈 — AI(brain) 행동에만 영향. 전투 능력치에는 반영하지 않음 */
       const BR = CONFIG.brain, SK = BR.stat, brainKey = BR.levels[brainId] ? brainId : BR.default, baseBr = BR.levels[brainKey];
       const psk = (mood && mood.sk) || Pros.typical(brainKey);           // 선수 세부 능력치 (없으면 등급 평균)
@@ -111,11 +125,11 @@ class Battle {
         spd: s.spd / TPS * (ru.spdMul || 1) * spdMulM, aspd: s.aspd / TPS * (ru.aspdMul || 1) * aspdMulM,
         ten: s.ten, pen: s.pen, ls: s.ls, crit: s.crit || 0, critDmg: s.critDmg || 1.5, mpMul: ru.mpMul || 1,
         cd: rnd(0.2, 0.8), target: null, retarget: 0, alive: true, facing: team === 0 ? 1 : -1, side: Math.random() < 0.5 ? 1 : -1,
-        tac: this.readTac(tactic), hitT: -1e9, hurtT: -1e9, hitBy: null, form: F.form0 || null, scale: 1, glow: null, gauge: null,
+        tac: this.readTac(tactic), tacRaw: tactic, hitT: -1e9, hurtT: -1e9, hitBy: null, form: F.form0 || null, scale: 1, glow: null, gauge: null,
         brainId: brainKey, brain: null, ignore: null, chase: null, caution: 0, cautionOff: 0, waitSince: 0,
         rdy: {}, fb: null, fbCd: 0, stuck: 0, actT: 0, forceGo: 0, detour: null, lastOff: 0, lastOffT: 0, intent: -1,
         st: [], cds: {}, rc: {}, bm: [], ultG: 0, ultCd: 0, mem: {}, deaths: 0, respawnAt: 0, regroupUntil: 0, goal: null, dmg: 0, healed: 0, kills: 0, fxHit: -1e9, fxAtk: -1e9, fxDead: 1e12,
-        mood: { form, mental, trouble, slack }, taken: 0, skN: 0, ultN: 0, carry: [], depProg: 0, depAt: '', deliv: 0, coresIn: 0, dpts: 0
+        mood: { form, mental, trouble, slack, style: mood && mood.style }, taken: 0, skN: 0, ultN: 0, carry: [], depProg: 0, depAt: '', deliv: 0, coresIn: 0, dpts: 0
       };
       /* brain 은 공유 객체를 건드리지 않도록 복사 후 폼/멘탈/트러블 → 세부 능력치 순으로 보정 */
       u.brain = Object.assign({}, SK.defaults, baseBr);
@@ -142,11 +156,11 @@ class Battle {
       u.obey = 1 - (1 - GR.obeyC) * Math.pow(1 - u.g, 2); u.callT = 0; u.callOk = true;
       const SQ = CONFIG.brain.skillAI, qv = n => clamp(SQ.gW * u.g + (1 - SQ.gW) * (0.5 + 0.5 * n), 0, 1);
       u.sq = { pick: qv(nz('aim')), combo: qv(nz('judge')), ult: qv(nz('ult')), esc: qv(nz('posn')) };
-      for (const c of CONFIG.tactics.categories) {
-        if (!u.tac[c.id]) continue;
-        if (Math.random() > u.obey) { u.tac[c.id] = null; continue; }
-        u.tac[c.id + 'S'] = clamp(u.tac[c.id + 'S'] * (GR.lv[0] + (GR.lv[1] - GR.lv[0]) * u.g), 0, 1);
+      if (u.tacRaw) {
+        const tr = u.tacRaw, keep = {}; for (const k of ['job', 'fight']) keep[k] = Math.random() <= u.obey ? tr[k] : null;
+        u.tac = this.readTac(keep);
       }
+      for (const k of ['mission', 'act', 'fight', 'pos', 'entry', 'aim']) if (u.tac[k]) u.tac[k + 'S'] = clamp(u.tac[k + 'S'] * (GR.lv[0] + (GR.lv[1] - GR.lv[0]) * u.g), 0, 1);
       u.dgCore = null; u.dgUntil = 0; u.dgCd = 0;
       const obj = psk.obj != null ? psk.obj : SK.center;
       if (obj >= SK.objHi) u.brain.ensureBoss = true; else if (obj <= SK.objLo) u.brain.ensureBoss = false;
@@ -164,24 +178,27 @@ class Battle {
     skillsOf(u) { const F = u.f; return { list: F.forms ? F.forms[u.form] : F.skills, ult: F.ult }; }
 
     readTac(raw) {
-      const o = {};
-      for (const c of CONFIG.tactics.categories) {
-        const v = (raw && raw[c.id]) || [c.neutral, 4], id = c.options.some(x => x.id === v[0]) ? v[0] : c.neutral;
-        const lv = clamp(Math.round(v[1]) || 1, 1, CONFIG.tactics.maxLevel);
-        o[c.id] = id === c.neutral ? null : id; o[c.id + 'L'] = lv; o[c.id + 'S'] = lv / CONFIG.tactics.maxLevel;
-      }
+      const T = CONFIG.tactics, o = {}, idOf = (k, tbl) => { const v = raw && raw[k], id = Array.isArray(v) ? v[0] : v; return tbl[id] ? id : null; };
+      const jid = idOf('job', T.jobs), fid = idOf('fight', T.fights);
+      for (const c of T.internal) { o[c.id] = null; o[c.id + 'L'] = 4; o[c.id + 'S'] = T.power; }
+      const put = d => { for (const k in d) if (k !== 'scorer') o[k] = d[k]; };
+      if (jid) { put(T.jobs[jid]); if (T.jobs[jid].scorer) o.scorer = true; }
+      if (fid) put(T.fights[fid]);
+      o.jobId = jid; o.fightId = fid;
       return o;
     }
 
     readStrat(raw) {
-      const o = {};
-      for (const c of CONFIG.tactics.team) {
-        const v = (raw && raw[c.id]) || [c.neutral, 4], id = c.options.some(x => x.id === v[0]) ? v[0] : c.neutral;
-        const lv = clamp(Math.round(v[1]) || 1, 1, CONFIG.tactics.maxLevel);
-        o[c.id] = id; o[c.id + 'L'] = lv; o[c.id + 'S'] = lv / CONFIG.tactics.maxLevel;
+      const T = CONFIG.tactics, o = {};
+      for (const c of T.team) {
+        const v = raw && raw[c.id], id0 = Array.isArray(v) ? v[0] : v, id = c.options.some(x => x.id === id0) ? id0 : c.neutral;
+        o[c.id] = id; o[c.id + 'L'] = 4; o[c.id + 'S'] = T.power;
       }
-      const AX = CONFIG.tactics.axes;
-      ['engage', 'zone'].forEach(id => { const v = raw && raw[id] && raw[id][0]; o[id] = AX[id] && AX[id][v] ? v : null; });
+      const sd = (T.stances[o.stance] || {}).d || {};
+      if (o.zone === 'center' && sd.zone) o.zone = sd.zone;
+      if (o.boss === 'smart' && sd.boss) o.boss = sd.boss;
+      o.engage = sd.engage || null; o.formation = sd.form || 'auto';
+      ['engage', 'formation'].forEach(id => { o[id + 'L'] = 4; o[id + 'S'] = T.power; });
       return o;
     }
 
@@ -228,8 +245,10 @@ class Battle {
       pad = pad === undefined ? 1.8 : pad;
       if (this.duel) { const A = this.cfg.arena; if (Math.hypot(x - A.w / 2, y - A.h / 2) > this.ringR() - (pad - 1.8)) return RING; }
       else if (this.circ) { const A = this.cfg.arena; if (Math.hypot(x - A.w / 2, y - A.h / 2) > this.ringR0() - (pad - 1.8)) return RING; }
+      for (const d of this.map.dead || []) { const q = polyNear(d, x, y); if (q.inside || q.d < pad) return d; }      // 진입 금지 구역(다각형)
       for (const o of this.map.obstacles) {
         if (o.t === 'c') { if (Math.hypot(x - o.x, y - o.y) < o.r + pad) return o; }
+        else if (o.t === 'p') { if (x > o.x0 - pad && x < o.x1b + pad && y > o.y0 - pad && y < o.y1b + pad && segDist(x, y, o.x1, o.y1, o.x2, o.y2) < o.w / 2 + pad) return o; }      // 암벽·바리케이드(두께 있는 선분)
         else if (x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad) return o;
       }
       return null;
@@ -237,9 +256,14 @@ class Battle {
     pushOut(x, y) {
       for (let k = 0; k < 3; k++) {
         const o = this.inObs(x, y); if (!o) break;
+        if (Array.isArray(o)) { const q = polyNear(o, x, y); let vx = q.inside ? q.cx - x : x - q.cx, vy = q.inside ? q.cy - y : y - q.cy, d = Math.hypot(vx, vy); if (d < 1e-3) { vx = 1; vy = 0; d = 1; } x = q.cx + vx / d * 1.9; y = q.cy + vy / d * 1.9; continue; }
         if (o === RING) { const A = this.cfg.arena, cx = A.w / 2, cy = A.h / 2, d = Math.hypot(x - cx, y - cy) || 0.01, r = this.ringR() - 0.1; x = cx + (x - cx) / d * r; y = cy + (y - cy) / d * r; continue; }
         if (o.t === 'c') { const d = Math.hypot(x - o.x, y - o.y) || 0.01, r = o.r + 1.9; x = o.x + (x - o.x) / d * r; y = o.y + (y - o.y) / d * r; }
-        else {
+        else if (o.t === 'p') {
+          const dx = o.x2 - o.x1, dy = o.y2 - o.y1, l2 = dx * dx + dy * dy || 1, k = clamp(((x - o.x1) * dx + (y - o.y1) * dy) / l2, 0, 1), cx = o.x1 + dx * k, cy = o.y1 + dy * k;
+          let vx = x - cx, vy = y - cy, d = Math.hypot(vx, vy); if (d < 1e-3) { const L = Math.sqrt(l2); vx = -dy / L; vy = dx / L; d = 1; }
+          const r = o.w / 2 + 1.9; x = cx + vx / d * r; y = cy + vy / d * r;
+        } else {
           const pad = 1.9, dl = x - (o.x - pad), dr = o.x + o.w + pad - x, dt = y - (o.y - pad), db = o.y + o.h + pad - y, m = Math.min(dl, dr, dt, db);
           if (m === dl) x = o.x - pad; else if (m === dr) x = o.x + o.w + pad; else if (m === dt) y = o.y - pad; else y = o.y + o.h + pad;
         }
@@ -258,7 +282,7 @@ class Battle {
       if (this.augOn) v = Aug.stat(this, u, k, v);
       if (k === 'spd') for (const s of u.st) if (s.slow) v *= 1 - s.slow;
       if (k === 'spd' && u.laneSlow) v *= 1 - u.laneSlow;
-      if (k === 'spd' && u.carry && u.carry.length && !u.st.some(s => s.noCarrySlow)) { const K = CONFIG.battle.map.core; v *= 1 - Math.min(K.slowMax, this.coreSlots(u) * K.slowPer); }
+      if (k === 'spd' && u.carry && u.carry.length && !u.st.some(s => s.noCarrySlow)) { const K = this.mc.core; v *= 1 - Math.min(K.slowMax, this.coreSlots(u) * K.slowPer); }
       return v;
     }
     gain(u, v) { u.mp = Math.min(u.mpMax, u.mp + v * (u.st.some(s => s.manaMul) ? CONFIG.statusFx.poison : 1)); }
@@ -431,19 +455,19 @@ class Battle {
     coreSlots(u) { return u.carry.reduce((s, c) => s + c.slots, 0); }
     coreValue(u) { return u.carry.reduce((s, c) => s + c.value, 0); }
     newCore(type, x, y, lockSec, known) {
-      const d = CONFIG.battle.map.core[type];
+      const d = this.mc.core[type];
       const c = { id: ++this.coreSeq, x, y, type, value: d.value, slots: d.slots, lockUntil: lockSec ? this.t + ticks(lockSec) : 0, known: [true, true] };
       this.cores.push(c); return c;
     }
     spawnOk(x, y) {
-      const C = CONFIG.battle.map.core.spawnClear, A = this.cfg.arena;
+      const C = this.mc.core.spawnClear, A = this.cfg.arena;
       if (x < 8 || x > A.w - 8 || y < 10 || y > A.h - 10 || this.inObs(x, y, C.obs)) return false;
       for (const a of this.axis.slice(0, 2)) if (Math.hypot(x - a.hx, y - a.hy) < C.base) return false;
       for (const z of this.map.zones) { const lim = z.hub ? C.pit : z.deposit ? C.deposit : 0; if (lim && Math.hypot(x - z.x, y - z.y) < lim) return false; }
       return true;
     }
     initCores() {
-      const K = CONFIG.battle.map.core, A = this.cfg.arena, h = this.axis[0];
+      const K = this.mc.core, A = this.cfg.arena, h = this.axis[0];
       if (K.mode === 'mob') return;                                  // 몬스터 모드: 코어는 자연 생성되지 않음
       this.nextWave = ticks(K.wave.every);
       for (let n = 0; n < K.startSmall; n++) for (let k = 0; k < 60; k++) {
@@ -471,7 +495,7 @@ class Battle {
       }
     }
     dropCores(u) {
-      const K = CONFIG.battle.map.core, n = u.carry.length;
+      const K = this.mc.core, n = u.carry.length;
       u.carry.forEach((c, i) => {
         const a = Math.PI * 2 * i / n + Math.random() * 0.8, r = n > 1 ? K.scatterR * (0.5 + Math.random() * 0.5) : 0, p = this.clampPos(u.x + Math.cos(a) * r, u.y + Math.sin(a) * r);
         c.x = p.x; c.y = p.y; c.lockUntil = this.t + ticks(K.lockSec); c.known = [true, true]; this.cores.push(c);
@@ -482,7 +506,7 @@ class Battle {
       u.carry = []; u.depProg = 0; u.depAt = ''; u.bail = null; u.bailN = 0;
     }
     tickCores() {
-      const K = CONFIG.battle.map.core, us = this.units.filter(u => u.team < 2 && u.alive && !u.struct && !this.gone(u));
+      const K = this.mc.core, us = this.units.filter(u => u.team < 2 && u.alive && !u.struct && !this.gone(u));
       if (!this.sudden) this.waveTick(K);
       for (const c of this.cores.slice()) {
         if (c.lockUntil > this.t) continue;
@@ -507,7 +531,7 @@ class Battle {
         this.scoreAdd(u.team, pts, 'deliver');
         if (z.hp) {      // 상대 제출 지점에 쌓인 점수가 hp 에 닿으면 파괴 (마지막 한 곳은 남김)
           z.taken = (z.taken || 0) + pts / this.depMul(z, u.team);
-          if (z.taken >= z.hp && !z.dead && (!CONFIG.battle.map.core.goal.lastSafe || this.map.zones.filter(q => q.deposit && q.base === z.base && !q.dead).length > 1)) { z.dead = true; this.rec.zones.push({ t: this.t, team: u.team, id: z.id, gate: !!z.gate }); this.emit({ type: 'goalBreak', team: u.team, zone: z }); }
+          if (z.taken >= z.hp && !z.dead && (!this.mc.core.goal.lastSafe || this.map.zones.filter(q => q.deposit && q.base === z.base && !q.dead).length > 1)) { z.dead = true; this.rec.zones.push({ t: this.t, team: u.team, id: z.id, gate: !!z.gate }); this.emit({ type: 'goalBreak', team: u.team, zone: z }); }
         }
         if (this.aiDeposit) this.aiDeposit(u.team, n);
         this.rec.cores.push({ t: this.t, kind: 'deposit', team: u.team, n: pts, u: u.id, z: z.id });
@@ -516,7 +540,7 @@ class Battle {
       }
     }
     tickBase() {      // 내 제출 지점 안: 우리 팀 체력 회복 · 본진→제출 지점 길 안의 적은 느려짐 (파괴된 지점은 효과 없음)
-      const G = CONFIG.battle.map.core.goal; if (!G) return;
+      const G = this.mc.core.goal; if (!G) return;
       for (const z of this.map.zones) if (z.gate) z.locked = this.map.zones.filter(q => q.deposit && q.base === z.base && !q.gate && q.dead).length < G.gate;      // 메인 지점: 위·아래 지점이 G.gate 곳 파괴되기 전에는 봉인
       const zs = this.map.zones.filter(z => z.deposit && z.base != null && !z.dead);
       for (const u of this.units) {
@@ -857,7 +881,7 @@ class Battle {
     }
     /* 바로 근처(grabR) 코어는 다른 목표 중이어도 주워 갑니다. 적이 나보다 코어에 가까우면 제외 */
     grabNear(u, enemies) {
-      const K = CONFIG.battle.map.core; if (!K.grabR || this.sudden) return false;
+      const K = this.mc.core; if (!K.grabR || this.sudden) return false;
       const slots = this.coreSlots(u); if (slots >= K.carryCap) return false;
       let best = null, bd = K.grabR;
       for (const c of this.cores) {
@@ -871,7 +895,7 @@ class Battle {
     }
     /* 교전 중 코어 판단: 점수 필요도·한타 창·국지 전력비·지시(기조/임무)를 한 점수로 비교해 싸울지 코어로 빠질지 정합니다 */
     dgStep(u, enemies, allies, aggro) {
-      const D = u.dg, X = CONFIG.brain.stat.dg, K = CONFIG.battle.map.core;
+      const D = u.dg, X = CONFIG.brain.stat.dg, K = this.mc.core;
       if (!D || this.sudden) return false;
       const team = u.team, Sit = this.sit[team], slots = this.coreSlots(u), fits = c => this.cores.includes(c) && c.lockUntil <= this.t && slots + c.slots <= K.carryCap;
       if (u.dgCore && u.dgUntil > this.t && fits(u.dgCore)) {
@@ -1040,12 +1064,12 @@ class Battle {
 
     /* ---------- 길찾기: 장애물 격자 + A* (직선이 막혔을 때만 사용) ---------- */
     /* 팀 시작점(꼭짓점)과 '전진 방향' 축: 모든 앞/뒤·후퇴·진형 계산이 좌우 고정이 아니라 이 축을 기준으로 합니다 */
-    spawnPt(team, i) {
-      const sp = CONFIG.battle.map.spawns[team] || { x: 0, ys: [0] }, q = sp.pts ? sp.pts[i % sp.pts.length] : [sp.x, sp.ys[i % sp.ys.length]];
+    spawnPt(team, i, n) {
+      const sp = this.mc.spawns[team] || { x: 0, ys: [0] }, pl = (sp.by && sp.by[n]) || sp.pts, q = pl ? pl[i % pl.length] : [sp.x, sp.ys[i % sp.ys.length]];
       return { x: q[0] + rnd(-1, 1), y: q[1] + rnd(-1, 1) };
     }
     initAxis() {
-      const c = t => { const sp = CONFIG.battle.map.spawns[t], ps = sp.pts || sp.ys.map(y => [sp.x, y]); return { x: ps.reduce((a, p) => a + p[0], 0) / ps.length, y: ps.reduce((a, p) => a + p[1], 0) / ps.length }; };
+      const c = t => { const sp = this.mc.spawns[t], ps = sp.pts || sp.ys.map(y => [sp.x, y]); return { x: ps.reduce((a, p) => a + p[0], 0) / ps.length, y: ps.reduce((a, p) => a + p[1], 0) / ps.length }; };
       const h = [c(0), c(1)];
       this.axis = [0, 1].map(t => { const o = h[1 - t], dx = o.x - h[t].x, dy = o.y - h[t].y, len = Math.hypot(dx, dy) || 1; return { hx: h[t].x, hy: h[t].y, fx: dx / len, fy: dy / len, len }; });
       this.axis[2] = this.axis[0];      // 중립 유닛(보스·구조물)은 어느 쪽 축을 써도 상관없게 대비
@@ -1055,6 +1079,19 @@ class Battle {
       const A = this.cfg.arena, cs = 3, nx = Math.ceil(A.w / cs), ny = Math.ceil(A.h / cs), blocked = new Uint8Array(nx * ny);
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) blocked[j * nx + i] = this.inObs(i * cs + cs / 2, j * cs + cs / 2, 2.8) ? 1 : 0;
       this.nav = { cs, nx, ny, blocked };
+    }
+    /* 내비 격자 기준으로 걸을 수 있는 칸인지 / 가장 가까운 걸을 수 있는 칸의 중심 (벽 테두리·좁은 틈에 목표가 잡혔을 때 쓰는 보정) */
+    navFree(x, y) { const N = this.nav; if (!N) return !this.inObs(x, y, 2.3); const i = clamp(Math.floor(x / N.cs), 0, N.nx - 1), j = clamp(Math.floor(y / N.cs), 0, N.ny - 1); return !N.blocked[j * N.nx + i]; }
+    freeSpot(x, y, maxR) {
+      const N = this.nav; if (!N || this.navFree(x, y)) return { x, y };
+      const cs = N.cs, cx = clamp(Math.floor(x / cs), 0, N.nx - 1), cy = clamp(Math.floor(y / cs), 0, N.ny - 1);
+      let best = null, bd = 1e9;
+      for (let r = 1; r <= (maxR || 8) && !best; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+        const a = cx + i, c = cy + j; if (a < 0 || c < 0 || a >= N.nx || c >= N.ny || N.blocked[c * N.nx + a]) continue;
+        const px = (a + 0.5) * cs, py = (c + 0.5) * cs, d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = { x: px, y: py }; }
+      }
+      return best || { x, y };
     }
     clearLine(x1, y1, x2, y2) {
       const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 1.5));
@@ -1156,7 +1193,7 @@ class Battle {
     }
     /* 탐색: 코어는 시야(senseR) 안에서만 알 수 있으므로, 맵을 격자 지점으로 나눠 가장 오래 못 본 곳을 순회 */
     scoutPick(team, us) {
-      const A = this.cfg.arena, R = CONFIG.battle.map.core.senseR * 0.8;
+      const A = this.cfg.arena, R = this.mc.core.senseR * 0.8;
       if (!this.scoutPts) { this.scoutPts = []; for (const fx of [0.17, 0.5, 0.83]) for (const fy of [0.2, 0.5, 0.8]) this.scoutPts.push(this.pushOut(A.w * fx, A.h * fy)); this.scoutAt = [0, 1].map(() => this.scoutPts.map(() => 0)); }
       const seen = this.scoutAt[team], cx = us.reduce((s, a) => s + a.x, 0) / us.length, cy = us.reduce((s, a) => s + a.y, 0) / us.length; let best = null, bs = -1e9;
       this.scoutPts.forEach((p, i) => {
@@ -1204,7 +1241,7 @@ class Battle {
       const r = clamp(this.sit[team].r || 0, 0, 1), delay = F && F.lat != null ? F.lat : OC.delay.max - (OC.delay.max - OC.delay.min) * r;
       const o = { id, since: this.t, applyAt: this.t + ticks(delay), until: this.t + ticks(delay + (isUnit ? OC.unitSec : OC.teamSec)), target: (arg && arg.target) || null };
       if (isUnit) u.ord = o; else this.ord[team] = o;
-      this.rec.orders.push({ t: this.t, team, scope, id, lead: Math.round(this.score[team] - this.score[1 - team]), boss: this.units.some(x => x.team === 2 && x.alive), sudden: this.sudden });
+      this.rec.orders.push({ t: this.t, team, scope, id, lead: Math.round(this.score[team] - this.score[1 - team]), boss: this.units.some(x => x.team === 2 && x.alive), sudden: this.sudden, pt: this.pt ? this.ptState() : undefined });
       this.emit({ type: 'order', team, scope, id, name: def.name, unit: u });
       return { ok: true, delay };
     }
@@ -1246,7 +1283,7 @@ class Battle {
     }
     /* 현재 상황 읽기: 전력비 · 코어 · 보스 · 정체(멈춰 있음) */
     cmdRead(team, A) {
-      const C = CONFIG.orders.cmd, K = CONFIG.battle.map.core, o = 1 - team, mem = (this.cmdMem || (this.cmdMem = [{}, {}]))[team];
+      const C = CONFIG.orders.cmd, K = this.mc.core, o = 1 - team, mem = (this.cmdMem || (this.cmdMem = [{}, {}]))[team];
       const live = i => this.units.filter(u => u.team === i && u.alive && !u.struct && !this.gone(u)), pw = l => l.reduce((q, u) => q + this.power(u), 0), cv = u => this.coreValue(u);
       const mine = live(team), foes = live(o), seen = A && A.sight ? foes : foes.filter(e => !this.hidden(e) && this.knows(team, e));
       const S = { mine, foes, seen, lead: this.score[team] - this.score[o], left: this.sudden ? 0 : (this.cfg.maxTicks - this.t) / TPS, myP: pw(mine), foeP: pw(foes) };
@@ -1286,12 +1323,12 @@ class Battle {
         if (working) b *= late ? C.lateMul : 1 + C.stealBoost * (1 - hr);
         V.boss = b > 0 ? b * ra + wake : b * ra;
       }
-      if (!this.sudden && CONFIG.battle.map.core.mode === 'mob') {            // 몬스터 사냥: 가까이 있고 우리 전력으로 수월한 몬스터의 코어 기대값(상위 2마리)
-        const CA = CONFIG.battle.map.core.ai.camp, vals = this.units.filter(m => m.team === 3 && m.alive && !this.hidden(m)).map(m => m.f.cores * this.campEase(S.mine, S.myP, m) * clamp(CA.nearBase - Math.min(...S.mine.map(u => dist(u, m))) / C.reach, 0, 1)).sort((a, p) => p - a);
+      if (!this.sudden && this.mc.core.mode === 'mob') {            // 몬스터 사냥: 가까이 있고 우리 전력으로 수월한 몬스터의 코어 기대값(상위 2마리)
+        const CA = this.mc.core.ai.camp, vals = this.units.filter(m => m.team === 3 && m.alive && !this.hidden(m)).map(m => m.f.cores * this.campEase(S.mine, S.myP, m) * clamp(CA.nearBase - Math.min(...S.mine.map(u => dist(u, m))) / C.reach, 0, 1)).sort((a, p) => p - a);
         if (vals.length) V.camp = (vals[0] + (vals[1] || 0)) * C.camp * tv * ra + (tv > 0.5 && !S.known.length ? wake : 0);
       }
       if (!this.sudden) {
-        const G = CONFIG.battle.map.core.ai.goal, zs = this.map.zones.filter(z => z.deposit && z.base !== team && !z.dead), shut = zs.some(q => q.gate && q.locked);
+        const G = this.mc.core.ai.goal, zs = this.map.zones.filter(z => z.deposit && z.base !== team && !z.dead), shut = zs.some(q => q.gate && q.locked);
         [['pushN', 'n'], ['pushS', 's']].forEach(([id, sf]) => {
           const z = zs.find(q => q.id.endsWith('_' + sf)); if (!z) return;
           const prog = z.hp ? clamp((z.taken || 0) / z.hp, 0, 1) : 0;
@@ -1356,7 +1393,7 @@ class Battle {
       return out.filter(q => !this.orderBlock(team, q.id, true, this.units.find(x => x.id === q.uid), { uid: q.uid }));
     }
     orderGoal(u, o, team) {
-      const K = CONFIG.battle.map.core, M = this.map, near = (list, p) => list.reduce((a, c) => (dist(p, a) <= dist(p, c) ? a : c));
+      const K = this.mc.core, M = this.map, near = (list, p) => list.reduce((a, c) => (dist(p, a) <= dist(p, c) ? a : c));
       if (o.id === 'deposit') { if (!this.coreSlots(u)) { u.ord = null; return null; } return { type: 'deposit', z: near(this.depZones(u.team), u), since: o.since }; }
       if (o.id === 'escort') { const a = this.units.find(x => x.id === o.target); if (!a || !a.alive) { u.ord = null; return null; } return { type: 'escort', a, since: o.since }; }
       if (o.id === 'hunt') { const e = this.units.find(x => x.id === o.target); if (!e || !e.alive) { u.ord = null; return null; } return this.hidden(e) ? null : { type: 'hunt', e, since: o.since }; }
@@ -1366,7 +1403,7 @@ class Battle {
     hy(team, key, on, keep) { const m = this.hys || (this.hys = {}), k = team + key; return (m[k] = m[k] ? keep : on); }
     mission(u, cur) { return this.forcedMission(u) || u.tac.mission || null; }
     ownZones(team) { return this.map.zones.filter(z => z.deposit && z.base === team && !z.dead); }      // 우리 제출 지점(남아 있는 것) — 상대가 코어를 내러 오는 곳 · 우리는 여기서 회복
-    homeDep(team) { const a = this.axis[team], zs = this.ownZones(team); return zs.length ? zs.reduce((p, q) => (Math.hypot(a.hx - p.x, a.hy - p.y) <= Math.hypot(a.hx - q.x, a.hy - q.y) ? p : q)) : { id: 'home', x: a.hx, y: a.hy, r: CONFIG.battle.map.core.deposit.r }; }
+    homeDep(team) { const a = this.axis[team], zs = this.ownZones(team); return zs.length ? zs.reduce((p, q) => (Math.hypot(a.hx - p.x, a.hy - p.y) <= Math.hypot(a.hx - q.x, a.hy - q.y) ? p : q)) : { id: 'home', x: a.hx, y: a.hy, r: this.mc.core.deposit.r }; }
     stations(team) { return this.zonePods && this.zonePods.length ? this.map.pods.concat(this.zonePods.filter(p => p.base === team && !p.zone.dead)) : this.map.pods; }      // 회복 장소: 메디팩 + 우리 제출 지점
     healSpot(u) { const zs = this.ownZones(u.team); return zs.length ? zs.reduce((p, q) => (Math.hypot(u.x - p.x, u.y - p.y) <= Math.hypot(u.x - q.x, u.y - q.y) ? p : q)) : this.homeDep(u.team); }      // 가장 가까운 우리 제출 지점(회복 장소)
     foeDep(team) { return this.hmFoeDep ? this.hmFoeDep(team) : this.homeDep(1 - team); }
@@ -1374,24 +1411,21 @@ class Battle {
     laneOpen(team, sf) { return this.map.zones.some(z => z.deposit && z.base !== team && !z.dead && z.id.endsWith('_' + sf)); }
     sideOf(u, z, dx, dy, lim) { return clamp(((u.x - z.x) * -dy + (u.y - z.y) * dx) * 0.3, -lim, lim); }
     goalMul(z, cur, S) {
-      const A = CONFIG.tactics.axes, KG = CONFIG.battle.map.core.ai.goal, zo = A.zone[cur.zone] || {}, dd = A.deposit[cur.dep] || {}, sf = z.id.slice(-1);
-      const kz = cur.zone === S.zone ? 0.35 + 0.65 * S.zoneS : 1, kd = cur.dep === S.deposit ? 0.35 + 0.65 * S.depositS : 1, gate = this.map.zones.find(q => q.gate && q.base === z.base), shut = !!(gate && gate.locked);
+      const A = CONFIG.tactics.axes, KG = this.mc.core.ai.goal, zo = A.zone[cur.zone] || {}, sf = z.id.slice(-1);
+      const kz = cur.zone === S.zone ? 0.35 + 0.65 * S.zoneS : 1;
       let m = 1;
       if (zo.lane === 'n' || zo.lane === 's') { if (sf !== 'm') m *= zo.lane === sf ? 1 + KG.laneFocus * kz : 1 - KG.laneOff * kz; }
       else if (zo.lane === 'both' && sf !== 'm') m *= 1 + KG.laneBoth * kz;
-      if (dd.goal === 'break') { if (!z.gate && shut) m *= 1 + KG.breakGate * kd; }
-      else if (dd.goal === 'deep') { if (z.gate) m *= 1 + KG.deepPref * kd; }
-      else if (dd.goal === 'finish' && z.hp) m *= 1 + KG.finishPref * kd * clamp((z.taken || 0) / z.hp, 0, 1);
       return m;
     }
     depMul(z, team) { return z && z.mul && z.base !== team ? z.mul : 1; }      // 깊은 곳(중앙) 제출 배율
     ambushPoint(u, z) {
-      const a = this.axis[1 - u.team], KA = CONFIG.battle.map.core.ai, l = Math.hypot(a.hx - z.x, a.hy - z.y) || 1, dx = (a.hx - z.x) / l, dy = (a.hy - z.y) / l;
+      const a = this.axis[1 - u.team], KA = this.mc.core.ai, l = Math.hypot(a.hx - z.x, a.hy - z.y) || 1, dx = (a.hx - z.x) / l, dy = (a.hy - z.y) / l;
       const d = Math.max(z.r + 2, KA.ambushFar - KA.ambushStep * u.tac.missionL), sd = this.sideOf(u, z, dx, dy, 5);
       return this.pushOut(z.x + dx * d - dy * sd, z.y + dy * d + dx * sd);
     }
     guardPoint(u, z) {
-      const pit = this.map.zones.find(q => q.hub) || z, l = Math.hypot(pit.x - z.x, pit.y - z.y) || 1, dx = (pit.x - z.x) / l, dy = (pit.y - z.y) / l, d = CONFIG.battle.map.core.ai.guardOff, sd = this.sideOf(u, z, dx, dy, 6);
+      const pit = this.map.zones.find(q => q.hub) || z, l = Math.hypot(pit.x - z.x, pit.y - z.y) || 1, dx = (pit.x - z.x) / l, dy = (pit.y - z.y) / l, d = this.mc.core.ai.guardOff, sd = this.sideOf(u, z, dx, dy, 6);
       return this.pushOut(z.x + dx * d - dy * sd, z.y + dy * d + dx * sd);
     }
     stagePoint(u) {
@@ -1418,7 +1452,7 @@ class Battle {
       else if (g && g.type === 'ambush' && g.z) { const p = this.ambushPoint(u, g.z); tx = p.x; ty = p.y; }
       else if (g && g.type === 'guard' && g.z) { const e = g.e, p = e && e.alive && !this.hidden(e) && this.knows(u.team, e) && Math.hypot(e.x - g.z.x, e.y - g.z.y) <= 35 ? e : this.guardPoint(u, g.z); tx = p.x; ty = p.y; }      // 지점에 다가온 캐리어에게는 직접 붙는다
       if (tx == null) {
-        const KC = CONFIG.battle.map.core, cs = this.cores.filter(c => c.known[u.team] && c.lockUntil <= this.t && this.coreSlots(u) + c.slots <= KC.carryCap);
+        const KC = this.mc.core, cs = this.cores.filter(c => c.known[u.team] && c.lockUntil <= this.t && this.coreSlots(u) + c.slots <= KC.carryCap);
         if (cs.length) { const c = nearestOf(u, cs); tx = c.x; ty = c.y; }
       }
       if (tx == null) {
@@ -1470,8 +1504,8 @@ class Battle {
         const esc = a => this.coreValue(a) * TP.escortCarry + (a.atk + a.ap) / 100; u.goal = { type: 'escort', a: pool.reduce((p, q) => (esc(p) >= esc(q) ? p : q)) };
       }
       if (!free.length) return;
-      const K = CONFIG.battle.map.core, KA = K.ai, ccap = AF.ccap != null ? AF.ccap : KA.cap, crowdK = AF.crowd != null ? AF.crowd : KA.crowdMul;
-      const carried = e => (e.carry || []).reduce((q, c) => q + c.value, 0), tm = K.timing[(AXN.deposit[cur.dep] || {}).timing || cur.dep] || K.timing.normal, dL = S.depositL - 4;
+      const K = this.mc.core, KA = K.ai, ccap = AF.ccap != null ? AF.ccap : KA.cap, crowdK = AF.crowd != null ? AF.crowd : KA.crowdMul;
+      const carried = e => (e.carry || []).reduce((q, c) => q + c.value, 0), tm = K.timing[cur.dep] || K.timing.normal, dL = S.depositL - 4;
       const need = clamp(Math.round(tm.base + tm.step * dL), 1, K.carryCap), low = tm.low ? clamp(Math.round(tm.low + tm.lowStep * dL), 1, K.carryCap) : K.carryCap + 1;
       const known = this.cores.filter(c => c.known[team] && c.lockUntil <= this.t), hd = this.homeDep(team); let fd = this.foeDep(team);
       { const ln = (AXN.zone[cur.zone] || {}).lane, lz = ln === 'n' || ln === 's' ? this.map.zones.find(q => q.deposit && q.base !== team && !q.dead && q.id.endsWith('_' + ln)) : null; if (lz) fd = lz; }
@@ -1525,7 +1559,7 @@ class Battle {
       const depSc = (u, tg, dd) => {
         const slots = this.coreSlots(u); if (!slots || this.bankPlan) return -1e3;      // 제출 여부는 ai.js bankPlan 한 곳에서만 정한다
         const val = this.coreValue(u), foeU = enemyUnits.some(e => dist(u, e) <= KA.safeR);
-        let v = slots >= K.carryCap ? KA.depFull : (slots >= this.depNeed(u, need, foeU, known, urg, Sn, slots) || urg > 1 || (slots >= low && !foeU) || !known.length) ? val * KA.depMul * KA.depReady : val * KA.depMul * KA.depWait;
+        let v = slots >= K.carryCap ? KA.depFull : (slots >= this.depNeed(u, u.tac.scorer ? Math.max(1, need - 1) : need, foeU, known, urg, Sn, slots) || urg > 1 || (slots >= (u.tac.scorer ? 1 : low) && !foeU) || !known.length) ? val * KA.depMul * KA.depReady : val * KA.depMul * KA.depWait;
         const near = dd <= ((tg.z && tg.z.r) || 12) + 10;
         // 존에서 멀 때만 greed(더 모으기) 패널티 — 바로 옆이면 상식적으로 제출 후보
         if (u.tac.mission === 'collect' && slots < K.carryCap && !near) v *= 1 - KA.greed * u.tac.missionS;
@@ -1610,7 +1644,7 @@ class Battle {
       if (s) R.lead = s;
     }
     onDeath(src, t) {
-      const MC = CONFIG.battle.map, R = this.dr || this.cfg.respawn, via = this.rec.killVia; this.rec.killVia = null;
+      const MC = this.mc, R = this.dr || (this.pt ? CONFIG.point.respawn : this.cfg.respawn), via = this.rec.killVia; this.rec.killVia = null;
       if (t.struct) { t.target = null; t.st = []; const i = t.ob ? this.map.obstacles.indexOf(t.ob) : -1; if (i >= 0) this.map.obstacles.splice(i, 1); this.emit({ type: 'struct', phase: 'down', unit: t }); return; }
       if (t.team === 2) { t.target = null; t.st = []; this.bossDown(src, t); return; }
       if (t.team === 3) { t.target = null; t.st = []; this.mobDown(src, t); return; }
@@ -1633,19 +1667,19 @@ class Battle {
       if (!this.dr && src && src.team < 2 && src.team !== t.team && !this.units.some(u => u.team === t.team && u.alive && !u.struct)) { this.scoreAdd(src.team, MC.acePoints, 'ace'); this.emit({ type: 'ace', team: src.team }); }
     }
     respawn(u) {
-      const F = u.f, i = Number(u.id.split('-')[1]) || 0, spp = this.dr ? this.duelSpawn(u) : this.spawnPt(u.team, i);
+      const F = u.f, i = Number(u.id.split('-')[1]) || 0, spp = this.dr ? this.duelSpawn(u) : this.spawnPt(u.team, i, this.units.filter(x => x.team === u.team && !x.struct).length);
       u.alive = true; u.hp = u.maxHp; u.mp = Math.max(u.mp, u.mpMax * 0.5);
       u.x = u.px = spp.x; u.y = u.py = spp.y; u.regroupUntil = this.dr ? 0 : this.t + ticks(2 + Math.random() * 2);      // 부활 직후 2~4초는 아군 합류
       u.fxDead = 1e12; u.cd = 0.5; u.st = []; u.target = null; u.mem = {}; u.scale = 1; u.glow = null; u.gauge = null;
       u.role = { ...F.ai, range: F.stats.range }; if (F.form0) u.form = F.form0;
       const p = F.passive; if (p && p.init) p.init(this, u); if (F.form0 && p && p.onForm) p.onForm(this, u, F.form0);
-      this.buff(u, 'spawn', (this.dr || this.cfg.respawn).protect, { name: '재출격', quiet: true, f: { invuln: true } });
+      this.buff(u, 'spawn', (this.dr || (this.pt ? CONFIG.point.respawn : this.cfg.respawn)).protect, { name: '재출격', quiet: true, f: { invuln: true } });
       this.emit({ type: 'aoe', x: u.x, y: u.y, radius: 7, color: CONFIG.ui.teamColors[u.team] });
       this.emit({ type: 'respawn', unit: u });
     }
     /* ---------- 중립 보스 ---------- */
     /* ---------- 몬스터 (team 3) : 맵의 camps 에 서 있다가, 선수가 다가오면 싸우고, 죽으면 코어를 떨굽니다 ---------- */
-    initMobs() { for (const c of (CONFIG.battle.map.camps || [])) { const m = { ...c, unit: null, respawnAt: 0, deaths: 0 }; this.mobs.push(m); this.spawnMob(m); } }
+    initMobs() { for (const c of (this.mc.camps || [])) { const m = { ...c, unit: null, respawnAt: 0, deaths: 0 }; this.mobs.push(m); this.spawnMob(m); } }
     spawnMob(m) {
       const F = CONFIG.mobDefs[m.def], u = this.makeUnit(F, 3, 0, 1, null);
       u.id = 'mob-' + m.id; u.x = u.px = m.x; u.y = u.py = m.y; u.scale = F.scale; u.mobDef = m; u.facing = m.x < this.cfg.arena.w / 2 ? 1 : -1;
@@ -1671,7 +1705,7 @@ class Battle {
       else if (u.cd >= 1) { u.cd -= 1; u.fxAtk = this.t; this.attack(u, t); }
     }
     mobDown(src, t) {
-      const m = t.mobDef, F = t.f, n = F.cores, K = CONFIG.battle.map.core;
+      const m = t.mobDef, F = t.f, n = F.cores, K = this.mc.core;
       for (let i = 0; i < n; i++) { const a = Math.PI * 2 * (i + rnd(-0.3, 0.3)) / n, r = n > 1 ? rnd(2.5, K.scatterR) : 0, p = this.clampPos(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r); this.newCore('small', p.x, p.y, 0.6, true); }
       m.respawnAt = this.t + ticks(F.respawn); m.deaths++;
       if (src && src.team < 2) src.mobKills = (src.mobKills || 0) + 1;
@@ -1680,19 +1714,24 @@ class Battle {
       this.emit({ type: 'mob', phase: 'down', unit: t, team: src ? src.team : -1, n });
     }
     /* 몬스터 사냥의 가치: 떨어질 코어 수 × 지금 팀 전력으로 얼마나 수월하게 잡는지 (상황에 따라 계산) */
+    campSide(team, mu) {
+      const c = this.cur[team]; if (!c || (c.campOwn === 1 && c.campFoe === 1)) return 1;
+      const hub = this.map.zones.find(q => q.hub) || { x: 0, y: 0 }, ax = this.axis[team];
+      return (mu.x - hub.x) * ax.fx + (mu.y - hub.y) * ax.fy > 0 ? c.campFoe : c.campOwn;
+    }
     campValue(team, mu, us, W, KA, lead) {
       const my = us.reduce((s, a) => s + this.power(a), 0), mp = Math.max(1, this.power(mu)), need = this.sit[team].need;
       const ease = this.campEase(us, my, mu), CA = KA.camp;
-      return mu.f.cores * KA.coreMul * W.core * clamp(1 + KA.needCore * need, 0.75, 1.35) * ease * (this.hmCampMul ? this.hmCampMul(team, mu) : 1) * (1 + CA.trail * clamp(-lead / CONFIG.orders.cmd.needLead, 0, 1));
+      return mu.f.cores * KA.coreMul * W.core * clamp(1 + KA.needCore * need, 0.75, 1.35) * ease * (this.hmCampMul ? this.hmCampMul(team, mu) : 1) * this.campSide(team, mu) * (1 + CA.trail * clamp(-lead / CONFIG.orders.cmd.needLead, 0, 1));
     }
     /* 몬스터 사냥이 얼마나 수월한가: 내 전력 ÷ 몬스터 전력. 몬스터 전력은 선수마다 '판단력(evQ)'에 따라 다르게 읽습니다 — 낮을수록 잘못 짐작하고, 한 번 읽은 값은 그 몬스터가 죽을 때까지 유지 */
     campRead(u, mu) {
-      const X = CONFIG.battle.map.core.ai.camp, m = u.mind || (u.mind = { bias: 0, at: 0 }), mm = m.mobRead || (m.mobRead = new Map());
+      const X = this.mc.core.ai.camp, m = u.mind || (u.mind = { bias: 0, at: 0 }), mm = m.mobRead || (m.mobRead = new Map());
       let r = mm.get(mu); if (r == null) { r = 1 + X.misjudge * (1 - (this.evQ ? this.evQ(u) : 1)) * (1 + (this.hmPress ? this.hmPress(u) : 0)) * (Math.random() * 2 - 1); mm.set(mu, r); }
       return r;
     }
     campEase(units, myP, mu) {
-      const X = CONFIG.battle.map.core.ai.camp, rd = units.length ? units.reduce((q, a) => q + this.campRead(a, mu), 0) / units.length : 1;
+      const X = this.mc.core.ai.camp, rd = units.length ? units.reduce((q, a) => q + this.campRead(a, mu), 0) / units.length : 1;
       return clamp(myP / (this.power(mu) * rd * X.powMul + myP * X.selfMul), X.easeLo, X.easeHi);
     }
     campPersonal(u, tg, KA) {      // 팀이 정한 가치 × 내가 혼자 얼마나 잡을 만한가 − 다쳤을 때 · 코어를 들었을 때 감점
@@ -1728,7 +1767,7 @@ class Battle {
     }
     bossDown(src, t) {
       const pl = t.bossDef; if (!pl || !src || src.team > 1) return;
-      const team = src.team, B = CONFIG.battle.map.core.boss, BF = B.buff, n = pl.kind === 'late' ? B.late : B.first;
+      const team = src.team, B = this.mc.core.boss, BF = B.buff, n = pl.kind === 'late' ? B.late : B.first;
       this.bossKills[team]++;
       const placed = [];
       for (let i = 0; i < n; i++) {
@@ -1777,7 +1816,7 @@ class Battle {
       }
     }
     startSudden() {
-      const SD = CONFIG.battle.map.sudden;
+      const SD = this.mc.sudden;
       this.sudden = true; this.suddenAt = this.t; this.suddenLoser = null; this.rec.suddenAt = this.t;
       for (const b of this.units) if (b.team === 2 && b.alive) { b.alive = false; b.hp = 0; b.st = []; this.emit({ type: 'boss', phase: 'gone', unit: b }); }
       for (const b of this.units) if (b.team === 3 && b.alive) { b.alive = false; b.hp = 0; b.st = []; }      // 서든데스: 몬스터도 사라짐
@@ -1799,7 +1838,7 @@ class Battle {
       this.emit({ type: 'sudden' });
     }
     suddenOk() {
-      const kinds = CONFIG.battle.map.sudden.kinds, m = typeof Game !== 'undefined' && Game.match;
+      const kinds = this.mc.sudden.kinds, m = typeof Game !== 'undefined' && Game.match;
       return !kinds || !m || kinds.includes(m.kind);
     }
 
@@ -1851,8 +1890,9 @@ class Battle {
       }
       for (const u of this.units) if (u.alive) this.tickStatus(u);
       if (this.augOn) { Aug.tick(this); if (this.augAt && this.t >= this.augAt) { this.augAt = 0; this.hold = true; this.emit({ type: 'augPick' }); } }
-      this.tickZones(); this.tickCores(); this.tickBase(); this.tickTimers(); this.tickMap();
-      this.tickOrders(); this.teamPlan(0); this.teamPlan(1);
+      this.tickZones();
+      if (this.pt) { this.tickTimers(); this.ptTick(); if (this.over) return; }
+      else { this.tickCores(); this.tickBase(); this.tickTimers(); this.tickMap(); this.tickOrders(); this.teamPlan(0); this.teamPlan(1); }
       const order = this.units.filter(u => u.alive);
       for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
       for (const u of order) if (u.alive) { this.act(u); this.logIntent(u); }
@@ -1861,10 +1901,14 @@ class Battle {
         if (!u.alive || u.team > 1) continue;
         const moved = Math.hypot(u.x - u.px, u.y - u.py);
         if (u.intent === this.t) { if (moved < 0.2 * Math.max(0.1, this.eff(u, 'spd'))) u.stuck++; else u.stuck = Math.max(0, u.stuck - 2); } else u.stuck = Math.max(0, u.stuck - 1);
-        if (u.stuck > 10) { u.stuck = 0; u.nav = null; u.side *= -1; u.detour = { until: this.t + ticks(1.0), ang: (Math.random() < 0.5 ? 1 : -1) * (1.0 + Math.random() * 0.6) }; }
+        if (u.stuck > 10) {
+          u.stuck = 0; u.nav = null; u.side *= -1; u.detour = { until: this.t + ticks(1.0), ang: (Math.random() < 0.5 ? 1 : -1) * (1.0 + Math.random() * 0.6) };
+          u.stuckN = this.t - (u.stuckAt || -1e9) < ticks(3) ? (u.stuckN || 0) + 1 : 1; u.stuckAt = this.t;
+          if (u.stuckN >= 3) { u.stuckN = 0; const f = this.freeSpot(u.x, u.y, 8); if (Math.hypot(f.x - u.x, f.y - u.y) > 0.5) { const q = this.pushOut(f.x, f.y); u.x = q.x; u.y = q.y; } }      // 같은 자리에서 반복해서 끼면(3초 안에 3번) 가장 가까운 열린 칸으로 빼 줌
+        }
       }
       this.stuckProbe();
-      if (this.dr) { this.duelEnd(); } else if (!this.sudden && this.t >= this.cfg.maxTicks) {
+      if (this.pt) { /* 종료는 ptTick 이 판정 */ } else if (this.dr) { this.duelEnd(); } else if (!this.sudden && this.t >= this.cfg.maxTicks) {
         if (Math.round(this.score[0]) === Math.round(this.score[1]) && this.suddenOk()) this.startSudden(); else this.endMatch();
       } else if (this.sudden) {
         if (this.suddenWinner == null) {
@@ -1874,7 +1918,7 @@ class Battle {
             this.suddenWinner = al[0] ? 0 : al[1] ? 1 : (dm[0] >= dm[1] ? 0 : 1); this.suddenLoser = 1 - this.suddenWinner;
           }
         }
-        if (this.suddenWinner != null || this.t >= (this.duel ? this.duelMax : this.cfg.maxTicks + CONFIG.battle.map.sudden.maxTicks)) this.endMatch();
+        if (this.suddenWinner != null || this.t >= (this.duel ? this.duelMax : this.cfg.maxTicks + this.mc.sudden.maxTicks)) this.endMatch();
       }
     }
 
@@ -1926,7 +1970,7 @@ class Battle {
       });
       const mv = Battle.pickMvp(units), TC = CONFIG.tactics;
       const tac = { st: this.strat.map(s => { const o = {}; TC.team.forEach(c => { o[c.id] = s[c.id]; }); return o; }),
-        sl: [0, 1].map(i => this.units.filter(u => u.team === i && !u.struct).sort((a, b) => (Number(a.id.split('-')[1]) || 0) - (Number(b.id.split('-')[1]) || 0)).map(u => { const o = {}; TC.categories.forEach(c => { o[c.id] = (u.tac && u.tac[c.id]) || c.neutral; }); return o; })) };
+        sl: [0, 1].map(i => this.units.filter(u => u.team === i && !u.struct).sort((a, b) => (Number(a.id.split('-')[1]) || 0) - (Number(b.id.split('-')[1]) || 0)).map(u => { const o = {}; TC.categories.forEach(c => { o[c.id] = (u.tac && u.tac[c.id + 'Id']) || c.neutral; }); return o; })) };
       return {
         tac,
         winner, hp, score: sc, scoreText: sc[0] + ':' + sc[1], mvpTeam: mv ? mv.team : -1, mvpFighter: mv ? mv.ch.id : '', mvpName: mv ? (mv.nick || mv.ch.name) : '',
@@ -2589,7 +2633,7 @@ const Arena = (() => {
   function start() {
     if (!battle || running) return;
     running = true; paused = false;
-    if (hooks.log) hooks.log({ cat: 'sys', html: '<span class="lt">0.0s</span> 경기 시작' });
+    if (hooks.log && !dbgMode()) hooks.log({ cat: 'sys', html: '<span class="lt">0.0s</span> 경기 시작' });
   }
   const setSpeed = s => { speed = s; };
   const setPaused = p => { paused = p; };
@@ -2608,12 +2652,16 @@ const Arena = (() => {
   /* ---------- 로그 포맷 ---------- */
   const nm = u => `<b style="color:${tcol(u.team)}">${u.ch.name}</b>`;
   const DT = { phys: '물리', magic: '마법', true: '고정' };
+  const dbgMode = () => { const D = CONFIG.point && CONFIG.point.debug; return !!(D && D.on && battle && battle.pt); };      // 점령전 디버그 로그 모드: 기존 전투 로그 대신 AI 판단 로그만 표시
   function fmt(ev) {
+    if (ev.type === 'dbg') return dbgMode() ? { cat: ev.cat, html: ev.html } : null;
+    if (dbgMode() && !(CONFIG.point.debug.keepPoint && ev.type === 'point')) return null;
         const KEEP = {
       attack: e => e.kill,                                          // 킬(마지막 타격)만
       boss: e => !['warn', 'spawn', 'gone'].includes(e.phase),      // 보스 처치만 (출현 예고·등장·퇴장은 제외)
       mob: () => true,                                              // 몬스터 처치(코어 드랍)
-      deposit: () => true                                           // 점수 제출
+      deposit: () => true,                                          // 점수 제출
+      point: () => true                                             // 점령전 상황(개방·점령·연장·전멸·승리)
     };
     if (!KEEP[ev.type] || !KEEP[ev.type](ev)) return null;
     const sec = `<span class="lt">${(ev.t * CONFIG.battle.tickMs / 1000).toFixed(1)}s</span> `;
@@ -2639,6 +2687,7 @@ const Arena = (() => {
     }
     if (ev.type === 'mob') return { cat: 'sys', html: `${sec}${ev.team >= 0 ? `<b style="color:${tcol(ev.team)}">${names[ev.team]}</b> ` : ''}<b>${ev.unit.f.name}</b> 처치 <i class="crit">코어 ${ev.n}개 드랍</i>` };
     if (ev.type === 'deposit') return { cat: 'sys', html: `${sec}${nm(ev.unit)} <i class="crit">${ev.pts}점 제출</i>` };
+    if (ev.type === 'point') { const T = ev.team != null ? `<b style="color:${tcol(ev.team)}">${names[ev.team]}</b> ` : ''; const m = { open: '점령 지점 <i class="crit">개방</i>', capture: T + (ev.first ? '첫 <i class="crit">점령</i>' : '<i class="crit">점령</i> 성공'), ot: T + '통제율 100% — <i class="crit">연장전</i>', wipe: T + '전멸', win: T + '<i class="crit">승리</i>' }; return m[ev.phase] ? { cat: 'sys', html: sec + m[ev.phase] } : null; }
     if (ev.type === 'drop') return { cat: 'sys', html: `${sec}${nm(ev.unit)} 코어 ${ev.n}개 드랍` };
     if (ev.type === 'respawn') return { cat: 'sys', html: `${sec}${nm(ev.unit)} 재출격` };
     if (ev.type === 'status') return { cat: 'buff', html: `${sec}${nm(ev.dst)} <i class="${ev.good ? 'adv' : 'dis'}">${ev.name}</i>` };
@@ -2651,6 +2700,7 @@ const Arena = (() => {
     if (ev.type === 'augPick') { if (hooks.aug) hooks.aug(battle); return; }          // 증강 선택(2대2): 전투 정지 후 선택창
     if (ev.type === 'end') return;
     const line = fmt(ev); if (line && hooks.log) hooks.log(line);
+    if (ev.type === 'dbg') return;
     const t = now();
     const prj = ev.type === 'attack' && ev.proj && ev.proj !== 'melee' && ev.proj !== 'none' && !ev.immune && !ev.blocked && ev.src && ev.dst;
     const pd = prj ? (ev.proj === 'xbow' ? clamp(Math.hypot(ev.dst.x - ev.src.x, ev.dst.y - ev.src.y) * SC / 3, 60, 150) : clamp(Math.hypot(ev.dst.x - ev.src.x, ev.dst.y - ev.src.y) * SC / 0.7, 300, 720)) / vsp() : 0, dly = fast ? 0 : pd;
@@ -2667,6 +2717,7 @@ const Arena = (() => {
       else if (ev.phase === 'down') { Sound.play('coin'); fx.push({ k: 'aoe', t0: t, dur: 1200, x: ev.unit.x * SC, y: ev.unit.y * SC, r: 14 * SC, color: tcol(ev.team) }); fx.push({ k: 'shard', t0: t, dur: 1400, n: 36, d: 110, s: 4, x: ev.unit.x * SC, y: ev.unit.y * SC - 20, color: '#fde047' }); fx.push({ k: 'shard', t0: t, dur: 1100, n: 24, d: 70, s: 3, x: ev.unit.x * SC, y: ev.unit.y * SC - 20, color: tcol(ev.team) }); fx.push({ k: 'wave', t0: t, dur: 1400, x: ev.unit.x * SC, y: ev.unit.y * SC, r: 30 * SC, color: tcol(ev.team) }); }
       return;
     }
+    if (ev.type === 'point') { if (ev.phase === 'capture') Sound.play('coin'); else if (ev.phase === 'ot' || ev.phase === 'win') Sound.play('ult'); return; }
     if (ev.type === 'dodge') { Sound.play('miss'); fx.push({ k: 'num', t0: t, dur: 900, x: px(ev.src), y: py(ev.src) - 34, text: '회피', color: '#7dd3fc', size: 13 }); return; }
     if (ev.type === 'goalBreak') { Sound.play('ult'); fx.push({ k: 'aoe', t0: t, dur: 1500, x: ev.zone.x * SC, y: ev.zone.y * SC, r: ev.zone.r * SC * 1.8, color: '#f43f5e' }); fx.push({ k: 'num', t0: t, dur: 1800, x: ev.zone.x * SC, y: ev.zone.y * SC - 30, text: '제출 지점 파괴!', color: '#fda4af', size: 18 }); return; }
     if (ev.type === 'deposit') { Sound.play('coin'); fx.push({ k: 'wave', t0: t, dur: 1100, x: ev.x * SC, y: ev.y * SC, r: ev.zone.r * SC, color: tcol(ev.team) }); fx.push({ k: 'num', t0: t, dur: 1300, x: ev.x * SC, y: ev.y * SC - 24, text: '+' + ev.pts, color: tcol(ev.team), size: 22 }); return; }
@@ -2822,6 +2873,33 @@ const Arena = (() => {
     [[0, 0.80], [1, 0.80]].forEach(([t, f]) => { const x = cx + (t ? 1 : -1) * R * f, g = ctx.createRadialGradient(x, cy, 0, x, cy, R * 0.34); g.addColorStop(0, tcol(t) + '44'); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });      // 진영 조명
     const v = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R * 1.05); v.addColorStop(0, 'transparent'); v.addColorStop(1, 'rgba(0,0,14,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   }
+
+  function drawPolyFloorRect(oly) {      // 직사각형 맵 바닥: 원형 맵과 같은 삼각 메쉬를 격자로 깔고, 길(레인)을 은은하게 표시
+    const A = CONFIG.battle.arena, W = A.w * SC, H = A.h * SC, cx = W / 2, cy = H / 2, cell = 15 * SC, cols = Math.max(4, Math.round(W / cell)), rows = Math.max(3, Math.round(H / cell)), V = [];
+    const inner = oly ? [26, 58, 78] : [22, 40, 70], outer = oly ? [16, 36, 62] : [15, 26, 52], warm = oly ? [90, 76, 40] : [64, 44, 92], c0 = rgbOf(tcol(0)), c1 = rgbOf(tcol(1));
+    for (let k = 0; k <= rows; k++) { const row = []; for (let j = 0; j <= cols; j++) { let x = W * j / cols, y = H * k / rows; if (j > 0 && j < cols) x += (HASH(k * 91 + j, 3) - 0.5) * 0.46 * cell; if (k > 0 && k < rows) y += (HASH(k * 57 + j, 5) - 0.5) * 0.46 * cell; row.push([x, y]); } V.push(row); }
+    const tri = (p, q, s, key) => {
+      const mx = (p[0] + q[0] + s[0]) / 3, my = (p[1] + q[1] + s[1]) / 3, t = Math.min(1, Math.hypot((mx - cx) / cx, (my - cy) / cy)), side = (mx - cx) / cx;
+      let c = mixC(inner, outer, t); c = mixC(c, warm, Math.max(0, 0.32 - t) * 1.6); c = mixC(c, side < 0 ? c0 : c1, Math.abs(side) * 0.16 * (0.4 + t));
+      ctx.fillStyle = css(c, 0.86 + 0.28 * HASH(key, 29)); ctx.strokeStyle = 'rgba(160,190,255,.07)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.lineTo(s[0], s[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    };
+    for (let k = 0; k < rows; k++) for (let j = 0; j < cols; j++) { const a = V[k][j], b = V[k][j + 1], c = V[k + 1][j + 1], d = V[k + 1][j], key = k * 997 + j; if ((j + k) % 2) { tri(a, b, d, key); tri(b, c, d, key + 5000); } else { tri(a, b, c, key); tri(a, c, d, key + 5000); } }
+    const M = CONFIG.battle.map;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';      // 길(레인): 넓고 어두운 띠 + 중앙 점선
+    (M.lanes || []).forEach(l => { ctx.beginPath(); l.pts.forEach((q, i) => (i ? ctx.lineTo(q[0] * SC, q[1] * SC) : ctx.moveTo(q[0] * SC, q[1] * SC))); ctx.strokeStyle = 'rgba(8,12,34,.34)'; ctx.lineWidth = (l.w || 6) * SC * 1.5; ctx.stroke(); ctx.strokeStyle = 'rgba(150,180,255,.20)'; ctx.lineWidth = 2; ctx.setLineDash([16, 14]); ctx.stroke(); ctx.setLineDash([]); });
+    ctx.restore();
+    [[0, 0.16], [1, 0.84]].forEach(([t, f]) => { const x = W * f, g = ctx.createRadialGradient(x, cy, 0, x, cy, H * 0.55); g.addColorStop(0, tcol(t) + '44'); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });      // 진영 조명
+    const v = ctx.createRadialGradient(cx, cy, H * 0.45, cx, cy, W * 0.62); v.addColorStop(0, 'transparent'); v.addColorStop(1, 'rgba(0,0,14,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  }
+  function drawRectRim() {      // 직사각형 맵 테두리: 어두운 난간 + 진영 색으로 변하는 네온 면
+    const A = CONFIG.battle.arena, W = A.w * SC, H = A.h * SC, m = 9, step = 4 * SC;
+    ctx.save(); ctx.strokeStyle = '#050816'; ctx.lineWidth = 24; ctx.strokeRect(0, 0, W, H);
+    const seg2 = (xa, ya, xb, yb, i) => { const t = ((xa + xb) / 2) / W, c = mixC(rgbOf(tcol(0)), rgbOf(tcol(1)), t); ctx.strokeStyle = css(c, i % 2 ? 1.05 : 0.7); ctx.lineWidth = 3; ctx.shadowColor = css(c, 1); ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke(); };
+    let i = 0; for (let x = m; x < W - m; x += step) { seg2(x, m, Math.min(W - m, x + step), m, i); seg2(x, H - m, Math.min(W - m, x + step), H - m, i); i++; }
+    for (let y = m; y < H - m; y += step) { seg2(m, y, m, Math.min(H - m, y + step), i); seg2(W - m, y, W - m, Math.min(H - m, y + step), i); i++; }
+    ctx.restore();
+  }
   /* ----- 몬스터 자리: 처치하면 코어를 떨구는 곳 (작은 몬스터 = 초록 · 중립 몬스터 = 청록) ----- */
   function drawCamps() {
     (CONFIG.battle.map.camps || []).forEach(c => {
@@ -2889,7 +2967,7 @@ const Arena = (() => {
   /* ----- 진영 시작 패드 ----- */
   function drawSpawns() {
     [0, 1].forEach(t => {
-      const sp = CONFIG.battle.map.spawns[t], pts = sp.pts || sp.ys.map(y => [sp.x, y]), c = spawnC(t), cx = c[0] * SC, cy = c[1] * SC, R = 11 * SC, col = tcol(t);
+      const sp = CONFIG.battle.map.spawns[t], nn = battle && battle.teams ? battle.teams[t].fighters.length : 3, pts = (sp.by && sp.by[nn]) || sp.pts, c = spawnC(t), cx = c[0] * SC, cy = c[1] * SC, R = 11 * SC, col = tcol(t);
       ctx.save();
       ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(cx + 4, cy + 6, R, 0, 7); ctx.fill();
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R); g.addColorStop(0, '#16224a'); g.addColorStop(1, '#0a1128'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
@@ -2948,17 +3026,52 @@ const Arena = (() => {
     const vg = ctx.createRadialGradient(cx, cy, H * 0.35, cx, cy, W * 0.72); vg.addColorStop(0, 'transparent'); vg.addColorStop(1, 'rgba(0,0,12,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
+  function polyNear(pts, x, y) {      // 다각형 안쪽 여부(inside) · 테두리까지 거리(d) — 엔진 쪽 polyNear 와 같은 함수 (이 파일은 묶음별로 범위가 나뉘어 있어 여기에도 둠)
+    let inside = false, d = 1e9, cx = 0, cy = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), px = a[0] + dx * k, py = a[1] + dy * k, dd = Math.hypot(x - px, y - py);
+      if (dd < d) { d = dd; cx = px; cy = py; }
+    }
+    return { inside, d, cx, cy };
+  }
+  function drawDeadZones() {      // 안 쓰는 땅(진입 금지 구역): 어두운 바닥 위에 낮은 건물 군집을 채워 그림 (바닥 캔버스에 한 번만 그림)
+    const A = CONFIG.battle.arena, zs = CONFIG.battle.map.dead || [];
+    zs.forEach(zone => {
+      const pts = zone.pts, east = pts[0][0] > A.w / 2;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, A.w * SC, A.h * SC); ctx.clip();
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0] * SC, p[1] * SC) : ctx.moveTo(p[0] * SC, p[1] * SC))); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = '#03050c'; ctx.fillRect(0, 0, A.w * SC, A.h * SC);
+      const neon = east ? '255,110,199' : '94,231,255', bld = [], step = 10;
+      for (let gy = 0; gy < A.h; gy += step) for (let gx = 0; gx < A.w; gx += step) {
+        const x = gx + 2 + HASH(gx, gy + 1) * 6, y = gy + 2 + HASH(gx + 5, gy) * 6, w = 4 + HASH(gx, gy + 9) * 4, d = 3 + HASH(gx + 3, gy + 4) * 3, h = 4 + HASH(gx + 8, gy + 2) * 9;
+        const a = polyNear(pts, x, y), b = polyNear(pts, x, y - h - d);
+        if (a.inside && b.inside && a.d > 6 && b.d > 4) bld.push({ x, y, w, d, h });
+      }
+      bld.sort((p, q) => p.y - q.y).forEach(o => {
+        const x0 = (o.x - o.w / 2) * SC, x1 = (o.x + o.w / 2) * SC, yb = o.y * SC, ht = o.h * SC, dd = o.d * SC * 0.8;
+        ctx.fillStyle = '#0a1230'; ctx.fillRect(x0, yb - ht, x1 - x0, ht);                      // 앞면
+        ctx.fillStyle = '#121d44'; ctx.fillRect(x0, yb - ht - dd, x1 - x0, dd);                // 윗면
+        ctx.strokeStyle = `rgba(${neon},.28)`; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, yb - ht - dd + 0.5, x1 - x0 - 1, ht + dd - 1);
+        for (let k = 0; k < 3; k++) if (HASH(o.x * 3 + k, o.y) > 0.45) { ctx.fillStyle = `rgba(${neon},.55)`; ctx.fillRect(x0 + 2 + k * ((x1 - x0 - 4) / 3), yb - ht + 2 + HASH(o.x, k + o.y) * Math.max(1, ht - 6), 2, 2); }      // 창문 불빛
+      });
+      ctx.restore();
+    });
+  }
+
   function buildStatic() {
     const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
     const real = ctx; ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
     try {
-      const circ = CONFIG.battle.map.shape === 'circle', A = CONFIG.battle.arena;
+      const circ = CONFIG.battle.map.shape === 'circle', rect = CONFIG.battle.map.shape === 'rect', A = CONFIG.battle.arena;
       const clipC = fn => { if (!circ) return fn(); ctx.save(); ctx.beginPath(); ctx.arc(A.w * SC / 2, A.h * SC / 2, (Math.min(A.w, A.h) / 2 - 1) * SC, 0, 7); ctx.clip(); fn(); ctx.restore(); };      // 원형 맵: 바닥은 원 안에만
       const oly = CONFIG.battle.map.theme === 'olympic';
-      if (oly) drawStadium(); else if (circ) drawPolyBg(); else drawCity();
+      if (oly) drawStadium(); else if (circ || rect) drawPolyBg(); else drawCity();
       ctx.save(); ctx.translate(PAD.l, PAD.t);
-      if (circ) clipC(() => drawPolyFloor(oly)); else clipC(() => { if (oly) drawOlyFloor(); else drawFloor(); drawParks(); drawLanes(); });
-      drawCore(); drawCamps(); drawSpawns(); if (circ) drawRingRim(); else drawRim();
+      if (circ) clipC(() => drawPolyFloor(oly)); else if (rect) drawPolyFloorRect(oly); else clipC(() => { if (oly) drawOlyFloor(); else drawFloor(); drawParks(); drawLanes(); });
+      if (rect) drawDeadZones();
+      if (CONFIG.battle.map.mode === 'point') drawPointPlat(); else { drawCore(); drawCamps(); } drawSpawns(); if (circ) drawRingRim(); else if (rect) drawRectRim(); else drawRim();
       ctx.restore();
     } finally { ctx = real; }
     return c;
@@ -3034,10 +3147,12 @@ const Arena = (() => {
     }
   }
   const OH = 14;      // 장애물 기본 높이(px)
+  const obsY = o => (o.t === 'c' ? o.y : o.t === 'p' ? Math.max(o.y1, o.y2) + o.w / 2 : o.y + o.h) * SC;      // 앞뒤 그리기 순서 기준(발밑 y)
   const obsSprites = new Map();
   /* 건물·기둥은 창문/네온이 많아 매 프레임 그리면 무거우므로, 구조물마다 한 번만 그려 스프라이트로 재사용합니다 */
   function obsSprite(o) {
     let sp = obsSprites.get(o); if (sp) return sp;
+    if (o.t === 'p') { sp = polySprite(o); obsSprites.set(o, sp); return sp; }
     const z = o.z || OH, pad = 14, R = HASH(o.x, o.y), st = sideT(o.t === 'c' ? o.x : o.x + o.w / 2, o.t === 'c' ? o.y : o.y + o.h / 2), pal = st < 0.42 ? COOL : st > 0.58 ? WARM : NEON, neon = pal[Math.floor(R * pal.length)];      // 진영 쪽에 따라 파랑/빨강 네온
     const c = document.createElement('canvas'), g = c.getContext('2d');
     if (o.t === 'c') {
@@ -3074,6 +3189,50 @@ const Arena = (() => {
     }
     obsSprites.set(o, sp); return sp;
   }
+
+  /* 암벽(rock)·바리케이드(barrier): 두께 있는 선분을 한 덩어리로 그림 — 발자국(바닥 다각형)을 위로 z 만큼 들어 올린 각기둥. 바닥 메쉬처럼 삼각 면으로 쪼갠 로우폴리 암벽 */
+  function polySprite(o) {
+    const z = o.z || OH, w = o.w * SC, x1 = o.x1 * SC, y1 = o.y1 * SC, x2 = o.x2 * SC, y2 = o.y2 * SC;
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux, hw = w / 2, rock = o.st === 'rock';
+    const R = (a, b) => HASH(o.x * 3 + a, o.y * 3 + b), st = sideT(o.x, o.y), pal = st < 0.42 ? COOL : st > 0.58 ? WARM : NEON, neon = pal[Math.floor(R(1, 2) * pal.length)];
+    const steps = Math.max(2, Math.round(L / (rock ? 15 : 60))), left = [], right = [];
+    for (let i = 0; i <= steps; i++) {
+      const s = L * i / steps, bx = x1 + ux * s, by = y1 + uy * s, jl = rock ? 0.78 + 0.42 * R(i, 5) : 1, jr = rock ? 0.78 + 0.42 * R(i, 9) : 1;
+      left.push([bx + nx * hw * jl, by + ny * hw * jl]); right.push([bx - nx * hw * jr, by - ny * hw * jr]);
+    }
+    const ext = hw * (rock ? 0.55 : 0.3), e0 = [x1 - ux * ext, y1 - uy * ext], e1 = [x2 + ux * ext, y2 + uy * ext];
+    const F = [e0, ...left, e1, ...right.slice().reverse()], T = F.map(q => [q[0], q[1] - z]);
+    const xs = F.map(q => q[0]), ys = F.map(q => q[1]), minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys) - z, maxY = Math.max(...ys), pad = 14;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.ceil(maxX - minX + pad * 2 + 8); c.height = Math.ceil(maxY - minY + pad * 2 + 8);
+    const sh = q => [q[0] - minX + pad, q[1] - minY + pad], Fs = F.map(sh), Ts = T.map(sh), Ls = left.map(q => sh([q[0], q[1] - z])), Rs = right.map(q => sh([q[0], q[1] - z])), E0 = sh([e0[0], e0[1] - z]), E1 = sh([e1[0], e1[1] - z]);
+    const path = pts => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); };
+    g.fillStyle = 'rgba(0,0,0,.38)'; path(Fs.map(q => [q[0] + 5, q[1] + 5])); g.fill();                          // 그림자
+    let area = 0; for (let i = 0; i < Fs.length; i++) { const a = Fs[i], b = Fs[(i + 1) % Fs.length]; area += a[0] * b[1] - b[0] * a[1]; }
+    for (let i = 0; i < Fs.length; i++) {                                                                       // 옆면: 화면 아래쪽을 향한 면만 보임
+      const A = Fs[i], B = Fs[(i + 1) % Fs.length], A2 = Ts[i], B2 = Ts[(i + 1) % Ts.length], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey) || 1;
+      const fx = area > 0 ? ey / l : -ey / l, fy = area > 0 ? -ex / l : ex / l; if (fy < 0.04) continue;
+      const lit = Math.max(0, Math.min(1, 0.55 - fx * 0.45)), jit = 0.9 + 0.2 * HASH(i + o.x, o.y);
+      const cr = rock ? [Math.round((24 + 26 * lit) * jit), Math.round((30 + 30 * lit) * jit), Math.round((66 + 40 * lit) * jit)] : [Math.round(22 + 18 * lit), Math.round(26 + 18 * lit), Math.round(70 + 30 * lit)];
+      g.fillStyle = `rgb(${cr[0]},${cr[1]},${cr[2]})`; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(B2[0], B2[1]); g.lineTo(A2[0], A2[1]); g.closePath(); g.fill();
+      if (rock) { g.strokeStyle = 'rgba(160,185,255,.16)'; g.lineWidth = 1; for (let k = 1; k <= 2; k++) { const t = k / 3 + (HASH(i * 3 + k, o.y) - 0.5) * 0.12; g.beginPath(); g.moveTo(A[0] + (A2[0] - A[0]) * t, A[1] + (A2[1] - A[1]) * t); g.lineTo(B[0] + (B2[0] - B[0]) * t, B[1] + (B2[1] - B[1]) * t); g.stroke(); } }
+      else { g.save(); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(B2[0], B2[1]); g.lineTo(A2[0], A2[1]); g.closePath(); g.clip(); g.strokeStyle = 'rgba(251,191,36,.42)'; g.lineWidth = 5; const n = Math.max(2, Math.round(l / 9)); for (let k = -1; k <= n; k++) { const t = k / n; g.beginPath(); g.moveTo(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t + z * 0.1); g.lineTo(A[0] + (B[0] - A[0]) * t + z * 0.55, A[1] + (B[1] - A[1]) * t - z * 0.9); g.stroke(); } g.restore(); }
+    }
+    if (rock) {                                                                                                   // 윗면: 삼각 면으로 쪼갠 암벽 질감
+      const tri = (p, q, s2, key) => { const k = HASH(key + o.x, o.y + 7), cr = [Math.round(38 + 26 * k), Math.round(46 + 28 * k), Math.round(92 + 40 * k)]; g.fillStyle = `rgb(${cr[0]},${cr[1]},${cr[2]})`; g.strokeStyle = 'rgba(190,210,255,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineTo(s2[0], s2[1]); g.closePath(); g.fill(); g.stroke(); };
+      tri(E0, Ls[0], Rs[0], 1); tri(E1, Rs[steps], Ls[steps], 2);
+      for (let i = 0; i < steps; i++) { tri(Ls[i], Rs[i], Ls[i + 1], i * 2 + 10); tri(Rs[i], Rs[i + 1], Ls[i + 1], i * 2 + 11); }
+      g.save(); g.shadowColor = neon; g.shadowBlur = 8; g.strokeStyle = neon; g.globalAlpha = 0.6; g.lineWidth = 1.6; path(Ts); g.stroke(); g.restore();      // 윗면 테두리 네온
+      g.save(); g.shadowColor = neon; g.shadowBlur = 10; g.strokeStyle = neon; g.globalAlpha = 0.85; g.lineWidth = 1.4;                                              // 균열 속에서 새어 나오는 결정 빛
+      for (let i = 1; i < steps; i += 2) { const a = Ls[i], b = Rs[i], t = 0.3 + 0.4 * R(i, 3), mx = a[0] + (b[0] - a[0]) * t, my = a[1] + (b[1] - a[1]) * t; g.beginPath(); g.moveTo(mx - ux * 4, my - uy * 4); g.lineTo(mx + ux * 5 + nx * 3, my + uy * 5 + ny * 3); g.stroke(); }
+      g.restore();
+    } else {                                                                                                     // 바리케이드 윗면: 철판 + 가운데 네온 띠 + 양 끝 기둥
+      g.fillStyle = '#262d6b'; path(Ts); g.fill(); g.strokeStyle = '#0a0e28'; g.lineWidth = 1.5; g.stroke();
+      const a = sh([x1 - ux * 0, y1 - uy * 0 - z]), b = sh([x2, y2 - z]);
+      g.save(); g.shadowColor = neon; g.shadowBlur = 8; g.strokeStyle = neon; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore();
+      [a, b].forEach(q => { g.fillStyle = '#1a1f4d'; g.beginPath(); g.arc(q[0], q[1], hw * 0.62, 0, 7); g.fill(); g.fillStyle = neon; g.beginPath(); g.arc(q[0], q[1], 2.2, 0, 7); g.fill(); });
+    }
+    return { c, dx: minX - pad, dy: minY - pad };
+  }
   /* 스킬이 만든 바닥 효과(battle.zone): 반지름·색대로 은은하게 표시 (생성·소멸 때 서서히 나타나고 사라짐) · zone 에 hidden: true 를 주면 그리지 않음 */
   const ZONE_SKIP = new Set(['vr_dim', 'ln_wall']);        // 스킬이 직접 선·부채꼴로 그리는 바닥 효과는 원으로 또 그리지 않음
   function drawZones(t) {
@@ -3098,11 +3257,53 @@ const Arena = (() => {
       ctx.fillStyle = '#3b2a12'; ctx.fillRect(x - 2, y - 34, 4, 16); ctx.fillRect(x - 6, y - 28, 12, 3);
       const su = o.unit; if (su && su.alive) { const bw = 36, k = Math.max(0, su.hp / su.maxHp); ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x - bw / 2 - 1, y - 66, bw + 2, 7); ctx.fillStyle = tcol(su.team); ctx.fillRect(x - bw / 2, y - 65, bw * k, 5); }
     } else {
-      const sp = obsSprite(o); ctx.drawImage(sp.c, o.x * SC - sp.ox, o.y * SC - sp.oy);
+      const sp = obsSprite(o); if (o.t === 'p') ctx.drawImage(sp.c, sp.dx, sp.dy); else ctx.drawImage(sp.c, o.x * SC - sp.ox, o.y * SC - sp.oy);
     }
     ctx.restore();
   }
+  /* ----- 점령전: 중앙 점령 지점 · 스폰 방 · 상단 점령 게이지 ----- */
+  const ptOct = (x, y, R) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i + Math.PI / 8; ctx.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); } ctx.closePath(); };
+  function drawPointPlat() {
+    const M = CONFIG.battle.map, z = M.zones.find(q => q.point); if (!z) return;
+    const x = z.x * SC, y = z.y * SC, R = z.r * SC;
+    ctx.save();
+    (M.safe || []).forEach((s, i) => { ctx.globalAlpha = 0.16; ctx.fillStyle = tcol(i); ctx.fillRect(s.x * SC, s.y * SC, s.w * SC, s.h * SC); });
+    ctx.globalAlpha = 1; ptOct(x, y, R * 1.16); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+    ptOct(x, y, R); const g = ctx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(148,163,184,.34)'); g.addColorStop(1, 'rgba(51,65,85,.5)'); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(226,232,240,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    ptOct(x, y, R * 0.55); ctx.strokeStyle = 'rgba(226,232,240,.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+  }
+  function drawPoint(t) {
+    const pp = battle.pp; if (!pp) return;
+    const x = pp.z.x * SC, y = pp.z.y * SC, R = pp.z.r * SC, lock = battle.t < pp.lockAt, st = battle.ptState();
+    ctx.save();
+    if (pp.owner >= 0) { ptOct(x, y, R); ctx.globalAlpha = 0.2 + 0.06 * Math.sin(t * 0.004); ctx.fillStyle = tcol(pp.owner); ctx.fill(); }
+    if (pp.capT >= 0 && pp.prog > 0) { ctx.globalAlpha = 0.95; ctx.lineWidth = 6; ctx.strokeStyle = tcol(pp.capT); ctx.beginPath(); ctx.arc(x, y, R * 1.1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pp.prog / 100); ctx.stroke(); }
+    ptOct(x, y, R); ctx.globalAlpha = 1; ctx.lineWidth = 3.5;
+    ctx.strokeStyle = lock ? '#94a3b8' : st === 'contest' ? (Math.sin(t * 0.02) > 0 ? '#fbbf24' : '#fff') : pp.owner >= 0 ? tcol(pp.owner) : '#e2e8f0'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.round(R * 0.42) + 'px Orbitron, "Noto Sans KR", sans-serif'; ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.9;
+    if (lock) ctx.fillText(String(Math.ceil((pp.lockAt - battle.t) / 20)), x, y); else if (st === 'contest') { ctx.font = '800 ' + Math.round(R * 0.3) + 'px "Noto Sans KR", sans-serif'; ctx.fillStyle = '#fbbf24'; ctx.fillText('교착', x, y); } else if (pp.ot) { ctx.font = '800 ' + Math.round(R * 0.3) + 'px "Noto Sans KR", sans-serif'; ctx.fillStyle = '#fb7185'; ctx.fillText('연장', x, y); }
+    ctx.restore();
+  }
+  function drawPointHud() {
+    const w = cv.width, cx = w / 2, y = 10, pp = battle.pp, st = battle.ptState();
+    ctx.save(); ctx.fillStyle = 'rgba(8,12,32,.82)'; ctx.fillRect(cx - 200, y - 4, 400, 74); ctx.textBaseline = 'middle';
+    [0, 1].forEach(t => {
+      const sx = cx + (t ? 64 : -64), bw = 132, bx = t ? cx + 60 : cx - 60 - bw, fw = bw * pp.meter[t] / 100;
+      ctx.textAlign = t ? 'left' : 'right'; ctx.fillStyle = tcol(t); ctx.font = '800 32px Orbitron, "Noto Sans KR", sans-serif'; ctx.fillText(Math.round(pp.meter[t]) + '%', sx, y + 20);
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(bx, y + 42, bw, 9); ctx.fillStyle = tcol(t); ctx.fillRect(t ? bx : bx + bw - fw, y + 42, fw, 9);
+      if (pp.owner === t) { ctx.font = '700 10px "Noto Sans KR", sans-serif'; ctx.fillStyle = '#ffd166'; ctx.fillText('점령', sx, y + 60); }
+    });
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 20px Orbitron, "Noto Sans KR", sans-serif'; ctx.fillText(battle.clockText(), cx, y + 14);
+    ctx.font = '700 11px "Noto Sans KR", sans-serif'; let sub = '', col = '#ffd166';
+    if (st === 'lock') sub = '개방 대기'; else if (st === 'contest') { sub = '교착'; col = '#fbbf24'; } else if (st === 'ot') { sub = '연장전'; col = '#fb7185'; } else if (st === 'capturing') { sub = Math.round(pp.prog) + '%'; col = tcol(pp.capT); } else if (st === 'neutral') sub = '중립';
+    ctx.fillStyle = col; ctx.fillText(sub, cx, y + 36);
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(cx - 28, y + 46, 56, 5); if (pp.prog > 0 && pp.capT >= 0) { ctx.fillStyle = tcol(pp.capT); ctx.fillRect(cx - 28, y + 46, 56 * pp.prog / 100, 5); }
+    ctx.restore();
+  }
   function drawScore() {
+    if (battle.pt) return drawPointHud();
     const w = cv.width, h = cv.height, cx = w / 2, y = 10, boss = battle.units.find(u => u.team === 2 && u.alive);
     ctx.save();
     if (battle.sudden) { ctx.fillStyle = 'rgba(244,63,94,.07)'; ctx.fillRect(0, 0, w, h); }
@@ -3535,7 +3736,7 @@ const Arena = (() => {
     }
     drawZones(t);
     const items = battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) }));
-    battle.map.obstacles.forEach(o => items.push({ y: (o.t === 'c' ? o.y : o.y + o.h) * SC, draw: () => drawObstacle(o) }));      // 소환 구조물(spawnStruct)은 장애물 목록에 들어 있어서 여기서 그려야 보임
+    battle.map.obstacles.forEach(o => items.push({ y: obsY(o), draw: () => drawObstacle(o) }));      // 소환 구조물(spawnStruct)은 장애물 목록에 들어 있어서 여기서 그려야 보임
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     drawFx(t);
     ctx.restore();
@@ -3582,9 +3783,10 @@ const Arena = (() => {
     }
     ctx.save(); ctx.translate(PAD.l, PAD.t);
     drawMapGround(t);
+    if (battle.pt) drawPoint(t);
     drawZones(t);
     const items = battle.units.map(u => ({ y: u.y * SC, draw: () => drawUnit(u, alpha, t) }));
-    battle.map.obstacles.forEach(o => items.push({ y: (o.t === 'c' ? o.y : o.y + o.h) * SC, draw: () => drawObstacle(o) }));
+    battle.map.obstacles.forEach(o => items.push({ y: obsY(o), draw: () => drawObstacle(o) }));
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     drawFx(t);
     ctx.restore();
