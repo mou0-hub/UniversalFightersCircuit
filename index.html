@@ -1,63 +1,53 @@
 <!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#07090f">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="format-detection" content="telephone=no">
-  <meta name="color-scheme" content="dark">
-  <title>Cosmic League</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/olympics.css">
-  <link rel="stylesheet" href="css/draft-advisor.css">
-  
-</head>
-<body>
-  <div class="space" id="space"><i class="nebula n1"></i><i class="nebula n2"></i><i class="nebula n3"></i></div>
-
-  <div class="app">
-    <header class="topbar glass">
-      <div class="brand">
-        <span class="logo" aria-hidden="true"></span>
-        <div><b id="brandTitle"></b><small id="brandSub"></small></div>
-      </div>
-      <nav class="nav" id="nav"></nav>
-      <div class="status">
-        <span class="pill" id="seasonChip"></span>
-        <span class="pill" id="phaseChip"></span>
-        <span class="pill" id="streakChip"></span>
-        <button class="icon-btn snd-btn" id="soundBtn" title="소리 끄기">🔊</button>
-        <input type="range" id="volume" class="vol" min="0" max="100" step="5" value="60" title="볼륨" aria-label="볼륨">
-        <button class="icon-btn" data-act="reset" title="새 게임">↺</button>
-      </div>
-    </header>
-    <main class="view" id="view"></main>
-  </div>
-
-  <div class="toasts" id="toasts"></div>
-  <div class="modal" id="modal" hidden></div>
-
-  <!-- ⚠ 로드 순서가 중요합니다: 위에서 아래 순서로 실행되고, 앞 파일이 만든 전역(CONFIG, Util, Battle …)을 뒤 파일이 씁니다.
-       새 파일은 의존하는 파일 뒤에 한 줄 추가하세요. 자세한 설명: docs/PROJECT-STRUCTURE.md -->
-  <script src="js/config.js"></script>
-  <script src="js/countries.js"></script>
-  <script src="js/texts.js"></script>
-  <script src="js/fighters.js"></script>
-  <script src="js/battle.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/league.js"></script>
-  <script src="js/datacenter.js"></script>
-  <script src="js/duel.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/club.js"></script>
-  <script src="js/olympics.js"></script>
-  <script src="js/main.js"></script>
-</body>
-</html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>쟤킹 4대4 경기</title>
+<meta name="claude:search" content="가상 스포츠 쟤킹의 물리 샌드박스. 선수를 조작해 공을 드리블하고 커브, 무회전, 낙차 커브, 땅볼 커브를 시험한다. 중계 방송 같은 입체 시점의 링크 경기장이다.">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/modes.css">
+<link rel="stylesheet" href="css/manager-plus.css">
+<link rel="stylesheet" href="css/equip.css">
+</head><body>
+<canvas id="c" aria-label="경기장"></canvas>
+<div id="top"><div id="score">0 : 0</div><div id="info">왼쪽 화면을 끌어 이동, 오른쪽 버튼으로 타격</div><button id="cam">중계</button></div>
+<details><summary>선수 설정</summary><div id="panel"></div></details>
+<div id="acts"></div>
+<div id="menu" hidden></div>
+<div id="rotate">휴대폰을 가로로 돌려 주세요</div>
+<!-- 순서대로 불러옵니다. 순서를 바꾸지 마세요 -->
+<script src="js/config.js"></script>
+<script src="js/tune.js"></script>
+<script src="js/state.js"></script>
+<script src="js/match.js"></script>
+<script src="js/team.js"></script>
+<script src="js/game.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/claws.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/dribble.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/duel.js"></script>
+<script src="js/input.js"></script>
+<script src="js/arcade.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/career-data.js"></script>
+<script src="js/league.js"></script>
+<script src="js/link.js"></script>
+<script src="js/main.js"></script>
+<script src="js/career-ui.js"></script>
+<script src="js/mode-data.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/touchline.js"></script>
+<script src="js/manager-plus.js"></script>
+<script src="js/equip.js"></script>
+<script src="js/gear-hd.js"></script>
+<script src="js/ai-gauge.js"></script>
+</body></html>
