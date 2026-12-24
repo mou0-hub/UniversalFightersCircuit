@@ -30,7 +30,7 @@ function dragTok(n,onEnd,onTap){
   n.onpointermove=ev=>{const dx=ev.clientX-x0,dy=ev.clientY-y0;if(Math.hypot(dx,dy)>6)moved=true;if(moved){n.classList.add('lift');n.style.translate=`${dx}px ${dy}px`}};
   n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;n.style.translate='';n.classList.remove('lift');if(ev.type!=='pointerup')return;moved?onEnd(ev,r.left+r.width/2+ev.clientX-x0,r.top+r.height/2+ev.clientY-y0):onTap()}}
 }
-const token=(q,label)=>el(`<div class="tk"><i>${label}</i><b>${ovr(q)}</b><span>${esc(q.name)}</span></div>`);
+const token=(q,label)=>el(`<div class="tk"><i>${label}</i><b>${ovr(q)}</b><span>${esc(q.name)}</span>${q.hurt?'<em class="fm-hurt">🚑</em>':''}</div>`);
 MVIEW.msquad=function(){
  sync();const seg=el('<div class="seg"></div>');['포메이션','전술'].forEach((t,i)=>seg.append(B(t,()=>sqTab=i,sqTab===i?'on':'')));main.append(seg);
  if(sqTab){const c=card('팀 전술'),g=el('<div class="grid"></div>');c.append(g);
@@ -44,9 +44,9 @@ MVIEW.msquad=function(){
   dragTok(n,(e,cx,cy)=>{const j=[...field_.children].findIndex((o,k)=>{const r=o.getBoundingClientRect();return k!==i&&Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy)<34});
    if(j>=0)[C.lineup[i],C.lineup[j]]=[C.lineup[j],C.lineup[i]];
    else{const r=field_.getBoundingClientRect();if(cx<r.left||cx>r.right||cy<r.top||cy>r.bottom)return;C.spots[i]=[lim(((cx-r.left)/r.width-.5)/.45,-.8,.9),lim((.5-(cy-r.top)/r.height)/.4,-1,1)]}
-   done()},()=>detail(q))});
+   done()},()=>statusPop(q))});
  for(const q of squad(C.my).filter(q=>!q.gk&&!order.includes(q))){const n=token(q,q.tend);side.append(n);
-  dragTok(n,(e,x,y)=>{const j=near(x,y);if(j>=0){C.lineup[j]=q.pid;done()}},()=>detail(q))}
+  dragTok(n,(e,x,y)=>{const j=near(x,y);if(j>=0){C.lineup[j]=q.pid;done()}},()=>statusPop(q))}
 };
 // ── 경기 중 슬라이드 벤치
 let outIx=0;

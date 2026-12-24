@@ -6,8 +6,8 @@ const rint=(a,b)=>a+Math.floor(lrnd()*(b-a+1)),one=a=>a[rint(0,a.length-1)],lim=
 const keys_=()=>Object.keys(stat);
 const ovr=q=>{const k=q.gk?['반응속도','반응속도','민첩','판단']:keys_();return Math.round(k.reduce((s,n)=>s+(q.stat[n]??70),0)/k.length)};
 const squad=id=>C.players.filter(q=>q.club===id);
-const value=q=>Math.round(Math.max(50,(ovr(q)-40)**2*(q.age<24?1.6:q.age>30?.6:1)));
-const wageAsk=(q,id)=>Math.round((10+value(q)/60)*(1+q.pop/300)*Math.max(.7,1.25-C.clubs[id].fans/40000));
+const value=q=>Math.round(Math.max(50,(ovr(q)-40)**2*(q.age<24?1.6:q.age>30?.6:1))*ECON.fee);
+const wageAsk=(q,id)=>Math.round((10+value(q)/ECON.fee/60)*ECON.wage*formPay(q)*(1+q.pop/300)*Math.max(.7,1.25-C.clubs[id].fans/40000));
 const news=t=>{C.news.unshift({s:C.season,r:C.round,t});C.news.length=Math.min(C.news.length,60)};
 
 function makePlayer(club,{gk=false,level=62,age}={}){
@@ -67,9 +67,8 @@ function simMatch(m){
  const power=(l,i)=>[...l.field,l.gk].reduce((s,q)=>s+ovr(q)+q.form*2-(100-q.fit)*.15,0)/5+(i?0:2);
  const P=L.map(power),sc=[0,0],goals=[];
  for(let i=0;i<2;i++){let chance=lim(.16+(P[i]-P[1-i])*.008,.04,.4);
-  if(C.mode==='manager'){const mine=[m.h,m.a][i]===C.my,opp=[m.h,m.a][1-i]===C.my;
-   for(const x of[CD.tacticSim[C.tactic],CD.formSim[C.form]])if(x&&(mine||opp))chance*=x[mine?0:1]}
-  for(let k=0;k<14;k++)if(lrnd()<chance){sc[i]++;
+  if(C.mode==='manager'){const ids=[m.h,m.a];for(const x of simStyle(ids[i]))if(x)chance*=x[0];for(const x of simStyle(ids[1-i]))if(x)chance*=x[1]}
+  for(let k=0;k<14;k++)if(lrnd()<chance*(CD.simGoal??1)){sc[i]++;
    const w=L[i].field.map(q=>q.stat.골결정력*TEND[q.tend].shoot);let r=lrnd()*w.reduce((a,b)=>a+b,0),j=0;while((r-=w[j])>0)j++;
    goals.push(L[i].field[j].pid)}}
  return{score:sc,goals,played:L.map(l=>[...l.field,l.gk].map(q=>q.pid))}}
@@ -123,7 +122,7 @@ function renew(pid,wage,years=2){
 function refill(c){
  const need=()=>!squad(c.id).some(q=>q.gk)?'gk':squad(c.id).length<8?'any':null;
  for(let t;(t=need());){
-  const q=squad(null).filter(q=>t!=='gk'||q.gk).sort((a,b)=>ovr(b)-ovr(a)).find(q=>wageAsk(q,c.id)*14<=c.money)??makePlayer(null,{level:52,gk:t==='gk',age:18});
+  const q=squad(null).filter(q=>t!=='gk'||q.gk).sort((a,b)=>C.mode==='manager'?fitScore(c.id,b)-fitScore(c.id,a):ovr(b)-ovr(a)).find(q=>wageAsk(q,c.id)*14<=c.money)??makePlayer(null,{level:52,gk:t==='gk',age:18});
   Object.assign(q,{club:c.id,wage:wageAsk(q,c.id),years:rint(1,3)})}}
 
 function rollEvent(){
@@ -160,7 +159,7 @@ function endSeason(){
   q.age++;if(q.club!=null)q.years--;
   if(q.pid!==C.me&&q.age>33&&lrnd()<(q.age-33)*.3){C.players.splice(C.players.indexOf(q),1);continue}
   if(q.club!=null&&q.years<=0&&q.pid!==C.me){
-   const stay=q.club===C.my&&C.mode==='manager'?false:lrnd()<.7;
+   const stay=q.club===C.my&&C.mode==='manager'?false:lrnd()<keepChance(q);
    if(stay){q.years=rint(1,3);q.wage=wageAsk(q,q.club)}else{news(`${q.name} 계약 만료`);q.club=null}}}
  for(const c of C.clubs)if(!(c.id===C.my&&C.mode==='manager'))refill(c);
  if(C.mode==='manager'){const c=C.clubs[C.my];while(squad(C.my).length<CD.squad.min||!squad(C.my).some(q=>q.gk)){const q=makePlayer(C.my,{level:52,age:18,gk:!squad(C.my).some(q=>q.gk)});q.wage=wageAsk(q,c.id)}}

@@ -61,7 +61,7 @@ const VIEW={
   if(slot==='shoe')for(const i of CD.gear){const has=k.own.includes(i.id),wear=()=>{if(!has){if((C.wallet??0)<i.price||!confirmBuy(i))return;C.wallet-=i.price;k.own.push(i.id)}k.shoe=i.id;save();buzz(30)};
     const n=el(`<div class="item${k.shoe===i.id?' on':''}">${ICON.shoe}<b>${i.name}</b><small>${Object.entries(i.mod).map(([n,v])=>n+'+'+v).join(' ')||'기본'}</small><small>${k.shoe===i.id?'✔ 장착 중':has?'보유':buying===i.id?'⚠ 한 번 더 눌러 구매':'◆ '+i.price}</small></div>`);drag(n,i.id,'item',()=>{wear();render()},wear);g.append(n)}
   else if(slot==='hand')for(const[v,t]of[[-1,'오른손'],[1,'왼손']])g.append(B(t,()=>{q.hd=v;save()},(q.hd??-1)===v?'on':''));
-  else{if(slot==='stick'){for(const[v,t]of[['short','짧은 채: 슛, 기동'],['long','긴 채: 드리블, 수비']])g.append(B(t,()=>{q.g=v;save()},q.g===v?'on':''));for(const v of Object.keys(CLAWS))g.append(B(v,()=>{q.claw=v;save()},q.claw===v?'on':''))}
+  else{if(slot==='stick'){for(const v of Object.keys(CLAWS))g.append(B(`${v}: ${BATS[v].desc}`,()=>{q.claw=v;save()},q.claw===v?'on':''))}
    for(const col of['#ff3d81','#ffd400','#38e1ff','#7c5cff','#2ee57a','#d23b45','#24505e','#4a2f1d','#f4f7fb','#15151c']){const b=B(k[slot]===col?'✔':'',()=>{k[slot]=col;save()},'dot');b.style.background=col;b.setAttribute('aria-label','색 '+col);g.append(b)}}},
  opt(){const c=card('조작·접근성');for(const[k,t]of[['left','왼손 배치'],['calm','움직임 줄이기'],['contrast','고대비'],['buzz','진동'],['pro','고급 정보 표시']])c.append(B(`${t}: ${OPT[k]?'✔ 켬':'✕ 끔'}`,()=>{OPT[k]=!OPT[k];applyOpt()}));
   range(c,'버튼 크기',52,80,OPT.size,v=>{OPT.size=v;applyOpt()});range(c,'글자 크기',13,21,OPT.text,v=>{OPT.text=v;applyOpt()});
@@ -103,7 +103,7 @@ function render(){
 function openCareer(){paused=true;root.hidden=false;pad.hidden=true;render()}
 function play(){if(!playCareerMatch())return;document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});root.hidden=true;pad.hidden=false}
 // 터치 패드: 키 입력을 그대로 흉내. 공 소유에 따라 이름이 바뀐다
-const PAD=[['d','슛','태클'],['s','패스','—'],['w','스루','—'],['a','롱패스','슬라이딩'],['f','개인기','—'],['e','달리기','달리기'],['c','몸싸움','게다리'],['space','—','강태클'],['v','돌진','돌진'],['b','바디블록','바디블록'],['g','바디태클','바디태클']];
+const PAD=[['d','슛','태클'],['s','패스','—'],['w','스루','—'],['a','롱패스','슬라이딩'],['f','개인기','—'],['e','달리기','달리기'],['c','몸싸움','게다리'],['space','—','강태클'],['v','돌진','돌진'],['b','바디블록','바디블록'],['g','바디태클','바디태클'],['r','띄우기','띄우기']];
 const send=(k,down)=>(down?onkeydown:onkeyup)({code:k.length>1?'Space':'Key'+k.toUpperCase(),preventDefault(){},repeat:false});
 const keyBtns=PAD.map(([k])=>{const b=el('<button></button>');b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);buzz();send(k,true)};b.onpointerup=b.onpointercancel=()=>send(k,false);pad.append(b);return b});
 setInterval(()=>{if(pad.hidden)return;pad.classList.toggle('dim',paused);const o=owner(),def=o&&o.team<0;PAD.forEach(([,a,d],i)=>{const t=def?d:a;if(keyBtns[i].textContent!==t)keyBtns[i].textContent=t;keyBtns[i].hidden=t==='—'})},150);

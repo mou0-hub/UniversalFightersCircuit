@@ -9,7 +9,7 @@ function keeper(q,dt){
  const hitY=b.y+b.vy*Math.max(0,T);
  if(q.dive>time){q.y=clip(q.y+q.dvy*dt,W.goalW+.3);q.vx=0;q.vy=q.dvy}
  else if(q.stun>time){q.vx=q.vy=0}
- else if(coming&&time-q.saw>val('반응속도',q)*.6&&T>0&&T<G.diveTime&&Math.abs(hitY-q.y)>G.stand&&Math.abs(hitY)<W.goalW+.4){
+ else if(coming&&time-q.saw>val('반응속도',q)*(G.react??.6)&&T>0&&T<G.diveTime&&Math.abs(hitY-q.y)>G.stand&&Math.abs(hitY)<W.goalW+.4){
   q.dir=Math.sign(hitY-q.y);q.dive=time+G.diveTime;q.dvy=q.dir*Math.min(ai(q,'gDive'),Math.abs(hitY-q.y)/T);q.stun=q.dive+ai(q,'gRest')}
  else{
   if(!(q.think>time)){q.think=time+val('반응속도',q)*ai(q,'kThink');
@@ -19,7 +19,7 @@ function keeper(q,dt){
   const max=val('민첩',q)*ai(q,'kSpeed')*dt,dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy),k=d>max?max/d:1;
   q.vx=dx*k/dt;q.vy=dy*k/dt;q.x+=dx*k;q.y+=dy*k;q.h=ang(q,b.x,b.y)}
  const diving=q.dive>time,len=diving?ai(q,'gDiveLen'):0,near=Math.hypot(b.x-q.x,b.y-(q.y+Math.max(0,Math.min(len,(b.y-q.y)*(q.dir??1)))*(q.dir??1)));
- if(near<(diving?.45:ai(q,'kReach')*.6)&&b.z<(diving?G.high:ai(q,'kHigh'))){
+ if(near<(diving?(G.diveReach??.45):ai(q,'kReach')*.6)&&b.z<(diving?G.high:ai(q,'kHigh'))){
   const sp=Math.hypot(b.vx,b.vy);
   if(toward>ai(q,'gTrap')){const keep=ai(q,'gParry');b.vx=q.team*toward*keep;b.vy=(Math.sign(b.y-q.y)||1)*sp*keep;b.vz=Math.abs(b.vz)*keep+2;b.knuckle=0;last=q;say('선방! 쳐냈습니다');snd(180,.12,.5);shake=6}
   else if(toward>0&&coming){b.vx=q.team;b.vy*=.2;b.vz=0;b.knuckle=0;last=q;say('선방! 공을 죽였습니다');snd(150,.1,.4)}

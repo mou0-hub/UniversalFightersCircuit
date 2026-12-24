@@ -25,7 +25,7 @@ function limb(ax,ay,bx,by,rad,zmax){
  if(d<m&&d>0){push(dx/d,dy/d,m-d,.35);b.knuckle=0;snd(160,.08,.3);return true}
 }
 function contact(){
- if(p.gk){const c=-Math.sin(p.h),n=Math.cos(p.h),len=val('블로킹',p)*.8;if(limb(p.x-c*len,p.y-n*len,p.x+c*len,p.y+n*len,.3,1.7))last=p;return}
+ if(p.gk){const c=-Math.sin(p.h),n=Math.cos(p.h),len=val('블로킹',p)*(TUNE.gk.body??.8);if(limb(p.x-c*len,p.y-n*len,p.x+c*len,p.y+n*len,TUNE.gk.thick??.3,1.7))last=p;return}
  if(p.slide>time){const c=Math.cos(p.h),n=Math.sin(p.h),o=-p.hd;
   if(limb(p.x-c*.9,p.y-n*.9,p.x+c*1.2,p.y+n*1.2,.2,.65)|limb(p.x-c*.4,p.y-n*.4,p.x-n*o*.95,p.y+c*o*.95,.12,.5))p.slideBall=true;
   for(const q of field(-p.team))if(Math.hypot(p.x+c*.9-q.x,p.y+n*.9-q.y)<TUNE.slide.fallR)fall(q,c,n);

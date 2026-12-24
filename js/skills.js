@@ -1,6 +1,7 @@
 // 개인기 실행
 const grade=q=>q.sm??TUNE.grade[q.name]??3;
-const usable=q=>TUNE.moves.filter(m=>m.g<=grade(q));
+// 선수가 설정한 개인기가 있으면 그것만 쓴다
+const usable=q=>{const set=q.moveSet&&Object.values(q.moveSet),l=TUNE.moves.filter(m=>m.g<=grade(q)&&(!set||set.includes(m.name)));return l.length?l:[TUNE.moves[0]]};
 function kickTo(q,a,v,z){b.vx=q.vx+Math.cos(a)*v;b.vy=q.vy+Math.sin(a)*v;b.vz=z;b.wz=0;b.knuckle=0;last=q;holder=null}
 function perform(q,m,side){
  if(q.skillCd>time||q.stun>time||q.wind||dist(q,b)>reach(q)||b.z>.6)return false;
@@ -16,8 +17,10 @@ function perform(q,m,side){
 }
 // 조작 선수: 방향키 + F. 좌우가 있는 기술은 누른 쪽이 몸의 어느 편인지 따라간다
 function skill(q){
- const key=[['arrowup','↑'],['arrowdown','↓'],['arrowleft','←'],['arrowright','→']].filter(([k])=>keys[k]).map(k=>k[1]).join('');
- const name=TUNE.slots[key]??TUNE.slots[key[0]??''],m=TUNE.moves.find(m=>m.name==name);
+ // 방향키 또는 모바일 조이스틱 방향
+ const key=[['arrowup','↑',stick.y>.5],['arrowdown','↓',stick.y<-.5],['arrowleft','←',stick.x<-.5],['arrowright','→',stick.x>.5]].filter(([k,,s])=>keys[k]||s).map(k=>k[1]).join('');
+ const slots_=q.moveSet??TUNE.slots;
+ const name=slots_[key]??slots_[key[0]??''],m=TUNE.moves.find(m=>m.name==name);
  if(!m)return;
  if(m.g>grade(q))return say(`${m.name}: 개인기 ${m.g}등급 필요 (현재 ${grade(q)})`);
  if(perform(q,m,(input.x||input.y)&&wrap(Math.atan2(input.y,input.x)-q.h)<0?-1:1))say('개인기: '+m.name);

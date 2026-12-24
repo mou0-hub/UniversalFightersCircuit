@@ -1,0 +1,51 @@
+#career.fm main section { border: 0; border-radius: 18px; box-shadow: 0 6px 20px #0f1b3318; animation: fm-in .25s ease-out; }
+#career.fm nav button.on { border-radius: 14px; background: linear-gradient(135deg, #2456c8, #6b3fd4); color: #fff; }
+#career .fm-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; width: 100%; padding: 4px; border-radius: 99px; background: #0f1b33ee; }
+#career .fm-tabs button { flex: 1; min-height: 38px; margin: 0; padding: 0 8px; border: 0; border-radius: 99px; background: transparent; color: #cbd5ee; cursor: pointer; }
+#career .fm-tabs button.on { background: #ffb100; color: #0f1b33; }
+#career .fm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#career .fm-bar { position: relative; display: block; height: 20px; margin: 6px 0; overflow: hidden; border-radius: 99px; background: #0f1b33; }
+#career .fm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #16a085, #3ddc84); transition: width .3s; }
+#career .fm-bar b { position: absolute; inset: 0; color: #fff; font-size: 12px; line-height: 20px; text-align: center; text-shadow: 0 1px 2px #000; }
+@keyframes fm-in { from { opacity: 0; transform: translateX(16px); } }
+#career.fm main > .fm-tabs, #career.fm main > .chips { grid-column: 1 / -1; align-self: start; height: auto; }
+#career.fm main > .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#career.fm main > .chips { flex-direction: row; }
+#career.fm main > .chips > span { flex: 1 1 130px; width: auto; }
+#career.fm .fm-row { display: flex; grid-column: 1 / -1; gap: 6px; overflow-x: auto; }
+#career.fm .fm-row button { flex: 0 0 auto; width: auto; }
+#career.fm button small { display: block; font-size: 11px; opacity: .75; }
+#career.fm .fm-week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+#career.fm .fm-week button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 2px; font-size: 12px; }
+#career.fm .fm-week i { font-size: 22px; font-style: normal; }
+#career.fm .fm-hero { position: relative; display: grid; width: 130px; height: 130px; margin: 0 auto; place-items: center; border: 3px solid; border-radius: 20px; background: #0f1b33; color: #fff; }
+#career.fm .fm-hero img { width: 110px; height: 110px; object-fit: contain; }
+#career.fm .fm-hero b { position: absolute; right: 8px; bottom: 4px; }
+#career.fm .fm-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
+#career.fm .fm-items button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px; }
+#career.fm .fm-items img { width: 56px; height: 56px; object-fit: contain; }
+#career.fm .fm-fix { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid #8884; }
+#career.fm .fm-fix.now { border-radius: 10px; background: #ffb10033; }
+#career.fm .fm-fix small { display: block; opacity: .7; }
+#career.fm .fm-fix .w { color: #138a52; }
+#career.fm .fm-fix .l { color: #d23b45; }
+#career.fm main > .fm-prep { grid-column: 1 / -1; border: 2px solid #ffb100; }
+#career.fm main > .fm-squad { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+#career.fm .fm-squad button { position: relative; display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 10px; border: 2px solid transparent; text-align: left; }
+#career.fm .fm-squad button.hurt { border-color: #d23b45; background: #fdecee; color: #0f1b33; }
+#career.fm .fm-flag { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border-radius: 99px; background: #d23b45; color: #fff; font-size: 11px; }
+#career.fm .fm-badge, .sheet .fm-badge { display: inline-block; padding: 1px 8px; border-radius: 99px; color: #fff; font-size: 12px; }
+.sheet .fm-injury { padding: 10px; border: 2px solid #d23b45; border-radius: 12px; background: #fdecee; color: #8a1c24; }
+.sheet .fm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; }
+.sheet .fm-stats span { display: flex; justify-content: space-between; padding: 4px 8px; border-radius: 8px; background: #8882; font-size: 12px; }
+.tk .fm-hurt { position: absolute; top: -6px; right: -6px; font-style: normal; }
+.sheet .fm-bar { position: relative; display: block; flex: 0 0 auto; height: 20px; margin: 6px 0; overflow: hidden; border-radius: 99px; background: #0f1b33; }
+.sheet .fm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #16a085, #3ddc84); }
+.sheet .fm-bar b { position: absolute; inset: 0; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+#career.fm main[data-v] > div.chips { display: flex; flex-direction: row; flex-wrap: wrap; grid-column: 1 / -1; }
+#career.fm main[data-v] > div.chips > span { flex: 1 1 130px; width: auto; }
+#career.fm main > .fm-sum { display: flex; flex-direction: row; grid-column: 1 / -1; gap: 6px; }
+#career.fm .fm-sum span { display: flex; flex: 1; justify-content: space-between; padding: 6px 12px; border-radius: 12px; background: #fff; color: #0f1b33; }
+.fm-n { display: inline-block; min-width: 24px; padding: 0 5px; border-radius: 6px; background: #fff; font-style: normal; font-weight: 700; text-align: center; box-shadow: 0 0 0 1px #0f1b3318; }
+.sheet .fm-stats span i { margin-left: auto; margin-right: 6px; color: #138a52; font-style: normal; font-weight: 700; }
+.sheet .fm-legend { display: flex; flex-wrap: wrap; gap: 4px; }

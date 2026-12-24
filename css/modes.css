@@ -13,3 +13,4 @@
 #touchline button.on { background: var(--amber); }
 .spectate #top > button:not(#cam) { display: none; }
 .spectate #info { top: 62px; bottom: auto; }
+#loading { position: fixed; inset: 0; z-index: 9999; display: flex; justify-content: center; align-items: center; background: #10272f; color: #fff; font: 24px 'Do Hyeon', sans-serif; }

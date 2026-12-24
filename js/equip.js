@@ -1,7 +1,7 @@
 // 장비: 상점, 등급 뽑기, 강화, 360도 캐릭터, 드래그 장착. manager-plus.js 다음에 불러옵니다
-const EQ={slots:{head:['머리','헬멧',['판단','반응속도']],top:['상의','아머',['몸싸움','밸런스']],bottom:['하의','레깅스',['지구력','민첩']],glove:['장갑','건틀릿',['터치','짧은패스']],claw:['클로','블레이드',['슛파워','골결정력']],shoe:['신발','부츠',['속도','가속도']]},
+const EQ={slots:{head:['헤드기어','스크럼 캡',['판단','반응속도']],top:['어깨','숄더 가드',['몸싸움','밸런스']],bottom:['무릎','니 가드',['지구력','민첩']],claw:['채','암 건틀릿',['슛파워','골결정력']],shoe:['신발','부츠',['속도','가속도']]},
  grade:[['일반','#9aa7bd',60,2],['고급','#3ddc84',25,4],['희귀','#3aa0ff',10,6],['전설','#ffb020',4,9],['초월','#ff4fd8',1,13]],
- shop:[['head','훈련 헤드밴드',250,'#e5383b'],['head','기본 헬멧',400,'#e9edf5'],['top','훈련 저지',350,'#2456c8'],['top','패딩 조끼',500,'#3b4252'],['bottom','훈련 바지',300,'#1f2a44'],['glove','가죽 장갑',250,'#8a5a32'],['glove','그립 장갑',400,'#16a085'],['claw','카본 클로',500,'#3a3f4b'],['shoe','러닝 부츠',350,'#f4f7fb'],['shoe','접지 부츠',450,'#ff7a1a']],
+ shop:[['head','메시 스크럼 캡',250,'#2a2e35'],['head','폼 패딩 헤드기어',400,'#1d2b4a'],['top','라이트 숄더 가드',350,'#262a31'],['top','하드셸 숄더 가드',500,'#3a4049'],['bottom','니트 무릎 슬리브',300,'#23262d'],['claw','트레이닝 건틀릿',250,'#4a3a2e'],['claw','합성 가죽 건틀릿',400,'#23303a'],['claw','카본 건틀릿',500,'#1b1d22'],['shoe','러닝 부츠',350,'#d9dce1'],['shoe','접지 부츠',450,'#1c1f26']],
  pull:300,pity:50};
 // 옵션 성향: 첫 옵션은 부위 고유, 나머지는 성향에서. 등급이 높을수록 옵션이 많다(2·3·4·5·7개)
 const TYPES={공격:['슛파워','골결정력','중거리슛','커브','속도','가속도','터치','민첩'],미들:['짧은패스','긴패스','판단','터치','지구력','민첩','커브','반응속도'],수비:['태클','슬라이딩','블로킹','몸싸움','적극성','밸런스','반응속도','지구력']};
@@ -29,7 +29,7 @@ function statCol(q){
  box.append(acts,el(`<h4>${roleOf(q)[0]}</h4>`),el(`<p class="eq-ovr">종합 ${ovr(q)} → <b>${ovr({...q,stat:after})}</b></p>`),
   el(`<div class="eq-list"><p><span>능력치</span><span>기본</span><span>장착</span></p>${Object.keys(stat).map(n=>{const a=q.stat[n]??70,d=after[n]-a;return`<p class="${d?'up':''}"><span>${n}</span><span>${a}</span><span>${after[n]}${d?`<small>+${d}</small>`:''}</span></p>`}).join('')}</div>`));
  return box}
-const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#7d8799','#1f9d63','#2563d9','#d98a06','#7b2ff7'][it.g];
+const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#555b66','#2f4a42','#24395c','#2b2b30','#16141c'][it.g];
 const worn=q=>Object.fromEntries(Object.entries(q?.eq??{}).map(([s,u])=>[s,C.inv?.find(i=>i.uid===u)]).filter(x=>x[1]));
 const owner_=it=>squad(C.my).find(q=>q.eq?.[it.s]===it.uid);
 function bonus(q){const w=Object.values(worn(q)),b={};for(const it of w)for(const[n,v]of Object.entries(eqMod(it)))b[n]=(b[n]??0)+v;
@@ -70,6 +70,7 @@ function draw3d(cv,boxes,yaw,scale,cz){const g=cv.getContext('2d'),c=Math.cos(ya
  g.clearRect(0,0,cv.width,cv.height);for(const[,p,f]of faces.sort((a,b)=>a[0]-b[0])){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=g.strokeStyle=f;g.fill();g.stroke()}}
 const icons={},iconOf=it=>icons[it.s+it.g+it.shop]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
  const base=model({},null),full=model({[it.s]:it},null),key=new Set(base.map(String)),own=full.filter(b=>!key.has(String(b)));
+ if(it.s==='claw'){draw3d(cv,CLAWS['블레이드'].slice(1).map(([a0,a1,,,w,h,col],n)=>[0,0,-a1,[[0,w*.7,h*.6],[a1-a0,w*.7,h*.6]],n===0||col==='stick'?eqCol(it):col,8]),.35,62,-.57);return cv.toDataURL()}
  const z=own.map(b=>b[2]),mid=(Math.max(...z)+Math.min(...z))/2;draw3d(cv,own,.6,{head:95,top:65,bottom:75,glove:58,claw:65,shoe:80}[it.s],mid);return cv.toDataURL()})();
 // ── 화면
 let eqPid=null,eqTab='inv',eqFil='all',yaw=.5,spin=0;
@@ -84,7 +85,7 @@ function pop(html,buttons){const m=el(`<div class="sheet eq-pop"><section>${html
 function itemPop(q,it){const on=q.eq?.[it.s]===it.uid,who=owner_(it),cost=price(150*(it.g+1)*((it.up??0)+1)),rate=90-(it.up??0)*15;
  pop(`<div class="eq-big" style="--g:${EQ.grade[it.g][1]}">${card_(it)}</div><p>${EQ.grade[it.g][0]} · ${EQ.slots[it.s][0]}${who?' · '+esc(who.name)+' 착용':''}</p><p>${Object.entries(eqMod(it)).map(([n,v])=>`${n} +${v}`).join(' · ')}</p>`,
   [[on?'해제':'장착',()=>{if(on){delete q.eq[it.s];save()}else equip(q,it)},'hot'],
-   ...((it.up??0)<5?[[`강화 ${cost} (성공 ${rate}%)`,()=>{if(!spend(cost))return;const ok=Math.random()*100<rate;if(ok)it.up=(it.up??0)+1;toast(ok?'✨ 강화 성공':'강화 실패 (장비는 유지)');save();setTimeout(()=>itemPop(q,it))}]]:[]),
+   ...(C.mode==='manager'?[['강화소로',()=>{pickUid=it.uid;fmTab.mgrow=2;mtab='mgrow'}]]:(it.up??0)<5?[[`강화 ${cost} (성공 ${rate}%)`,()=>{if(!spend(cost))return;const ok=Math.random()*100<rate;if(ok)it.up=(it.up??0)+1;toast(ok?'✨ 강화 성공':'강화 실패 (장비는 유지)');save();setTimeout(()=>itemPop(q,it))}]]:[]),
    ...(who?[]:[[`분해 +${price(50*(it.g+1)**2)}`,()=>{const v=price(50*(it.g+1)**2);C.inv.splice(C.inv.indexOf(it),1);if(C.mode==='manager')C.clubs[C.my].money+=v;else C.wallet=money()+v;save()},'danger']])])}
 function roll(min=0){C.pity=(C.pity??0)+1;if(C.pity>=EQ.pity)min=Math.max(min,3);let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;g=Math.max(g,min);if(g>=3)C.pity=0;const s=Object.keys(EQ.slots);return gain({s:s[Math.random()*s.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0]})}
 function pulls(n){if(!spend(price(EQ.pull*(n>1?9:1))))return;const got=Array.from({length:n},(_,i)=>roll(n>1&&i===n-1?1:0));save();
@@ -104,13 +105,14 @@ function eqView(){
  stage.append(B('📊 전체 능력치',()=>setTimeout(()=>statsPop(q)),'eq-total'));
  cv.onpointerdown=ev=>{let x=ev.clientX;cancelAnimationFrame(spin);cv.setPointerCapture(ev.pointerId);let v=0;cv.onpointermove=m=>{v=(m.clientX-x)*.012;x=m.clientX;yaw+=v;look()};
   cv.onpointerup=cv.onpointercancel=()=>{cv.onpointermove=null;const glide=()=>{if(Math.abs(v)<.004||!cv.isConnected)return;yaw+=v*=.93;look();spin=requestAnimationFrame(glide)};glide()}};
- const side=el('<div class="eq-side"></div>'),tabs_=el(`<div class="eq-tabs"></div>`);for(const[k,t]of[['inv','인벤토리'],['shop','상점'],['gacha','뽑기']])tabs_.append(B(t,()=>eqTab=k,eqTab===k?'on':''));
+ const side=el('<div class="eq-side"></div>'),tabs_=el(`<div class="eq-tabs"></div>`);for(const[k,t]of[['inv','인벤토리'],['shop','상점'],['gacha','뽑기'],['skill','개인기']])tabs_.append(B(t,()=>eqTab=k,eqTab===k?'on':''));
  side.append(el(`<div class="eq-money">보유 재화 <b>◆ ${Math.round(money())}</b></div>`),tabs_);
  const grid=el('<div class="eq-grid"></div>');
  if(eqTab==='inv'){const f=el('<div class="eq-bar"></div>');for(const[k,t]of[['all','전체'],...Object.entries(EQ.slots).map(([k,v])=>[k,v[0]])])f.append(B(t,()=>eqFil=k,eqFil===k?'on':''));side.append(f);
   for(const it of C.inv.filter(i=>eqFil==='all'||i.s===eqFil).sort((a,b)=>b.g-a.g)){const n=el(`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]}">${card_(it)}<small>${owner_(it)?'착용 · '+esc(owner_(it).name):EQ.grade[it.g][0]}</small></div>`);eqDrag(n,q,it);grid.append(n)}
   if(!grid.children.length)grid.append(el('<p>장비가 없습니다. 상점이나 뽑기를 이용하세요</p>'))}
  else if(eqTab==='shop')EQ.shop.forEach(([s,name,cost],i)=>{const it={s,g:0,shop:i};grid.append(B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+'+'+v).join(' ')}</small><small>◆ ${price(cost)}</small>`,()=>{if(spend(price(cost))){gain(it);toast(name+' 구매');save()}},'eq-item'))});
+ else if(eqTab==='skill')skillPanel(q,grid);
  else{grid.className='eq-gacha';grid.append(el(`<p>${EQ.grade.map(([n,c,r])=>`<i style="color:${c}">${n} ${r}%</i>`).join(' · ')}</p>`),el(`<p>전설 이상 확정까지 ${EQ.pity-(C.pity??0)}회 · 10회는 마지막 1개 고급 이상</p>`),B(`1회 ◆ ${price(EQ.pull)}`,()=>setTimeout(()=>pulls(1))),B(`10회 ◆ ${price(EQ.pull*9)}`,()=>setTimeout(()=>pulls(10)),'hot'))}
  side.append(grid);const wrap_=el('<div class="eq"></div>');wrap_.append(stage,statCol(q),side);main.append(bar,wrap_);look()}
 // 커리어의 기존 꾸미기(색, 클로 모양, 손)는 전환 버튼으로 유지. 옛 신발 판매는 새 상점으로 대체

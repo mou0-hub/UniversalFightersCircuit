@@ -20,7 +20,7 @@ function pose(q,dt){
  else if(q.lunge>time){to=Math.max(-.4,Math.min(.4,wrap(ang(q,b.x,b.y)-q.h)));rate=10}
  else if(q.follow>time){to=-s*1.3;rate=35}
  else if(holder==q){const h=(p=q,hand(s));p=ctl;to=Math.max(-2.5,Math.min(2.5,wrap(Math.atan2(b.y-h.y,b.x-h.x)-q.h)))}
- q.sa=(q.sa??to)+wrap(to-(q.sa??to))*Math.min(1,rate*(q.g=='short'?1.3:1)*dt);
+ q.sa=(q.sa??to)+wrap(to-(q.sa??to))*Math.min(1,rate*ctrlOf(q)*dt);
  q.bal=Math.min(1,(q.bal??1)+val('밸런스',q)*.07*dt);
 }
 function dribble(){

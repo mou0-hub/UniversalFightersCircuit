@@ -12,5 +12,5 @@ function strike(name,o,pw){
  b.vx=Math.cos(a)*Math.cos(el)*v;b.vy=Math.sin(a)*Math.cos(el)*v;b.vz=Math.sin(el)*v;
  b.wx=-Math.sin(a)*top*w+Math.cos(a)*gyro*w*1.3;b.wy=Math.cos(a)*top*w+Math.sin(a)*gyro*w*1.3;b.wz=side_*w;
  b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=null;freeze=Math.min(.09,v*.003);shake=v*.35;snd(90+v*4,.12,.5);if(!name.includes('패스'))react(p);
- say(`${name}: 시속 ${Math.round(v*3.6)}km, ${p.hd>0?'왼손':'오른손'} ${L==W.short?'짧은':'긴'} 장갑`);
+ say(`${name}: 시속 ${Math.round(v*3.6)}km, ${p.hd>0?'왼손':'오른손'} ${p.claw}`);
 }

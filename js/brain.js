@@ -2,6 +2,12 @@
 const sees=(q,o)=>dist(q,o)<ai(q,'aware')||Math.abs(wrap(ang(q,o.x,o.y)-q.h))<ai(q,'fov');
 const soon=(o,t)=>({x:clip(o.x+o.vx*t,W.L-.5),y:clip(o.y+o.vy*t,W.S-.5)});
 // 선로가 열린 정도: 보이는 상대가 공이 지나갈 때 어디 있을지 내다본다
+// 키퍼가 두 골 모서리를 모두 가릴수록 슛 점수를 낮춰 패스를 더 고려한다. 판단이 낮으면 덜 살핀다
+function keeperOpen(q,t){
+ const k=players.find(o=>o.team===-t&&o.gk);if(!k)return 1;
+ const gap=y=>{const ux=W.L*t-q.x,uy=y-q.y,u=Math.max(0,Math.min(1,((k.x-q.x)*ux+(k.y-q.y)*uy)/(ux*ux+uy*uy||1)));return Math.hypot(q.x+ux*u-k.x,q.y+uy*u-k.y)};
+ const open=Math.min(1,Math.max(gap(W.goalW*.8),gap(-W.goalW*.8))/(W.goalW*1.5));
+ return 1-(1-open)*.6*val('판단',q)}
 function lane(a,c,team,q=a){const who=q.stat?q:ctl;let m=1;const ux=c.x-a.x,uy=c.y-a.y,l=ux*ux+uy*uy||1,len=Math.sqrt(l),w=ai(who,'laneSpread'),see=ai(who,'foresee');
  for(const o of field(-team)){if(!sees(who,o))continue;
   const at=p_=>Math.max(0,Math.min(1,((p_.x-a.x)*ux+(p_.y-a.y)*uy)/l)),f=soon(o,at(o)*len/val('슛파워',who)*see*2),k=at(f);
@@ -11,7 +17,7 @@ function decide(q){
  const add=(p,gain,loss,w,run,act)=>opts.push({u:p*gain*w-(1-p)*loss,run,act});
  const risk=pt=>(ai(q,'caution')+xg(pt,-t,q))*(1-U*.5);
  const goal={x:t*W.L,y:(rnd()-.5)*W.goalW*2*(1-val('골결정력',q)*2)},d=dist(q,goal),shot=d>W.L*.5?'중거리슛':'골결정력';
- add(lane(q,goal,t)*(1-val(shot,q)*2),xg(q,t,q)*ai(q,'goalGain')*(1+U*.5),risk(q),T.shoot,()=>kickAI(q,goal,'상대 슛',val('슛파워',q)*(.7+.3*Math.min(1,d/W.L)),shot),'슛');
+ add(lane(q,goal,t)*(1-val(shot,q)*2)*keeperOpen(q,t),xg(q,t,q)*ai(q,'goalGain')*(1+U*.5),risk(q),T.shoot,()=>kickAI(q,goal,'상대 슛',val('슛파워',q)*(.7+.3*Math.min(1,d/W.L)),shot),'슛');
  for(const o of field(t))if(o!=q&&!(o.fall>time)){
   const running=o.run>time,feet=soon(o,val('반응속도',q)),spots=[[feet,'패스',0]];
   if(running)spots.push([{x:clip(feet.x+t*ai(q,'ahead'),W.L-1),y:feet.y},'스루',ai(q,'through')]);

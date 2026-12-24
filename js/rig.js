@@ -55,12 +55,11 @@ function drawPlayer(){
   const f=v('ft'+s);add([f[0]-c*.12,f[1]-n*.12,f[2]-.03],[f[0]+c*.24,f[1]+n*.24,f[2]-.03],.22,.13,K.shoe);
   add(v('sh'+s),v('el'+s),.18,.18,K.shirt);add(v('el'+s),v('ha'+s),.14,.14,K.skin);
  }
- if(!(p.fall>time)){ // 손에 이어진 클로
-  const k0=v('ha'+p.hd),H=hand(p.hd),on=p==holder&&!p.wind&&!p.dash&&!(p.follow>time);
-  const dir=[H.ex-H.x,H.ey-H.y],l=Math.hypot(...dir)||1,len=W[p.g]+.25;
-  const tip=on?[b.x-(b.x-k0[0])*.06,b.y-(b.y-k0[1])*.06,b.z+.1]:[k0[0]+dir[0]/l*len,k0[1]+dir[1]/l*len,.12+lift];
-  const vx=tip[0]-k0[0],vy=tip[1]-k0[1],vl=Math.hypot(vx,vy)||1,at=(a,side,up)=>[k0[0]+vx*a-vy/vl*side,k0[1]+vy*a+vx/vl*side,k0[2]+(tip[2]-k0[2])*a+up];
-  for(const [a0,a1,side,up,w,h,col] of CLAWS[p.claw]??CLAWS['블레이드'])add(at(a0,side,up),at(a1,side,up),w,h,K[col]??col);
+ { // 팔뚝에 장착된 클로: 팔꿈치 → 손목 방향으로 뻗어 팔과 함께 움직인다
+  const e=v('el'+p.hd),h=v('ha'+p.hd),d=h.map((x,i)=>x-e[i]),l=Math.hypot(...d)||1,u=d.map(x=>x/l),len=W[p.g]+.2;
+  const s=Math.hypot(u[0],u[1])||1,at=(a,side,up)=>[h[0]+u[0]*len*a-u[1]/s*side,h[1]+u[1]*len*a+u[0]/s*side,Math.max(.06,h[2]+u[2]*len*a+up)];
+  add(mid(e,h,.3),mid(e,h,1.08),.24,.24,'#3a3f4b');add(mid(e,h,.48),mid(e,h,.62),.28,.28,K.stick);
+  for(const [a0,a1,side,up,w,h_,col] of CLAWS[p.claw]??CLAWS['블레이드'])add(at(Math.max(0,a0),side,up),at(a1,side,up),w*.85,h_*.85,K[col]??col);
  }
  if(typeof gearParts=="function")gearParts(p,add,v);
  const far=q=>{const m=sub(q[0].map((x,i)=>(x+q[1][i])/2),eye);return dot(m,m)};

@@ -106,9 +106,9 @@ function draw(){
  fill(ring(b.x,b.y,0,W.r*1.5),'#0005');
  const bd=()=>dotAt([b.x,b.y,b.z],W.r*1.6,'#ffb000');
  [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;drawPlayer()}});p=ctl;
- g.font='11px sans-serif';g.textAlign='center';for(const q of players)if(!q.gk&&(q!=ctl||spectating)){const c=cam([q.x,q.y,2.15*hr(q)]);if(c[2]<.5)continue;const [x,y]=scr(c),s=q.tend+(q.fall>time?'':' · '+(q.act??''));g.lineWidth=3;g.strokeStyle='#10272f';g.strokeText(s,x,y);g.fillStyle=q.team>0?'#ffd7da':'#cfd2ff';g.fillText(s,x,y)}
+ nameTags();
  if(target)line(ring(target[0],target[1],.02,.14),'#d23b45',2,true);
- if(!spectating){const c=cam([ctl.x,ctl.y,2.3]),[sx,sy]=scr(c);g.fillStyle='#10272f';g.fillRect(sx-22,sy,44,5);g.fillStyle='#ffb000';g.fillRect(sx-22,sy,44*(ctl.bal??1),5);
+ if(!spectating){const c=cam([ctl.x,ctl.y,2.95]),[sx,sy]=scr(c);g.fillStyle='#10272f';g.fillRect(sx-22,sy,44,5);g.fillStyle='#ffb000';g.fillRect(sx-22,sy,44*(ctl.bal??1),5);
  g.font='14px sans-serif';g.textAlign='center';const bars=players.filter(q=>q.wind||(q==ctl&&charge)).map(q=>[q,q==ctl&&charge?gauge():q.wind.power??Math.min(1,(time-q.wind.t0)/q.wind.dur)]);
  for(const [q,v] of bars){const [px,py]=scr(cam([q.x,q.y,1.1])),x=px<vw/2?px+26:px-36;g.fillStyle='#10272fdd';g.fillRect(x-2,py-32,14,64);g.fillStyle=v>.85?'#ff4d4d':v>.55?'#ffb000':'#5ee07a';g.fillRect(x,py+30-60*v,10,60*v);g.fillStyle='#fff';g.fillRect(x-2,py+30-60*.85,14,1)}
  g.fillStyle='#10272f';g.fillText(ballState+(holder==ctl?' · '+mode:''),sx,sy-6);

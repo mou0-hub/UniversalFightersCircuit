@@ -1,0 +1,65 @@
+/* 감독 홈 상황판과 계약 관리 */
+#career main.mx-home{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:none;gap:10px;align-content:stretch;overflow:auto}
+#career main.mx-home>*{grid-area:auto;grid-column:1;margin:0}
+#career main.mx-home>.fm-tabs,#career main.mx-home>.mx-tiles{grid-column:1/-1}
+#career main.mx-home>.mx-alerts{grid-column:2;grid-row:3/span 2}
+#career main.mx-home>.dock{grid-column:1;grid-row:4}
+#career main.mx-home>.dock .hot{flex:2}
+#career main.mx-home>section:not(.mx-alerts):not(.fm-prep){grid-row:3;justify-content:center}
+#career main.mx-home>.fm-prep{grid-column:1!important;grid-row:3/span 2!important;min-height:0;overflow:auto}
+#career main.mx-home>.mx-alerts{grid-column:2!important;min-height:0;overflow:auto}
+#career .fm-prep button{min-height:44px;flex-shrink:0}
+.mx-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mx-tiles>div{padding:8px 14px;border-radius:16px;background:#fff;border-left:5px solid #2456c8;color:#0f1b33}
+.mx-tiles>div.warn{border-left-color:#e5383b;background:#fff3f3}
+.mx-tiles span,.mx-tiles small{display:block;font-size:12px;color:#5b6880}
+.mx-tiles b{font:24px/1.2 'Do Hyeon',sans-serif}
+#career .mx-alerts button{display:flex;align-items:center;gap:10px;text-align:left;min-height:52px;flex-shrink:0}
+.mx-alerts i{font-style:normal;font-size:20px}
+.mx-alerts span{flex:1;min-width:0}
+.mx-alerts small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-alerts u{text-decoration:none;font-size:22px;color:#5b6880}
+.mx-ok{color:#138a52}
+#career .sheet .mx-sheet{width:min(560px,94vw)}
+.mx-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#f1f5f9;flex-shrink:0}
+.mx-row.warn{background:#fff3f3;box-shadow:inset 4px 0 #e5383b}
+.mx-row>div{flex:1}
+.mx-row button{min-width:104px}
+.mx-foot{display:flex;gap:8px;position:sticky;bottom:-14px;background:#fff;padding:8px 0}
+.mx-foot button{flex:1}
+.mx-years.warn{color:#e5383b!important;font-weight:800}
+.tk.mx-out{opacity:.4;pointer-events:none}
+/* 훈련 주간: 상황판과 겹치는 정보는 숨겨 선택지가 한 화면에 들어오게 */
+#career main.mx-home>.fm-prep>.fm-bar,#career main.mx-home>.fm-prep>p{display:none}
+#career main.mx-home>.fm-prep{gap:6px;padding:10px 12px}
+/* 스토브리그: 위 단계 표시, 가운데 내용, 아래 결정 버튼 */
+#career main.st-main{display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.st-head{display:flex;flex-direction:column;gap:6px;color:#0f1b33}
+.st-head ol{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.st-head li{padding:6px 10px;border-radius:12px;background:#fff;color:#5b6880;font-size:13px}
+.st-head li i{font-style:normal;font-weight:800;margin-right:6px}
+.st-head li.on{background:#0f1b33;color:#fff}
+.st-head li.done{color:#138a52}
+.st-body{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+#career .st-body section{overflow:auto}
+.st-body .mx-row button{min-width:92px}
+.st-foot{display:flex;gap:10px}
+#career .st-foot button{flex:1;min-height:52px;border-radius:16px;background:#fff}
+#career .st-foot button.hot{flex:2;background:#ffb100}
+#career .st-back{grid-column:1/-1;background:#0f1b33;color:#fff;flex-shrink:0}
+/* 경기 후 보고서 */
+#career .rp section{width:min(760px,96vw);max-height:96vh;gap:6px;padding:12px 16px;overflow:hidden;color:#0f1b33}
+.rp header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center;padding:4px 10px;border-radius:14px;background:#0f1b33;color:#fff}
+.rp header.win{background:#167a4a}.rp header.lose{background:#b4282b}
+.rp header strong{font:30px 'Do Hyeon',sans-serif}
+.rp-mom{font-size:13px;text-align:center}.rp-mom em{color:#5b6880;font-style:normal}
+.rp-cols{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rp-stat{display:grid;grid-template-columns:44px 1fr 44px;text-align:center;font-size:12px;margin-bottom:5px}
+.rp-stat b:last-of-type{text-align:right}.rp-stat b:first-child{text-align:left}
+.rp-stat i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,#e5383b var(--v),#2456c8 var(--v))}
+.rp ol{margin:0;padding:0;list-style:none;overflow:auto}
+.rp li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #d5dee8}
+.rp li span{flex:1}.rp li small{display:inline!important;margin-left:6px}
+.rp li u{text-decoration:none;font-weight:800;min-width:38px;text-align:center;border-radius:8px;background:#f1f5f9;padding:2px 6px}
+.rp li u.good{background:#d9f5e6;color:#167a4a}.rp li u.bad{background:#fde8e8;color:#b4282b}
+#career .rp section>button{min-height:42px;flex-shrink:0}

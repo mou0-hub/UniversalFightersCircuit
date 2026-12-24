@@ -12,13 +12,20 @@ function cupState(){if(C.cup?.season!==C.season)C.cup={season:C.season,alive:C.c
 function managerWeek(){
  const c=C.clubs[C.my];for(const f of CD.facility){const lv=C.fac?.[f.id]??0;if(lv)f.week(lv,c,squad(C.my))}
  const name=CD.cup.rounds[C.round];if(!name)return;
+ // 우리 팀이 남아 있으면 관전/결과만 보기를 고를 때까지 라운드를 미룬다
+ if(cupState().alive.includes(C.my))C.cupTie=name;else playCup(name)}
+// mine: 우리 컵 경기의 [홈, 원정] 점수. 없으면 모의
+function playCup(name,mine){
  const cup=cupState(),next=[];
- for(let i=0;i<cup.alive.length;i+=2){const m={h:cup.alive[i],a:cup.alive[i+1]},[x,y]=simMatch(m).score,w=x>y||(x===y&&lrnd()<.5)?m.h:m.a;
-  next.push(w);C.clubs[w].money+=CD.cup.win;
-  if(m.h===C.my||m.a===C.my)news(`컵 ${name}: ${C.clubs[m.h].name} ${x}:${y} ${C.clubs[m.a].name}, ${C.clubs[w].name} ${x===y?'승부차기 승':'승'}`);
+ for(let i=0;i<cup.alive.length;i+=2){const m={h:cup.alive[i],a:cup.alive[i+1]},my=m.h===C.my||m.a===C.my,[x,y]=my&&mine?mine:simMatch(m).score;
+  // 무승부는 승부차기: 5번씩, 같으면 서든데스
+  let pk=null;if(x===y){pk=[0,0];for(let k=0;k<5||pk[0]===pk[1];k++){pk[0]+=lrnd()<.75;pk[1]+=lrnd()<.75}}
+  const w=(pk?pk[0]>pk[1]:x>y)?m.h:m.a;next.push(w);C.clubs[w].money+=CD.cup.win;
+  if(my)news(`컵 ${name}: ${C.clubs[m.h].name} ${x}:${y} ${C.clubs[m.a].name}${pk?` (승부차기 ${pk[0]}:${pk[1]})`:''}, ${C.clubs[w].name} 승`);
   cup.log.push({name,h:m.h,a:m.a,x,y,w})}
- cup.alive=next;
+ cup.alive=next;delete C.cupTie;
  if(next.length===1){cup.champion=next[0];C.clubs[next[0]].money+=CD.cup.champion;news(`컵 우승: ${C.clubs[next[0]].name}`)}}
+function cupMatch(){const a=cupState().alive,i=a.indexOf(C.my)&~1;return{h:a[i],a:a[i+1]}}
 
 const nm=id=>C.clubs[id].name;
 const newsCard=()=>card('소식',C.news.slice(0,6).map(n=>`<p>${n.s}시즌 ${esc(n.t)}</p>`).join(''));

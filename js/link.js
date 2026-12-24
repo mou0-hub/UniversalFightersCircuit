@@ -1,7 +1,7 @@
 // 리그 ↔ 실제 경기 연결. 콘솔/UI에서 playCareerMatch() 호출
 let live=null,spectating=false,simSpeed=1; // 감독 관전 여부, 배속
 function playCareerMatch(){
- const m=nextMatch();if(!m||C.pending.length||C.offers.length)return false;
+ const m=C.cupLive??nextMatch();if(!m||C.pending.length||C.offers.length)return false;
  const sides={1:C.my,'-1':m.h===C.my?m.a:m.h},L={};
  let sub=false;
  for(const t of[1,-1]){
@@ -25,5 +25,6 @@ function endCareerMatch(){
  if(!live)return false;
  for(const q of players)if(q.pid)live.played[q.team>0?0:1].add(q.pid);
  const side=a=>live.home?a:[a[1],a[0]];
- playRound({score:side([...score]),goals:live.goals,played:side(live.played.map(s=>[...s]))});
+ if(C.cupLive){delete C.cupLive;playCup(C.cupTie,side([...score]));save()}
+ else playRound({score:side([...score]),goals:live.goals,played:side(live.played.map(s=>[...s]))});
  live=null;menu(`경기 종료 ${score[0]} : ${score[1]}`,'확인',()=>{half=1;clock=HALF;score=[0,0];newGame();setTimeout(openCareer)});return true}
