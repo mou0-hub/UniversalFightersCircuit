@@ -1,0 +1,133 @@
+/* 감독 모드 UI 리디자인: 색과 글꼴은 여기서 바꿉니다 */
+:root { color-scheme: dark; --bg: #0a0e14; --card: #141b26; --soft: #2a3347; --ink: #f4f7fc; --mute: #93a0b5; --line: #2a3347; --red: #ff5a5f; --blue: #4d8dff; --amber: #c8ff2e; --neon: #c8ff2e; --warn: #ff8a3d; --font: 'IBM Plex Sans KR', 'Pretendard', sans-serif; --head: 'Black Han Sans', 'IBM Plex Sans KR', sans-serif; --num: 'Teko', 'IBM Plex Sans KR', sans-serif; }
+#career, .sheet, .lp-back, .nt-back, #menu { font-family: var(--font); }
+#career { background: var(--bg); color: var(--ink); }
+#career main section, .sheet section, .lp-back section, .nt-box, #menu section { border: 0; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: none; }
+#career main button, .sheet button, .lp-back button, .nt-box button, #menu button { border: 0; border-radius: 14px; background: var(--soft); color: var(--ink); box-shadow: none; }
+#career main button.hot, #career main button.on, .sheet button.hot, .sheet button.on, .nt-box button, .lp-back button:first-of-type, #menu button.hot, #career .fm-tabs button.on { background: var(--neon); color: #0a0e14; }
+#career main button.danger, .sheet button.danger { background: #3a2018; color: var(--warn); }
+#career .fm-tabs, #career .fm-sum span, #career .chips > span { background: var(--card); color: var(--ink); }
+#career .fm-squad button.hurt, .sheet .fm-injury { border-color: var(--warn); background: #3a2018; color: var(--ink); }
+#career .fm-flag { background: var(--warn); color: #0a0e14; }
+.lp-back p.mine { background: #2c3a12; }
+#career .mx-tiles b, #career .fm-sum b, #career strong { font-family: var(--num); }
+/* 세로 화면 + 하단 탭 */
+body:not(.playing) #rotate { display: none !important; }
+#career:not(.title-on) main { position: absolute; inset: 0 0 76px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-content: start; width: auto; height: auto; max-width: 960px; margin: 0 auto; padding: 14px; gap: 12px; overflow-x: hidden; overflow-y: auto; }
+#career:not(.title-on) main > * { min-width: 0; grid-column: auto; }
+#career:not(.title-on) main > :is(.th-head, .th-short, .fm-tabs, .fm-row, .fm-sum, .fm-squad, .mx-tiles, .fm-prep, .dock, .banner, .chips) { grid-column: 1 / -1; }
+#career:not(.title-on) nav { position: absolute; inset: auto 10px 8px 10px; display: flex; flex-direction: row; justify-content: space-around; width: auto; max-width: 620px; height: 60px; margin: 0 auto; padding: 4px; border: 1px solid var(--line); border-radius: 30px; background: var(--card); }
+#career:not(.title-on) nav:empty { display: none; }
+#career nav button { flex: 1; min-width: 0; border: 0; border-radius: 26px; background: none; color: var(--mute); font-size: 11px; }
+#career nav button.on { background: none; color: var(--neon); box-shadow: none; }
+#career.fm main[data-v="mhome"] > .fm-tabs { display: none; }
+.th-head { display: flex; align-items: center; gap: 12px; }
+.th-head i { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: var(--red); font-style: normal; font-weight: 800; }
+.th-head div { flex: 1; }
+.th-head small { display: block; color: var(--mute); }
+#career.fm .th-head button { width: 48px; min-height: 48px; border-radius: 50%; }
+#career .mx-tiles { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+#career .mx-tiles > div { flex: 0 0 140px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink); }
+#career .mx-tiles b { font-size: 36px; }
+#career .mx-tiles .warn b { color: var(--warn); }
+.th-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.th-vs figure { position: relative; display: grid; aspect-ratio: 8 / 9; max-height: 220px; margin: 0; overflow: hidden; place-items: end center; border-radius: 16px; background: var(--soft); font-size: 12px; }
+.th-vs img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.th-vs figcaption { position: relative; padding: 6px; text-shadow: 0 1px 4px #000; }
+.th-vs b { font: 700 36px var(--num); text-align: center; }
+.th-short { display: flex; gap: 8px; }
+#career.fm .th-short button { flex: 1; min-width: 0; border: 1px solid var(--line); background: none; }
+#career.fm main[data-v="mgrow"], #career.fm main[data-v="market"], #career.fm main[data-v="club"] { grid-auto-rows: max-content; }
+#career.fm main:is([data-v="mgrow"], [data-v="market"], [data-v="club"])::before { grid-column: 1 / -1; aspect-ratio: 3 / 1; border-radius: 20px; background: var(--card) url(../img/banner_train.jpg) right / cover; content: ''; }
+#career.fm main[data-v="market"]::before { background-image: url(../img/banner_market.jpg); }
+#career.fm main[data-v="club"]::before { background-image: url(../img/banner_club.jpg); }
+/* 시작 화면 */
+#career.title-on .modes { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 24px; background: linear-gradient(#0a0e1400 40%, var(--bg) 75%), url(../img/title.jpg) center / cover, #243249; }
+#career.title-on .modes::before { color: var(--ink); font: 800 clamp(48px, 14vmin, 96px) var(--head); content: '쟤킹'; }
+#career.title-on .modes::after { order: -1; margin-top: auto; content: ''; }
+#career.title-on .modes button { flex: 0 0 auto; flex-direction: row; min-height: 56px; padding: 8px 20px; gap: 10px; border-radius: 18px; background: var(--neon); color: #0a0e14; }
+#career.title-on .modes .career { background: #1c2433; color: var(--ink); }
+#career.title-on .modes b { font-size: 18px; }
+#career.title-on .modes span { display: none; }
+#career.title-on .modes small { border: 0; color: inherit; opacity: .7; }
+/* 경기 화면 */
+body.playing #score { visibility: hidden; }
+body.playing.spectate #top > #cam { display: none; }
+#th-live { position: fixed; inset: 0; z-index: 3; font-family: var(--font); pointer-events: none; }
+#th-live[hidden] { display: none; }
+#th-live > * { position: absolute; border-radius: 22px; background: #141b26e6; color: #f4f7fc; }
+.th-board { top: 8px; left: 50%; display: flex; align-items: center; padding: 8px 12px; gap: 16px; transform: translateX(-50%); }
+.th-board i { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: var(--red); font-style: normal; font-weight: 800; }
+.th-board i:last-child { background: var(--blue); }
+.th-board b { font: 700 36px var(--num); white-space: nowrap; }
+.th-board small { color: var(--neon); }
+.th-log { bottom: 10px; left: 10px; width: min(260px, 30vw); padding: 10px 14px; color: var(--mute); font-size: 12px; }
+.th-log p:first-child { color: #f4f7fc; font-size: 14px; }
+.th-log p { margin: 2px 0; }
+.th-bar { bottom: 10px; left: 50%; display: flex; padding: 4px; gap: 4px; transform: translateX(-50%); pointer-events: auto; }
+.th-bar button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: #f4f7fc; white-space: nowrap; }
+.th-bar button:last-child { background: var(--soft); }
+#touchline .body { background: #141b26f2; color: #f4f7fc; }
+#touchline button { background: var(--soft); color: #f4f7fc; }
+#touchline button.on { background: var(--neon); color: #0a0e14; }
+#touchline:not(.open) .grip { display: none; }
+.th-sta { display: grid; grid-template-columns: 56px 1fr 28px; align-items: center; gap: 6px; font-size: 12px; }
+.th-sta i { height: 5px; border-radius: 3px; background: var(--neon); }
+.th-sta i.low { background: var(--warn); }
+/* 경기 결과 */
+.th-result { position: fixed; inset: 0; z-index: 7000; display: flex; flex-direction: column; align-items: center; padding: 0 20px 20px; gap: 10px; overflow-y: auto; background: var(--bg); color: var(--ink); font-family: var(--font); text-align: center; }
+.th-result figure { flex: 1; align-self: stretch; min-height: 120px; margin: 0 -20px; border-radius: 0 0 40px 40px; background: center / cover #243249; }
+.th-result h2, .th-result p { margin: 0; }
+.th-result strong { font: 700 clamp(56px, 16vmin, 110px)/1 var(--num); }
+.th-result button { flex: 0 0 auto; width: min(420px, 100%); min-height: 52px; border: 0; border-radius: 18px; background: var(--neon); color: #0a0e14; font: 800 16px var(--font); cursor: pointer; }
+.th-trophy { width: 100%; max-height: 30vh; border-radius: 14px; object-fit: cover; }
+#career.title-on main { display: flex; flex-direction: column; overflow: hidden; }
+#career.title-on .modes { flex: 1; width: 100%; height: auto; }
+#career.title-on main > :not(.modes) { flex: 0 0 auto; margin: 0 24px 16px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--mute); }
+#career.fm:not(.title-on) main.mx-home { grid-template: none / repeat(auto-fit, minmax(min(320px, 100%), 1fr)); grid-auto-rows: max-content; }
+#career.fm:not(.title-on) main.mx-home > * { grid-area: auto; }
+#career.fm:not(.title-on) main.mx-home > :is(.th-head, .th-short, .mx-tiles, .fm-prep, .dock) { grid-column: 1 / -1; }
+#career.fm:not(.title-on) nav button.on { background: none; color: var(--neon); }
+#career .th-vs b small { font-size: 12px; color: var(--mute); }
+#touchline .th-stas, #touchline .th-stas h4 { display: block; padding: 0; background: none; }
+#touchline .th-stas .th-sta { display: grid; grid-template-columns: 56px 1fr 28px; width: 100%; margin: 4px 0; padding: 0; background: none; }
+#career.fm:not(.title-on) main.mx-home { display: flex; flex-direction: column; }
+#career.fm:not(.title-on) main.mx-home > * { flex: 0 0 auto; width: auto; max-width: 100%; }
+#career.fm:not(.title-on) .mx-tiles > div { min-height: 0; height: auto; }
+#career.fm .fm-sum span { background: var(--card); color: var(--ink); }
+#career.fm main button.on small, #career.fm main button.hot small { color: #0a0e14; opacity: .8; }
+/* 스포츠 글꼴 */
+#career :is(h2, h3, .fm-tabs button, button.hot, .th-head b), .sheet h3, .lp-back h3, .nt-box h3, .th-result :is(h2, button) { font-family: var(--head); font-weight: 400; letter-spacing: .02em; }
+#career .mx-tiles b { font-size: 44px; line-height: 1; }
+.th-board b { font-size: 44px; line-height: 1; }
+/* 세로 포메이션: 위 경기장, 아래 명단 */
+#career:not(.title-on) main[data-v="msquad"] { grid-auto-rows: max-content; }
+#career:not(.title-on) main[data-v="msquad"] > * { grid-column: 1 / -1; }
+#career main .board { display: flex; flex-direction: column; height: auto; gap: 10px; }
+#career main .board .turf { flex: 0 0 auto; width: 100%; height: clamp(280px, 48vh, 440px); }
+#career main .board .subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); width: 100%; justify-items: center; gap: 8px; overflow: visible; }
+#career main .board .subs > small { grid-column: 1 / -1; color: var(--mute); }
+.th-xi button { display: grid; grid-template-columns: 48px 1fr auto; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; align-items: center; gap: 8px; text-align: left; }
+/* 선수 화면: 세로 구성 (위 캐릭터, 가운데 보유품, 아래 능력치) */
+#career:not(.title-on) main.eq-on { display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); }
+#career:not(.title-on) main.eq-on > * { flex: 0 0 auto; }
+#career main.eq-on .eq { display: flex; flex: 0 0 auto; flex-direction: column; min-height: 0; gap: 12px; }
+#career main.eq-on .eq-stage { flex: 0 0 auto; width: 100%; height: clamp(340px, 52vh, 480px); }
+#career main.eq-on .eq-side { order: 1; flex: 0 0 auto; width: 100%; }
+#career main.eq-on .eq-stats { order: 2; width: 100%; padding: 14px; border-radius: 20px; background: var(--card); font-size: 13px; }
+#career main.eq-on :is(.eq-list, .eq-grid) { flex: 0 0 auto; overflow: visible; }
+#career main.eq-on .eq-tabs button { min-height: 40px !important; font-size: 13px; }
+/* 상점 */
+#career:not(.title-on) main[data-v="shop"] { grid-auto-rows: max-content; }
+#career:not(.title-on) main[data-v="shop"] > * { grid-column: 1 / -1; }
+#career .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#career main .sp-grid button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 12px 8px; gap: 4px; border-radius: 20px; background: var(--card); }
+#career .sp-grid img { width: 72px; height: 72px; }
+#career .sp-grid small { display: block; color: var(--mute); font-size: 11px; }
+#career .sp-price { padding: 4px 14px; border-radius: 99px; background: var(--neon); color: #0a0e14; font-style: normal; font-weight: 700; }
+#career .sp-grid .poor .sp-price { background: var(--soft); color: var(--mute); }
+#career .th-short { flex-wrap: wrap; }
+#career.fm .th-short button { min-width: 30%; }
+#career.fm main:is([data-v="mgrow"], [data-v="market"], [data-v="club"])::before { aspect-ratio: 4 / 1; }
+#career .sp-grid img, #career .eq-item img, #career .eq-slot img, #career .fm-items img { border-radius: 14px; background: #3a4663; }
+#career main .seg { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 6px; }

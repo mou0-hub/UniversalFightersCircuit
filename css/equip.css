@@ -36,3 +36,4 @@
 #career .eq-grid.eq-cos{display:flex;flex-direction:column;gap:4px;font-size:12px}.eq-cos h4{margin:6px 0 0}.cos-row{display:flex;flex-wrap:wrap;gap:6px}
 #career .cos-row button{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:10px;font-size:12px}.cos-row i{width:14px;height:14px;border:1px solid #fff8;border-radius:50%}
 .p4{top:30%}
+#career .eq-tabs{gap:3px}#career .eq .eq-tabs button{min-height:30px!important;padding:2px 4px;font-size:11px}

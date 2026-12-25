@@ -41,7 +41,7 @@ const eqSim0=simMatch;simMatch=m=>withGear(()=>eqSim0(m));
 const eqPlay0=playCareerMatch;playCareerMatch=()=>C?withGear(eqPlay0):eqPlay0();
 // 경기 화면 외형 (rig.js에서 호출)
 const gearOf=p=>C&&p.team>0&&p.pid&&(C.mode==='manager'||p.pid===C.me)?worn(C.players.find(q=>q.pid===p.pid)):{};
-function gearSkin(p){const e=gearOf(p),K={...p.skin};if(e.top)K.shirt=eqCol(e.top);if(e.bottom)K.pants=eqCol(e.bottom);if(e.shoe)K.shoe=eqCol(e.shoe);if(e.claw)K.stick=eqCol(e.claw);return K}
+function gearSkin(p){const e=gearOf(p),K={...p.skin};if(e.shoe)K.shoe=eqCol(e.shoe);if(e.claw)K.stick=eqCol(e.claw);return K}
 function gearParts(p,add,v){const e=gearOf(p),up=(a,d)=>[a[0],a[1],a[2]+d];
  if(e.head)add(up(v('head'),.12),up(v('head'),.24),.46,.46,eqCol(e.head));
  for(const s of[1,-1]){if(e.glove)add(v('ha'+s),up(v('ha'+s),.1),.2,.2,eqCol(e.glove));if(e.top?.g>=2)add(v('sh'+s),up(v('sh'+s),.12),.28,.28,EQ.grade[e.top.g][1])}
@@ -70,7 +70,6 @@ function draw3d(cv,boxes,yaw,scale,cz){const g=cv.getContext('2d'),c=Math.cos(ya
  g.clearRect(0,0,cv.width,cv.height);for(const[,p,f]of faces.sort((a,b)=>a[0]-b[0])){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=g.strokeStyle=f;g.fill();g.stroke()}}
 const icons={},iconOf=it=>icons[it.s+it.g+it.shop]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
  const base=model({},null),full=model({[it.s]:it},null),key=new Set(base.map(String)),own=full.filter(b=>!key.has(String(b)));
- if(it.s==='claw'){draw3d(cv,CLAWS['블레이드'].slice(1).map(([a0,a1,,,w,h,col],n)=>[0,0,-a1,[[0,w*.7,h*.6],[a1-a0,w*.7,h*.6]],n===0||col==='stick'?eqCol(it):col,8]),.35,62,-.57);return cv.toDataURL()}
  const z=own.map(b=>b[2]),mid=(Math.max(...z)+Math.min(...z))/2;draw3d(cv,own,.6,{head:95,top:65,bottom:75,glove:58,claw:65,shoe:80}[it.s],mid);return cv.toDataURL()})();
 // ── 화면
 let eqPid=null,eqTab='inv',eqFil='all',yaw=.5,spin=0;

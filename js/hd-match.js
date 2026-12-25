@@ -29,7 +29,7 @@ drawPlayer=function(){
  loft(hip,chest,[[-.14,.24,.16],[.08,.26,.175]],K.pants);
  loft(hip,chest,[[.08,.27,.18],[.15,.27,.18]],'#20222b');
  loft(hip,chest,[[.15,.25*B_.waist,.17*B_.waist],[.45,.26*B_.waist,.175],[.9,.37*B_.chest,.21*B_.chest],[1.12,.35*B_.sh,.19],[1.27,.16,.12]],K.shirt);
- if(e.top){const c=va(va(hip,sub(chest,hip),.9),front,.21*gw);ball(c,.08,.03,.09,grade('top'),up,6)}
+
  // 머리와 얼굴
  const face_=va(head,up,.06),side=unit(cross(up,front)),at=(f,s,u)=>va(va(va(face_,front,f),side,s),up,u);
  tube(va(chest,up,.08),va(head,up,-.1),.09,.085,K.skin,6);
@@ -39,7 +39,7 @@ drawPlayer=function(){
  for(const s of[-1,1])ball(at(0,s*.215*gw,0),.035,.045,.055,K.skin,up,5);
  const style=lookPlayer(p)?.look?.hair??(B_.female?'tail':'short');
  if(e.head){const c=eqCol(e.head);loft(va(face_,up,.04),va(face_,up,.27),[[0,.245,.238],[.5,.232,.225],[.85,.16,.155],[1,.05,.05]],c,10);
-  for(const s of[-1,1])ball(at(-.02,s*.215*gw,-.01),.06,.04,.09,c,up,6);loft(va(face_,up,.15),va(face_,up,.175),[[0,.24,.232],[1,.228,.22]],grade('head'),10)}
+  for(const s of[-1,1])ball(at(-.02,s*.215*gw,-.01),.06,.04,.09,c,up,8)}
  else if(style!=='buzz')loft(va(va(face_,front,-.02),up,.09),va(va(face_,front,-.03),up,.27),[[0,.235,.22],[.55,.2,.19],[1,.09,.09]],K.hair,10);
  if(style==='tail')tube(at(-.2,0,.06),at(-.34,0,-.3),.085,.03,K.hair,6);if(style==='long')tube(at(-.14,0,.06),at(-.18,0,-.34),.2,.13,K.hair,8);
  // 팔다리
@@ -47,13 +47,13 @@ drawPlayer=function(){
   const sh=v('sh'+s),el=v('el'+s),ha=v('ha'+s),kn=v('kn'+s),ft=v('ft'+s);
   ball(sh,.125,.125,.12,K.shirt);tube(sh,el,.11*B_.arm,.085*B_.arm,K.shirt);tube(el,ha,.088*B_.arm,.062*B_.arm,K.skin);
   ball(ha,.082,.09,.09,K.skin);
-  if(e.claw&&s===p.hd){tube(va(el,sub(ha,el),.2),va(el,sub(ha,el),1.1),.14,.12,eqCol(e.claw));tube(va(el,sub(ha,el),.82),va(el,sub(ha,el),.9),.135,.135,grade('claw'))}
-  if(e.top){ball(va(sh,[0,0,.05]),.17,.17,.11,eqCol(e.top));ball(va(sh,[0,0,.13]),.11,.11,.035,grade('top'))}
+  if(e.claw&&s===p.hd){tube(va(el,sub(ha,el),.2),va(el,sub(ha,el),1.1),.118,.1,eqCol(e.claw));tube(va(el,sub(ha,el),.82),va(el,sub(ha,el),.9),.128,.128,'#101114')}
+  if(e.top){loft(va(sh,[0,0,.02]),va(sh,[0,0,.115]),[[0,.125*B_.arm,.125*B_.arm],[.6,.112,.112],[1,.05,.05]],eqCol(e.top),12);loft(va(sh,[0,0,.012]),va(sh,[0,0,.028]),[[0,.129*B_.arm,.129*B_.arm],[1,.129*B_.arm,.129*B_.arm]],'#d5d8de',12);}
   tube(hip.map((x,i)=>x+left[i]*s*.14*gw),kn,.14*B_.thigh,.103*B_.thigh,K.pants);tube(kn,ft,.106*B_.calf,.072*B_.calf,K.pants);
-  if(e.bottom){tube(va(kn,[0,0,.12]),va(kn,[0,0,-.12]),.125*B_.calf,.115*B_.calf,eqCol(e.bottom));ball(va(kn,fwd,.09*gw),.07,.05,.085,grade('bottom'))}
+  if(e.bottom){tube(va(kn,[0,0,.1]),va(kn,[0,0,-.1]),.118*B_.calf,.11*B_.calf,eqCol(e.bottom));ball(va(kn,fwd,.075*gw),.06,.04,.07,'#3a3f47')}
   const toe=va(va(ft,fwd,.2),[0,0,-.02]),heel=va(va(ft,fwd,-.11),[0,0,0]);
   loft(heel,toe,[[0,.095,.09],[.4,.12,.11],[.8,.115,.075],[1,.07,.04]],K.shoe,N);
-  loft(va(heel,[0,0,-.08]),va(toe,[0,0,-.06]),[[0,.115,.025],[.6,.13,.025],[1,.08,.02]],e.shoe?grade('shoe'):'#e9edf5',6);
+  loft(va(heel,[0,0,-.08]),va(toe,[0,0,-.06]),[[0,.115,.025],[.6,.13,.025],[1,.08,.02]],'#e2e4e8',6);
  }
  // 팔뚝 장착 클로: 손목 보호대와 날
  const el=v('el'+p.hd),ha=v('ha'+p.hd),u=unit(sub(ha,el)),len=W[p.g]+.2,flat=Math.hypot(u[0],u[1])||1,side2=[-u[1]/flat,u[0]/flat,0];
@@ -62,10 +62,10 @@ drawPlayer=function(){
  tube(va(el,sub(ha,el),.45),va(el,sub(ha,el),.6),.14,.14,K.stick);
  // 채 모양은 claws.js 데이터를 그대로 그린다. 장비가 있으면 끝부분이 등급 색
  const shape=CLAWS[p.claw]??CLAWS['블레이드'];
- shape.forEach(([a0,a1,side,up_,w,h,col],n)=>loft(va(tip(Math.max(0,a0),side),[0,0,up_]),va(tip(a1,side),[0,0,up_]),[[0,w/2,h/2],[1,w/2,h/2]],e.claw&&n===shape.length-1?grade('claw'):K[col]??col,8));
+ shape.forEach(([a0,a1,side,up_,w,h,col],n)=>loft(va(tip(Math.max(0,a0),side),[0,0,up_]),va(tip(a1,side),[0,0,up_]),[[0,w/2,h/2],[1,w/2,h/2]],e.claw&&n===shape.length-1?'#b8bec7':K[col]??col,8));
  faces.sort((a,b_)=>b_[0]-a[0]);
- g.lineWidth=.8;for(const[,q,col]of faces){path(q,true);g.fillStyle=g.strokeStyle=col;g.fill();g.stroke()}
- const top=Math.max(0,...Object.values(e).map(i=>i.g));if(top>=3)line(ring(p.x,p.y,.04,.7+Math.sin(time*5)*.06),EQ.grade[top][1],3,true);
+ g.lineWidth=.6;g.lineJoin='round';for(const[,q,col]of faces){path(q,true);g.fillStyle=g.strokeStyle=col;g.fill();g.stroke()}
+
 };
 // 머리 위 이름: 우리 팀 빨강, 상대 파랑, 조작 선수 노랑
 function nameTags(){
