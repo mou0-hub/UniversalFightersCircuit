@@ -1,21 +1,21 @@
 // 스토브리그: 시즌 결산 → 재계약 → 이적시장 3주 → 개막 준비. mgr-ux.js 다음에 불러옵니다
 const STOVE={weeks:3,raise:1.1,benched:1.2,benchApps:7,unhappy:45,discount:.9,loyal:75,aiSign:3,steps:['시즌 결산','재계약','이적시장','개막 준비']};
-{const base=endSeason;endSeason=function(){
- if(C?.mode!=='manager')return base();
- const mine=squad(C.my),rank=standings().findIndex(x=>x.id===C.my)+1,champ=C.clubs[standings()[0].id].name,season=C.season;
- const info=mine.map(q=>({pid:q.pid,name:q.name,apps:q.apps,goals:q.goals,up:q.up??0,exp:q.years<=1}));
- for(const q of mine)if(q.years<=1)q.years=2; // 결정 전까지는 팀에 남는다
- base();
+seasonStep('stove',kept=>{
+ if(!kept)return;const{mine,rank,champ,season,info}=kept;
  const left=squad(C.my),has=id=>left.find(q=>q.pid===id);
  for(const i of info)if(i.exp&&has(i.pid))has(i.pid).years=0;
  C.departed=[];C.prep=false;
  C.stove={step:0,week:1,log:[],apps:Object.fromEntries(info.map(i=>[i.pid,i.apps])),
   report:{goal:C.goal?.season===season?C.goal.rank:4,season,rank,champ,money:Math.round(C.clubs[C.my].money),retired:info.filter(i=>!has(i.pid)).map(i=>i.name),
    scorers:[...info].sort((a,b)=>b.goals-a.goals).slice(0,3).filter(i=>i.goals),grown:[...info].sort((a,b)=>b.up-a.up).slice(0,3).filter(i=>i.up)}};
- mtab='mhome';fmTab.mhome=0;
-}}
+ mtab='mhome';fmTab.mhome=0},
+ ()=>{if(C?.mode!=='manager')return;
+ const mine=squad(C.my),rank=standings().findIndex(x=>x.id===C.my)+1,champ=C.clubs[standings()[0].id].name,season=C.season;
+ const info=mine.map(q=>({pid:q.pid,name:q.name,apps:q.apps,goals:q.goals,up:q.up??0,exp:q.years<=1}));
+ for(const q of mine)if(q.years<=1)q.years=2; // 결정 전까지는 팀에 남는다;
+ return{mine,rank,champ,season,info}});
 // 스토브리그 중에는 경기를 진행할 수 없다
-{const r=playRound;playRound=m=>C?.stove?false:r(m);const w=watchMatch;watchMatch=()=>C?.stove?toast('스토브리그를 먼저 마쳐 주세요'):w()}
+{watchMatch=layer('watchMatch','stove',watchMatch,w=>()=>C?.stove?toast('스토브리그를 먼저 마쳐 주세요'):w())}
 const pending=()=>squad(C.my).filter(q=>q.years<=0);
 // 요구 주급: 기본 인상분, 출전이 적었으면 더 요구. 사기가 낮으면 거절
 function demand(q){const benched=(C.stove.apps[q.pid]??0)<STOVE.benchApps,no=(q.morale??70)<STOVE.unhappy;
@@ -69,7 +69,7 @@ function stoveHome(){
   box('주전 후보',rows([...list].sort((a,b)=>ovr(b)-ovr(a)).slice(0,5),q=>`<p><b>${esc(q.name)}</b> ${ovr(q)} · 계약 ${q.years}년</p>`));
   foot.append(btn_('영입 더 하기',()=>{mtab='market';render()}),btn_(`${C.season}시즌 시작`,nextStep,'hot'))}
 }
-{const base=render;render=function(){base();main.classList.remove('st-main');if(!(appScreen==='manager'&&C?.stove))return;
+renderStep('stove',()=>{main.classList.remove('st-main');if(!(appScreen==='manager'&&C?.stove))return;
  if(mtab==='mhome')stoveHome();
- else main.prepend(btn_(`‹ 스토브리그로 돌아가기 (${STOVE.steps[C.stove.step]})`,()=>{mtab='mhome';render()},'st-back'))}}
+ else main.prepend(btn_(`‹ 스토브리그로 돌아가기 (${STOVE.steps[C.stove.step]})`,()=>{mtab='mhome';render()},'st-back'))});
 render();

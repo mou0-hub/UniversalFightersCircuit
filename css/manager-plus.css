@@ -14,3 +14,7 @@
 #touchline h4{margin:10px 0 4px;font-size:12px;opacity:.8}#touchline p{display:flex;flex-wrap:wrap;gap:6px}
 #touchline .grip{position:absolute;right:100%;top:40%;width:30px;min-height:76px;padding:4px;border-radius:12px 0 0 12px;background:#0f1b33cc;color:#fff}
 .spectate #menu label,.spectate #menu label+button:not(:last-child){display:none}
+.tk{width:74px}
+.tk u{color:var(--ink);font-size:10px;font-weight:700;text-decoration:none;white-space:nowrap}
+.turf .tk.keeper{border:2px solid #ffb100}
+.sq-role b{color:#c8ff2e}

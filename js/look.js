@@ -80,11 +80,10 @@ function cosView(box,q,shop){
    d.append(B(`${swatch}${c[2]}${shop?`<small>◆ ${price(c[3])}</small>`:''}`,()=>{if(!shop)return wear(q,c);if(!spend(price(c[3])))return;(C.cos??=[]).push(c[0]);wear(q,c);toast(c[2]+' 구매')},q.look?.[kind+'Id']===c[0]?'on':''))}
   box.append(el(`<h4>${title}</h4>`),d)}
  if(!box.children.length)box.append(el('<p>모든 상품을 보유했습니다</p>'))}
-{const base=render;render=()=>{
- // 없어진 장갑 부위는 채로 옮긴다
- if(C?.inv?.some(i=>i.s==='glove')){for(const i of C.inv)if(i.s==='glove')i.s='claw';for(const q of C.players)delete q.eq?.glove;save()}
- base();const tabs_=main.querySelector('.eq-tabs');if(!tabs_)return;
+renderStep('look',()=>{const tabs_=main.querySelector('.eq-tabs');if(!tabs_)return;
  const q=C.players.find(p=>p.pid===eqPid);if(!q)return;
  for(const[k,t]of[['cshop','꾸미기 샵'],['cbag','꾸미기 가방']])tabs_.append(B(t,()=>eqTab=k,eqTab===k?'on':''));
  if(eqTab==='cshop'||eqTab==='cbag'){for(const b of tabs_.children)b.classList.toggle('on',b.textContent===(eqTab==='cshop'?'꾸미기 샵':'꾸미기 가방'));cosView(main.querySelector('.eq-side').lastChild,q,eqTab==='cshop')}
- main.querySelector('.eq-stats h4')?.after(el(`<p class="eq-body">${isFemale(q)?'여성':'남성'} · ${q.ht}cm · ${q.wt}kg<br><b>${bodyOf(q).name}</b></p>`))}}
+ main.querySelector('.eq-stats h4')?.after(el(`<p class="eq-body">${isFemale(q)?'여성':'남성'} · ${q.ht}cm · ${q.wt}kg<br><b>${bodyOf(q).name}</b></p>`))},
+ ()=>{// 없어진 장갑 부위는 채로 옮긴다
+ if(C?.inv?.some(i=>i.s==='glove')){for(const i of C.inv)if(i.s==='glove')i.s='claw';for(const q of C.players)delete q.eq?.glove;save()}});

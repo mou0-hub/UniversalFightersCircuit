@@ -15,10 +15,10 @@ const eqName=it=>(it.shop!=null?EQ.shop[it.shop][1]:`${typeOf(it)} ${EQ.grade[it
 // 포지션, 자동 장착, 능력치 비교
 function roleOf(q){
  if(C.mode!=='manager'){const i=q.pos??0;return[CD.pos[i],['공격','미들','미들','수비'][i]]}
- if(q.gk)return['GK 키퍼','수비'];
- const i=slots(lineup(C.my)).indexOf(q);
+ const L=lineup(C.my);if(L.gk===q)return['GK 선발','수비'];
+ const i=slots(L).indexOf(q);
  if(i>=0){const[x]=C.spots[i];return[posName(C.spots[i])+' 선발',x>.2?'공격':x<-.2?'수비':'미들']}
- return['벤치 · '+q.tend,['파이터','허슬러'].includes(q.tend)?'수비':['커맨더','드리블러'].includes(q.tend)?'미들':'공격']}
+ return['벤치',['파이터','허슬러'].includes(q.tend)?'수비':['커맨더','드리블러'].includes(q.tend)?'미들':'공격']}
 function autoEquip(q){
  const t=roleOf(q)[1],score=it=>Object.entries(eqMod(it)).reduce((a,[n,v])=>a+v*(TYPES[t].includes(n)?1.5:1),0);
  for(const s in EQ.slots){const best=C.inv.filter(i=>i.s===s&&[undefined,q].includes(owner_(i))).sort((a,b)=>score(b)-score(a))[0];if(best)(q.eq??={})[s]=best.uid}
@@ -26,7 +26,7 @@ function autoEquip(q){
 function statCol(q){
  const after=boosted(q),box=el('<div class="eq-stats"></div>'),acts=el('<div class="eq-acts"></div>');
  acts.append(B('⚡ 자동 장착',()=>autoEquip(q)),B('모두 해제',()=>{q.eq={};save();toast('모두 해제했습니다')}));
- box.append(acts,el(`<h4>${roleOf(q)[0]}</h4>`),el(`<p class="eq-ovr">종합 ${ovr(q)} → <b>${ovr({...q,stat:after})}</b></p>`),
+ box.append(acts,el(`<h4>${roleOf(q)[0]} · ${q.tend}</h4>`),el(`<p class="eq-ovr">종합 ${ovr(q)} → <b>${ovr({...q,stat:after})}</b></p>`),
   el(`<div class="eq-list"><p><span>능력치</span><span>기본</span><span>장착</span></p>${Object.keys(stat).map(n=>{const a=q.stat[n]??70,d=after[n]-a;return`<p class="${d?'up':''}"><span>${n}</span><span>${a}</span><span>${after[n]}${d?`<small>+${d}</small>`:''}</span></p>`}).join('')}</div>`));
  return box}
 const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#555b66','#2f4a42','#24395c','#2b2b30','#16141c'][it.g];
@@ -37,8 +37,8 @@ function bonus(q){const w=Object.values(worn(q)),b={};for(const it of w)for(cons
 const boosted=q=>{const{b}=bonus(q);return Object.fromEntries(Object.keys(stat).map(n=>[n,Math.min(110,(q.stat[n]??70)+(b[n]??0))]))};
 // 경기와 모의 경기에만 장비 능력치를 얹고, 끝나면 원래 값으로 돌린다
 function withGear(fn){const keep=squad(C.my).filter(q=>q.eq&&(C.mode==='manager'||q.pid===C.me)).map(q=>[q,q.stat]);for(const[q]of keep)q.stat=boosted(q);try{return fn()}finally{for(const[q,s]of keep)q.stat=s}}
-const eqSim0=simMatch;simMatch=m=>withGear(()=>eqSim0(m));
-const eqPlay0=playCareerMatch;playCareerMatch=()=>C?withGear(eqPlay0):eqPlay0();
+simMatch=layer('simMatch','equip',simMatch,eqSim0=>m=>withGear(()=>eqSim0(m)));
+playCareerMatch=layer('playCareerMatch','equip',playCareerMatch,eqPlay0=>()=>C?withGear(eqPlay0):eqPlay0());
 // 경기 화면 외형 (rig.js에서 호출)
 const gearOf=p=>C&&p.team>0&&p.pid&&(C.mode==='manager'||p.pid===C.me)?worn(C.players.find(q=>q.pid===p.pid)):{};
 function gearSkin(p){const e=gearOf(p),K={...p.skin};if(e.shoe)K.shoe=eqCol(e.shoe);if(e.claw)K.stick=eqCol(e.claw);return K}
@@ -91,9 +91,9 @@ function pulls(n){if(!spend(price(EQ.pull*(n>1?9:1))))return;const got=Array.fro
  pop(`<h3>획득 장비</h3><div class="eq-reveal">${got.map((it,i)=>`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]};--d:${i*.12}s">${card_(it)}</div>`).join('')}</div>`,[]);buzz(60)}
 function statsPop(q){const{b,set,rare}=bonus(q),after={...q,stat:boosted(q)};
  pop(`<h3>${esc(q.name)} 장비 능력치</h3><p>종합 ${ovr(q)} → <b>${ovr(after)}</b></p><p>희귀 이상 ${rare}개 · 세트 효과 ${set?'전 능력치 +'+set:'없음'} (4개 +2, 6개 +4)</p>${Object.keys(stat).filter(n=>b[n]).map(n=>`<p class="eq-row">${n}<span>${q.stat[n]??70}</span><b>+${b[n]}</b></p>`).join('')||'<p>장착한 장비가 없습니다</p>'}`,[])}
-function eqDrag(n,q,it){n.onpointerdown=e=>{const x=e.clientX,y=e.clientY;let gh;n.setPointerCapture(e.pointerId);const zone=$$=>document.querySelector('.eq-stage').classList.toggle('aim',$$);
- n.onpointermove=ev=>{if(!gh){if(Math.hypot(ev.clientX-x,ev.clientY-y)<8)return;gh=el(`<img class="eq-ghost" src="${iconOf(it)}">`);root.append(gh);zone(true);document.querySelector(`[data-slot=${it.s}]`).classList.add('target')}gh.style.left=ev.clientX+'px';gh.style.top=ev.clientY+'px'};
- n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;const moved=gh;gh?.remove();if(ev.type!=='pointerup'){if(moved)render();return}if(!moved)return itemPop(q,it);zone(false);
+function eqDrag(n,q,it){let dragged=false;n.onclick=()=>{if(!dragged)itemPop(q,it)};n.onpointerdown=e=>{dragged=false;const x=e.clientX,y=e.clientY;let gh;n.setPointerCapture(e.pointerId);const zone=$$=>document.querySelector('.eq-stage').classList.toggle('aim',$$);
+ n.onpointermove=ev=>{if(!gh){if(Math.hypot(ev.clientX-x,ev.clientY-y)<8)return;dragged=true;gh=el(`<img class="eq-ghost" src="${iconOf(it)}">`);root.append(gh);zone(true);document.querySelector(`[data-slot=${it.s}]`).classList.add('target')}gh.style.left=ev.clientX+'px';gh.style.top=ev.clientY+'px'};
+ n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;const moved=gh;gh?.remove();if(ev.type!=='pointerup'){if(moved)render();return}if(!moved)return;zone(false);
   if(document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.eq-stage'))equip(q,it);else render()}}}
 function eqView(){
  const list=C.mode==='manager'?squad(C.my):[mine()],q=list.find(p=>p.pid===eqPid)??list[0],e=worn(q);eqPid=q.pid;C.inv??=[];
@@ -118,7 +118,7 @@ function eqView(){
 CD.gear.splice(1);
 const styleView=VIEW.gear;let styling=false;
 VIEW.gear=()=>{const t=el('<div class="eq-bar"></div>');for(const[v,n]of[[false,'장비'],[true,'꾸미기']])t.append(B(n,()=>styling=v,styling===v?'on':''));if(styling){styleView();main.prepend(t)}else{main.append(t);eqView()}};MVIEW.players=eqView;
-const renderEq0=render;
-render=function(){const sc=main.querySelector('.eq-grid')?.scrollTop??0,sl=main.querySelector('.eq-list')?.scrollTop??0;renderEq0();const g_=main.querySelector('.eq-grid');if(g_)g_.scrollTop=sc;const l_=main.querySelector('.eq-list');if(l_)l_.scrollTop=sl;
+renderStep('equip',({sc,sl})=>{const g_=main.querySelector('.eq-grid');if(g_)g_.scrollTop=sc;const l_=main.querySelector('.eq-list');if(l_)l_.scrollTop=sl;
  main.classList.toggle('eq-on',!!g_||!!main.querySelector('.eq'));
- if(appScreen==='manager'&&C&&nav.children.length)nav.append(B('선수',()=>{mtab='players';note=''},mtab==='players'?'on':''))};
+ if(appScreen==='manager'&&C&&nav.children.length)nav.append(B('선수',()=>{mtab='players';note=''},mtab==='players'?'on':''))},
+ ()=>{const sc=main.querySelector('.eq-grid')?.scrollTop??0,sl=main.querySelector('.eq-list')?.scrollTop??0;return{sc,sl}});

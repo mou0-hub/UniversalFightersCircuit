@@ -131,3 +131,25 @@ body.playing.spectate #top > #cam { display: none; }
 #career.fm main:is([data-v="mgrow"], [data-v="market"], [data-v="club"])::before { aspect-ratio: 4 / 1; }
 #career .sp-grid img, #career .eq-item img, #career .eq-slot img, #career .fm-items img { border-radius: 14px; background: #3a4663; }
 #career main .seg { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 6px; }
+/* 선수 관리: 목록은 자체 스크롤 */
+#career main.eq-on .eq-grid, #career main .fm-items { max-height: min(42vh, 360px); overflow-y: auto; overscroll-behavior: contain; }
+#career main.eq-on .eq-grid { display: grid; grid-auto-rows: min-content; padding: 8px; border: 1px solid var(--line); border-radius: 16px; }
+#career main.eq-on .eq-grid.eq-skill, #career main.eq-on .eq-grid.eq-cos { display: flex; flex-direction: column; }
+#career main.eq-on .eq-stats { padding: 8px; }
+.gx-cats { display: flex; margin: 0 0 8px; gap: 6px; overflow-x: auto; }
+#career main .gx-cats button { flex: 0 0 auto; width: auto; min-height: 34px; margin: 0; padding: 4px 12px; border-radius: 99px; font-size: 12px; }
+#career main .gx-cats small { display: inline; margin-left: 2px; }
+.gx-info { position: absolute; top: 8px; right: 8px; left: 8px; display: flex; align-items: center; padding: 8px 12px; gap: 10px; border-radius: 14px; background: #0a0e14cc; pointer-events: none; }
+.gx-info b { display: block; font: 400 20px var(--head); }
+.gx-info small { color: var(--mute); }
+.gx-ovr { font: 600 40px/1 var(--num); color: var(--neon); }
+#career main.eq-on .eq-stage .gx-zoom { position: absolute; right: 10px; bottom: 10px; width: 52px; height: 52px; min-height: 0; padding: 0; border: 2px solid var(--neon); border-radius: 50%; background: #141b26; font-size: 22px; cursor: pointer; }
+#career main.eq-on :is(.p0, .p3) { top: 19%; }
+#career main.eq-on :is(.p1, .p4) { top: 40%; }
+#career main.eq-on :is(.p2, .p5) { top: 61%; }
+.sheet .eq-stats { width: 100%; }
+.sheet .eq-list p { display: grid; grid-template-columns: 1fr 40px 60px; margin: 0; padding: 4px; border-bottom: 1px solid var(--line); }
+.sheet .eq-list p.up span:last-child { color: var(--neon); }
+#career .sp-grid img, #career .eq-item img, #career .fm-items img { background: #65738f; }
+.gx-info .gx-ovr { padding: 0 10px; border-radius: 10px; font: 600 40px/1.1 var(--num); }
+.sheet .fm-legend { display: flex; flex-wrap: wrap; gap: 4px; }

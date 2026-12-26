@@ -86,14 +86,14 @@ function aiArcade(q){
  const eager=st(q,'적극성')+TUNE.role[q.tend].press*.4,odds=attack(q,6,'dash')/(attack(q,6,'dash')+guard(h,speedOf(h)));
  if(odds*eager>.45){q.aiCool=time+A.ai.cd/eager;launch(q,d<1.8?'tackle':'dash')}
 }
-{const bot0=bot;bot=q=>{bot0(q);aiArcade(q)};
- const actors0=actors;actors=dt=>{actors0(dt);arcadeStep(dt)};
- const kick0=kickoff;kickoff=t=>{kick0(t);fx=[];for(const q of players)Object.assign(q,{kx:0,ky:0,z:0,vz:0,dash:null,chg:null,brace:0,cool:0,rig:null})};
+{bot=layer('bot','arcade',bot,bot0=>q=>{bot0(q);aiArcade(q)});
+ actors=layer('actors','arcade',actors,actors0=>dt=>{actors0(dt);arcadeStep(dt)});
+ kickoff=layer('kickoff','arcade',kickoff,kick0=>t=>{kick0(t);fx=[];for(const q of players)Object.assign(q,{kx:0,ky:0,z:0,vz:0,dash:null,chg:null,brace:0,cool:0,rig:null})});
  const key0=onkeydown;onkeydown=e=>{const k=code(e);
   if(['v','b','g'].includes(k)){if(!e.repeat&&!paused&&!spectating){keys[k]=1;if(k=='v')launch(ctl,'dash');if(k=='g')launch(ctl,'tackle')}return}key0(e)};
- const draw0=draw;draw=()=>{draw0();fx=fx.filter(e=>time-e.t<e.life&&time>=e.t);
+ draw=layer('draw','arcade',draw,draw0=>()=>{draw0();fx=fx.filter(e=>time-e.t<e.life&&time>=e.t);
   for(const e of fx){const age=time-e.t,k=age/e.life;
    if(e.ring){line(ring(e.x,e.y,e.z,.3+k*2*e.ring),`rgba(255,255,255,${1-k})`,6*(1-k)+1,true);continue}
    if(e.word){const c=cam([e.x,e.y,e.z+k*.6]);if(c[2]<.5)continue;const [x,y]=scr(c);g.font=`${26+8*Math.max(0,1-k*5)}px 'Do Hyeon',sans-serif`;g.textAlign='center';g.lineWidth=5;g.strokeStyle='#0f1b33';g.strokeText(e.word,x,y);g.fillStyle='#ffb100';g.fillText(e.word,x,y);continue}
    dotAt([e.x+e.vx*age,e.y+e.vy*age,Math.max(.03,e.z+e.vz*age-4.9*age*age)],.07*(1-k),'#fff')}
- }}
+ })}

@@ -24,11 +24,9 @@ aiWeek=function(){
   Object.assign(best,{club:c.id,wage:wageAsk(best,c.id),years:rint(1,3)});
   log.push(`${c.name} (${styleName(c.id)}) ← ${best.name} ${ovr(best)}`);news(`${c.name}, ${best.name} 영입`)}
  return log};
-const styleMatch=playCareerMatch;
-playCareerMatch=function(){const ok=styleMatch();
+playCareerMatch=layer('playCareerMatch','club-style',playCareerMatch,styleMatch=>function(){const ok=styleMatch();
  if(ok&&C.mode==='manager'){const m=nextMatch(),id=m.h===C.my?m.a:m.h,s=styleOf(id);coach.form[1]=s.form;coach.tactic[1]=s.tactic;say(`상대는 ${styleName(id)}: ${s.tactic}, ${s.form}`)}
- return ok};
-const styleCal=MVIEW.cal;
-MVIEW.cal=()=>{styleCal();if(fmTab.cal!==1)return;const m=nextMatch(),id=m.h===C.my?m.a:m.h,s=styleOf(id);
+ return ok});
+MVIEW.cal=layer('MVIEW.cal','club-style',MVIEW.cal,styleCal=>()=>{styleCal();if(fmTab.cal!==1)return;const m=nextMatch(),id=m.h===C.my?m.a:m.h,s=styleOf(id);
  card(`상대 성향: ${styleName(id)}`,`<p>${s.desc}</p><p>${s.tactic} · ${s.form} · 선호 ${s.want.join(', ')}</p>`);
- card('리그 구단 성향',C.clubs.filter(c=>c.id!==C.my).map(c=>`<p><b>${c.name}</b> ${styleName(c.id)}</p>`).join(''))};
+ card('리그 구단 성향',C.clubs.filter(c=>c.id!==C.my).map(c=>`<p><b>${c.name}</b> ${styleName(c.id)}</p>`).join(''))});

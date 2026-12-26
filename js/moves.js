@@ -76,8 +76,7 @@ function wrestleStep(){
  }
 }
 // 동작: 전신을 숙이고 젖히고, 팔다리를 기술마다 다르게
-const movePose=pose3;
-pose3=q=>{
+pose3=layer('pose3','moves',pose3,movePose=>q=>{
  const P=movePose(q),w=q.wr,A_=q.anim;
  if(w){const k=(time-w.t0)/w.dur,arm=(s,v)=>{P['ha'+s]=v;P['el'+s]=v.map((x,i)=>(x+P['sh'+s][i])/2)};
   for(const s of[1,-1]){
@@ -99,7 +98,7 @@ pose3=q=>{
  else if(N==='바디 페인트'){lean(0,s*.75);P['ft'+s]=[0,s*(.25+.6*up),.1];P['ha'+-s]=[0,-s*.9,1.3]}
  else if(N==='뒤로 당기기'||N==='크루이프 턴'){lean(-.5,0);P['ft'+s]=[.8*up-.2,-s*.25,.15+.5*up];P['ha'+-s]=[-.3,-s*.8,1.4]}
  else{const sw=Math.sin(k*Math.PI*3);lean(.3,.45*sw);P['ha'+q.hd]=[.75,.7*sw,.45];P['el'+q.hd]=[.45,.4*sw+q.hd*.2,.9]}
- return P};
+ return P});
 // 조작: F + 방향 (앞 →, 뒤 ←, 위 ↑, 아래 ↓). 방향 없이 누르면 앞
 const dirKey=()=>Math.hypot(stick.x,stick.y)>.4?(Math.abs(stick.x)>=Math.abs(stick.y)?(stick.x>0?'→':'←'):(stick.y>0?'↑':'↓')):keys.arrowup?'↑':keys.arrowdown?'↓':keys.arrowleft?'←':'→';
 skill=q=>{const name=(q.moveSet??TUNE.slots)[dirKey()],m=TUNE.moves.find(m=>m.name===name);
@@ -107,14 +106,14 @@ skill=q=>{const name=(q.moveSet??TUNE.slots)[dirKey()],m=TUNE.moves.find(m=>m.na
  if(m)perform(q,m,stick.y<0||keys.arrowdown?-q.hd:q.hd)};
 {const down=onkeydown;onkeydown=e=>{if(code(e)!=='f')return down(e);if(!e.repeat&&!paused&&!spectating){keys.f=1;skill(ctl)}}}
 // AI: 조건이 맞는 기술만, 성공 가능성을 판단해 가끔 쓴다. 판단이 낮으면 무리하게 시도
-{const b0=bot;bot=function(q){b0(q);const h=holder;if(!h||h.team===q.team||q.wrCd>time||rnd()>W.dt*1.2*st(q,'적극성'))return;
+{bot=layer('bot','moves',bot,b0=>function(q){b0(q);const h=holder;if(!h||h.team===q.team||q.wrCd>time||rnd()>W.dt*1.2*st(q,'적극성'))return;
  const list=Object.keys(WRESTLE).filter(n=>(q.moveSet?Object.values(q.moveSet).includes(n):WRESTLE[n].g<=(q.sm??3))&&!blocked(q,h,RULES[n])&&targetOf(q,RULES[n])===h&&(q.sta??1)>RULES[n].cost+.25*st(q,'판단'));
- if(list.length)grapple(q,list[Math.floor(rnd()*list.length)])}}
+ if(list.length)grapple(q,list[Math.floor(rnd()*list.length)])})}
 // 등급과 설정을 경기 선수에게 적용
 function syncMoves(){if(!C)return;for(const q of players){if(q.movePid===q.pid)continue;q.movePid=q.pid;const d=C.players?.find(x=>x.pid===q.pid);if(!d)continue;
  q.sm=smOf(d);q.moveSet=d.moves?Object.fromEntries(Object.keys(TUNE.slots).map(k=>{const n=d.moves[k]??TUNE.slots[k];return[k,gradeOfMove(n)<=q.sm?n:'스텝 오버']})):null}}
-{const k0=kickoff;kickoff=t=>{for(const q of players)Object.assign(q,{movePid:null,moveSet:null,wr:null,anim:null,wrCd:0});k0(t);syncMoves()};
- const a0=actors;actors=dt=>{syncMoves();a0(dt);wrestleStep()}}
+{kickoff=layer('kickoff','moves',kickoff,k0=>t=>{for(const q of players)Object.assign(q,{movePid:null,moveSet:null,wr:null,anim:null,wrCd:0});k0(t);syncMoves()});
+ actors=layer('actors','moves',actors,a0=>dt=>{syncMoves();a0(dt);wrestleStep()})}
 function skillPanel(q,box){
  box.classList.add('eq-skill');const sm=smOf(q),mine_=q.moves??TUNE.slots,all=[...TUNE.moves.map(m=>m.name),...Object.keys(WRESTLE)];
  box.append(el(`<p>개인기 등급 <b class="stars">${'★'.repeat(sm)}${'☆'.repeat(5-sm)}</b></p>`));

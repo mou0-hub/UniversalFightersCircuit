@@ -12,14 +12,14 @@ const SHOP={
   const c=card(`${esc(q.name)} 꾸미기 · 구매하면 바로 착용`),box=el('<div></div>');c.append(box);cosView(box,q,true)}
 };
 MVIEW.shop=()=>{const names=Object.keys(SHOP);fmTab.shop??=0;
- main.append(el(`<div class="fm-sum"><span>보유 재화 <b>◆ ${Math.round(money())}</b></span></div>`));SHOP[names[fmTab.shop]]();tabs('shop',names)};
+ main.append(el(`<div class="fm-sum"><span>보유 재화 <b>◆ ${Math.round(money())}</b></span></div>`));SHOP[names[fmTab.shop]]();fmTabs('shop',names)};
 // 감독 모드 선수 화면에는 보유품만 남긴다
-const shopRender=render;
-render=function(){if(C?.mode==='manager'&&['shop','gacha','cshop'].includes(eqTab))eqTab='inv';shopRender();
+renderStep('shop',()=>{
  if(appScreen!=='manager'||!C||spectating)return;
  for(const b of main.querySelectorAll('.eq-tabs button'))if(['상점','뽑기','꾸미기 샵'].includes(b.textContent))b.remove();
  // 순위·컵·소식 탭에는 해당 내용만
  if(mtab==='mhome'&&(fmTab.mhome??0)!==0)for(const n of main.querySelectorAll(':scope>:is(.banner,.chips,.dock)'))n.remove();
  const row=main.querySelector(':scope>.th-short');if(row)row.append(B('🛒 상점',()=>mtab='shop','hot'));
- if(mtab==='players'||main.classList.contains('eq-on'))main.querySelector('.eq-side')?.prepend(B('🛒 상점 가기',()=>mtab='shop'))};
+ if(mtab==='players'||main.classList.contains('eq-on'))main.querySelector('.eq-side')?.prepend(B('🛒 상점 가기',()=>mtab='shop'))},
+ ()=>{if(C?.mode==='manager'&&['shop','gacha','cshop'].includes(eqTab))eqTab='inv'});
 render();

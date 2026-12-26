@@ -1,7 +1,6 @@
 // 첫 화면(모드 선택)과 감독 모드. career-ui.js 다음에 불러옵니다
 const MKEY=SAVE_KEY+'-manager';
 let appScreen='title',mtab='mhome',note='',asked={},clubDraft={club:0,name:''};
-const careerRender=render;
 const keyOf=m=>m==='manager'?MKEY:SAVE_KEY;
 function enter(mode){appScreen=mode;C=null;draft=null;tab='home';mtab='mhome';note='';asked={};
  let t=null;try{t=localStorage.getItem(keyOf(mode))}catch{}if(t)load(t)}
@@ -9,7 +8,7 @@ const toTitle=()=>{appScreen='title';C=null};
 
 // 컵: 8강부터 단판 승부, 무승부는 승부차기
 function cupState(){if(C.cup?.season!==C.season)C.cup={season:C.season,alive:C.clubs.map(c=>c.id).sort(()=>lrnd()-.5),log:[],champion:null};return C.cup}
-function managerWeek(){
+function baseWeek(){
  const c=C.clubs[C.my];for(const f of CD.facility){const lv=C.fac?.[f.id]??0;if(lv)f.week(lv,c,squad(C.my))}
  const name=CD.cup.rounds[C.round];if(!name)return;
  // 우리 팀이 남아 있으면 관전/결과만 보기를 고를 때까지 라운드를 미룬다
@@ -63,9 +62,9 @@ const MVIEW={
 };
 const baseOpt=VIEW.opt;VIEW.opt=()=>{baseOpt();card('모드').append(B('첫 화면',toTitle))};
 
-render=function(){
+drawBase=function(){
  root.classList.toggle('title-on',appScreen==='title');
- if(appScreen==='career'){careerRender();if(!C||C.mode!=='career')main.append(B('첫 화면',toTitle));return}
+ if(appScreen==='career'){drawCareer();if(!C||C.mode!=='career')main.append(B('첫 화면',toTitle));return}
  const v=appScreen==='title'?'title':C?mtab:'new',y=main.dataset.v===v?main.scrollTop:0;main.innerHTML='';nav.innerHTML='';main.dataset.v=v;
  if(v==='title'){const t=el('<div class="modes"></div>');
   for(const[m,name,desc]of[['manager','감독 모드','스쿼드와 구단을 꾸리고 리그와 컵에 도전'],['career','커리어 모드','직접 선수가 되어 커리어를 이어가기']]){

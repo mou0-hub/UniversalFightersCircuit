@@ -36,14 +36,24 @@ function newCareer(o){
   C.me=q.pid}
  for(const q of C.players)q.wage=wageAsk(q,q.club);
  for(let i=0;i<20;i++)makePlayer(null,{level:rint(50,68),gk:i<3});
- startSeason();return C}
+ startSeason();
+ if(o.mode==='manager'){C.fresh=true;initChars()}
+ return C}
 
 // 더블 라운드 로빈(원형 방식)
 function makeSchedule(){
  const ids=C.clubs.map(c=>c.id).sort(()=>lrnd()-.5),n=ids.length,half=[];
  for(let r=0;r<n-1;r++){half.push(Array.from({length:n/2},(_,i)=>{const a=ids[i],b=ids[n-1-i];return r%2?{h:b,a}:{h:a,a:b}}));ids.splice(1,0,ids.pop())}
  return[...half,...half.map(r=>r.map(m=>({h:m.a,a:m.h})))]}
+// 난이도: 시즌마다 AI 구단 주전 평균을 정해 둔 값에 맞춘다. 숫자만 고치면 조절된다
+const DIFFICULTY={start:40,step:5,max:82};
+function scaleAI(){
+ const target=Math.min(DIFFICULTY.max,DIFFICULTY.start+DIFFICULTY.step*(C.season-1));
+ for(const c of C.clubs){if(c.id===C.my)continue;const s=squad(c.id);if(!s.length)continue;
+  const best=s.map(ovr).sort((a,b)=>b-a).slice(0,5),d=Math.round(target+(c.level-62)*.4-best.reduce((a,v)=>a+v,0)/best.length);
+  for(const q of s){for(const k in q.stat)q.stat[k]=lim(q.stat[k]+d);q.pot=Math.max(q.pot,ovr(q))}}}
 function startSeason(){
+ if(C.mode==='manager')scaleAI();
  C.round=0;C.schedule=makeSchedule();C.table=C.clubs.map(c=>({id:c.id,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
  for(const q of C.players){q.apps=q.goals=0;q.fit=100}
  news(`${C.season}시즌 개막`)}
@@ -52,7 +62,7 @@ const standings=()=>[...C.table].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga
 // 선발: 키퍼 1 + 필드 4 + 벤치 3. 감독 모드는 C.lineup(pid 4개) 우선
 function lineup(id){
  const score=q=>ovr(q)+q.form*2+(q.fit-100)*.25+(q.morale-70)*.08;
- const all=squad(id).sort((a,b)=>score(b)-score(a)),gk=all.find(q=>q.gk)??all[all.length-1],out=all.filter(q=>q!==gk);
+ const all=squad(id).sort((a,b)=>score(b)-score(a)),gk=(id===C.my&&all.find(q=>q.pid===C.keeper))||all.find(q=>q.gk)||all[all.length-1],out=all.filter(q=>q!==gk);
  let field=id===C.my&&C.lineup?C.lineup.map(p=>out.find(q=>q.pid===p)).filter(Boolean):[],pool=out;
  // 커리어: 내 선발 여부는 감독(실력)이 정하고, 나머지 자리는 사용자가 배치
  if(id===C.my&&C.mode==='career'){const me=out.find(q=>q.pid===C.me),on=out.indexOf(me)<4;pool=out.filter(q=>q!==me);field=field.filter(q=>q!==me).slice(0,on?3:4);if(on&&me)field.unshift(me)}
@@ -138,7 +148,7 @@ function choose(i){
 
 const nextMatch=()=>C.schedule[C.round]?.find(m=>m.h===C.my||m.a===C.my);
 // 한 라운드 진행. mine = 직접 뛴 경기 결과(없으면 모의)
-function playRound(mine){
+function baseRound(mine){
  if(C.over||C.pending.length||C.offers.length)return false;
  const my=nextMatch();
  for(const m of C.schedule[C.round])applyResult(m,m===my&&mine?mine:simMatch(m));
@@ -150,7 +160,7 @@ function playRound(mine){
  if(C.round>=C.schedule.length)endSeason();else rollEvent();
  save();return true}
 
-function endSeason(){
+function baseSeason(){
  const t=standings();t.forEach((r,i)=>{C.clubs[r.id].money+=CD.money.prize[i];C.clubs[r.id].fans+=(4-i)*300});
  const scorer=[...C.players].sort((a,b)=>b.goals-a.goals)[0],mine=C.players.find(q=>q.pid===C.me);
  C.history.push({season:C.season,champion:t[0].id,rank:t.findIndex(r=>r.id===C.my)+1,scorer:[scorer.name,scorer.goals],me:mine&&{apps:mine.apps,goals:mine.goals,ovr:ovr(mine)}});
@@ -179,6 +189,14 @@ function rivalPlayer(){
  const gap=q=>Math.abs(ovr(q)-ovr(me))+Math.abs(q.age-me.age);
  return C.players.filter(q=>q.club!=null&&q.club!==C.my&&!q.gk).sort((a,b)=>gap(a)-gap(b))[0]}
 
-function save(){try{localStorage.setItem(C.mode==='manager'?SAVE_KEY+'-manager':SAVE_KEY,JSON.stringify(C))}catch{return false}return true}
+// 저장 버전. 저장 형식을 바꾸면 숫자를 올리고 MIGRATE[이전 버전]에 변환 함수를 넣는다
+const SAVE_VERSION=1,MIGRATE={};
+const saveKey=()=>C.mode==='manager'?SAVE_KEY+'-manager':SAVE_KEY;
+// 저장 실패 안내는 backup.js에서 한다
+function save(){try{localStorage.setItem(saveKey(),JSON.stringify(C))}catch{return false}return true}
 function load(text){
- try{const d=JSON.parse(text??localStorage.getItem(SAVE_KEY));if(d?.v!==1)return false;C=d;return true}catch{return false}}
+ try{const raw=text??localStorage.getItem(SAVE_KEY),d=JSON.parse(raw);
+  if(!(d?.v>=1&&d.v<=SAVE_VERSION))return false;
+  if(d.v<SAVE_VERSION){try{localStorage.setItem(SAVE_KEY+'-backup-v'+d.v,raw)}catch{}
+   while(d.v<SAVE_VERSION){MIGRATE[d.v]?.(d);d.v++}}
+  C=d;return true}catch{return false}}

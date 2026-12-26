@@ -66,4 +66,4 @@ function drawPlayer(){
  parts.sort((a,z)=>far(z)-far(a)).forEach(q=>box(...q,left));
 }
 // 키퍼 다이빙은 몸 전체를 눕힌다
-{const pose0=pose3;pose3=q=>{const P=pose0(q);if(q.dive>time){const c=Math.cos(q.h),n=Math.sin(q.h),side=(q.dir??1)*c>=0?1:-1;for(const k in P){const [f,l,z]=P[k];P[k]=[f*.3,l*.4+side*z*.9,.45+z*.35]}}return P}}
+{pose3=layer('pose3','rig',pose3,pose0=>q=>{const P=pose0(q);if(q.dive>time){const c=Math.cos(q.h),n=Math.sin(q.h),side=(q.dir??1)*c>=0?1:-1;for(const k in P){const [f,l,z]=P[k];P[k]=[f*.3,l*.4+side*z*.9,.45+z*.35]}}return P})}

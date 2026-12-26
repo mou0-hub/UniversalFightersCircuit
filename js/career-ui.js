@@ -9,7 +9,7 @@ let tab='home',draft=null,pick=null;
 const mine=()=>C.players.find(q=>q.pid===C.me);
 function applyOpt(){const s=document.body.style;s.setProperty('--btn',OPT.size+'px');s.setProperty('--fs',OPT.text+'px');for(const k of['left','calm','contrast'])document.body.classList.toggle(k,OPT[k]);try{localStorage.setItem('jaeking-opt',JSON.stringify(OPT))}catch{}}
 // 버튼: 누름 진동 + 처리 후 다시 그림
-function B(text,fn,cls=''){const b=el(`<button class="${cls}">${text}</button>`);b.onclick=()=>{buzz();fn();if(!root.hidden)render()};return b}
+function B(text,fn,cls=''){const b=el(`<button class="${cls}">${text}</button>`);if(cls.split(' ').includes('on'))b.setAttribute('aria-current','true');b.onclick=()=>{buzz();fn();if(!root.hidden)render()};return b}
 const card=(title,html='')=>{const c=el(`<section><h3>${title}</h3>${html}</section>`);main.append(c);return c};
 const dock=()=>{const d=el('<div class="dock"></div>');main.append(d);return d};
 function dropdown(to,label,list,now,set){const l=el(`<label>${label}<select>${list.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`),s=l.lastChild;s.value=now;s.onchange=()=>{set(s.value);render()};to.append(l)}
@@ -97,7 +97,7 @@ function move(a,from,pid){const order=slots(lineup(C.my)),j=order.findIndex(p=>p
 const confirmBuy=i=>{if(buying===i.id){buying=null;return true}buying=i.id;return false};
 // 포메이션 자리 순서로 선발 정렬: 내 선수는 선호 포지션
 function slots(L){const at=p=>{const i=C.lineup?.indexOf(p.pid)??-1;return i<0?9:i},a=[...L.field].sort((x,y)=>at(x)-at(y)),i=a.findIndex(p=>p.pid===C.me);if(i>=0){const[m]=a.splice(i,1);a.splice(m.pos??0,0,m)}return a}
-function render(){
+function drawCareer(){
  const has=C&&C.mode==='career',v=has?tab:'create',y=main.dataset.v===v?main.scrollTop:0;main.innerHTML='';main.dataset.v=v;VIEW[v]();main.scrollTop=y;
  nav.innerHTML='';if(has)for(const[k,t]of[['home','⌂ 홈'],['me','◉ 선수'],['squad','▦ 스쿼드'],['gear','✦ 장비'],['opt','⚙ 설정']])nav.append(B(ICON[k]+'<small>'+t.slice(2)+'</small>',()=>{tab=k;wipe=false;tabIx=0},k===tab?'on':''))}
 function openCareer(){paused=true;root.hidden=false;pad.hidden=true;render()}

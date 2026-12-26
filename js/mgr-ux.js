@@ -1,15 +1,19 @@
 // 감독 모드 보완: 부상자 자동 제외, 계약 만료 관리, 관전 안내 정리, 홈 상황판. 마지막에 불러옵니다
 const inMgr=()=>appScreen==='manager'&&C?.mode==='manager';
 // 1) 부상자는 선발·벤치에서 빠진다. 인원이 모자랄 때만 뛴다
-{const base=lineup;lineup=id=>{const l=base(id);if(C?.mode!=='manager')return l;
+{lineup=layer('lineup','mgr-ux',lineup,base=>id=>{const l=base(id);if(C?.mode!=='manager')return l;
  const all=squad(id),fit=all.filter(q=>!q.hurt).sort((a,b)=>ovr(b)-ovr(a));
  const gk=l.gk.hurt?(fit.find(q=>q.gk&&q!==l.gk)??fit.find(q=>!l.field.includes(q))??l.gk):l.gk;
  const used_=new Set([gk,...l.field.filter(q=>!q.hurt)]),field=l.field.map(q=>{if(!q.hurt&&q!==gk)return q;const r=fit.find(o=>!o.gk&&!used_.has(o))??q;used_.add(r);return r});
- return{gk,field,bench:fit.filter(q=>!q.gk&&q!==gk&&!field.includes(q)).slice(0,3)}}}
+ return{gk,field,bench:fit.filter(q=>!q.gk&&q!==gk&&!field.includes(q)).slice(0,3)}})}
 // 2) 시즌이 끝날 때 떠난 선수를 기억해 알려 준다
-{const base=endSeason;endSeason=function(){if(C?.mode!=='manager')return base();
- const before=squad(C.my).map(q=>q.pid);base();C.departed=C.players.filter(q=>before.includes(q.pid)&&q.club!==C.my).map(q=>q.name);
- if(C.departed.length)news(`팀을 떠난 선수: ${C.departed.join(', ')}`)}}
+seasonStep('mgr-ux',kept=>{
+ if(!kept)return;const{before}=kept;
+ C.departed=C.players.filter(q=>before.includes(q.pid)&&q.club!==C.my).map(q=>q.name);
+ if(C.departed.length)news(`팀을 떠난 선수: ${C.departed.join(', ')}`)},
+ ()=>{if(C?.mode!=='manager')return;
+ const before=squad(C.my).map(q=>q.pid);
+ return{before}});
 const expiring=()=>squad(C.my).filter(q=>q.years<=1);
 const wages=()=>squad(C.my).reduce((s,q)=>s+q.wage,0);
 function contracts(){
@@ -38,14 +42,13 @@ function dashboard(){
  if(list.length<8)alert('👥','교체 자원 부족',`현재 ${list.length}명 · ${transferOpen()?'지금 영입 가능':'다음 이적 기간에 영입'}`,()=>mtab='market');
  if(box.children.length===1)box.append(el('<p class="mx-ok">✔ 지금 챙길 문제가 없습니다</p>'));
  return[top,box]}
-{const base=render;render=function(){base();main.classList.remove('mx-home');if(!inMgr())return;
+renderStep('mgr-ux',()=>{main.classList.remove('mx-home');if(!inMgr())return;
  if(mtab==='mhome'&&(fmTab.mhome??0)===0&&!C.pending.length){
   main.classList.add('mx-home');main.querySelector(':scope>.chips')?.remove();main.querySelector(':scope>.banner')?.remove();
   if(main.querySelector(':scope>.fm-prep'))for(const s of main.querySelectorAll(':scope>section:not(.fm-prep)'))s.remove();
   const[top,box]=dashboard();main.querySelector(':scope>.fm-tabs').after(top,box)}
  if(mtab==='msquad')for(const b of main.querySelectorAll('.fm-squad>button')){const q=squad(C.my).find(q=>b.querySelector('b')?.textContent.startsWith(q.name+' '));if(q)b.append(el(`<small class="mx-years${q.years<=1?' warn':''}">계약 ${q.years}년 · 주급 ${q.wage}</small>`))}
- for(const t of main.querySelectorAll('.subs .tk'))if(t.querySelector('.fm-hurt'))t.classList.add('mx-out');
-}}
+ for(const t of main.querySelectorAll('.subs .tk'))if(t.querySelector('.fm-hurt'))t.classList.add('mx-out')});
 // 4) 관전 중에는 조작 안내를 숨긴다
 new MutationObserver(()=>{const i=$('info');i.style.visibility=spectating&&!/전술 지시|골|교체|블로킹|크로스|발리|태클 성공/.test(i.textContent)?'hidden':''}).observe($('info'),{childList:true,characterData:true,subtree:true});
 render();

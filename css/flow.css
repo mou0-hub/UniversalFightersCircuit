@@ -1,0 +1,19 @@
+.fl-seg{display:flex;flex-shrink:0;gap:6px;overflow-x:auto}
+#career .fl-seg button{flex-shrink:0;min-height:34px;padding:4px 14px;border-radius:99px;font-size:12px}
+.fl-progress{display:flex;flex-shrink:0;align-items:center;gap:10px;margin:4px 0;font-size:12px}
+.fl-progress i{flex:1;height:8px;border-radius:99px;background:#ffffff1f;overflow:hidden}
+.fl-progress b{display:block;height:100%;background:#c8ff2e}
+.fl-changes p{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.fl-changes b{min-width:4.5em}
+.fl-changes i{padding:2px 8px;border-radius:99px;background:#ffffff14;font-size:12px;font-style:normal}
+.fl-changes i.up{color:#3ddc84}
+.fl-changes i.down{color:#ff6b6b}
+.fl-more{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+#career .fl-more button{min-height:90px;border-radius:18px;font-size:16px}
+.fl-fit{display:block;color:#3ddc84;font-size:10px;font-style:normal}
+.fl-fit.low{color:#ff6b6b}
+/* 홈: 작은 가로 화면에서도 시작 버튼이 한 번에 보이게 */
+#career main[data-v=mhome]>.th-head{margin-bottom:0}
+#career main[data-v=mhome]>.th-head+.fl-progress+section{margin:0;padding:8px 12px}
+#career main[data-v=mhome]>.th-head+.fl-progress+section p{margin:2px 0}
+#career main[data-v=mhome]>.dock{margin-top:4px}

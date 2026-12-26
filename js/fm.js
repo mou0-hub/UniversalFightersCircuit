@@ -12,19 +12,19 @@ function grow(q,stats,boost){
  if(!stats.length||ovr(q)>=q.pot)return;
  const p=(q.pot-ovr(q))/40*(q.age<22?1.4:q.age<28?1:.4)*(q.fit??100)/100*boost;
  if(lrnd()<p){const n=one(stats);q.stat[n]=lim(q.stat[n]+1);q.up=(q.up??0)+1}}
-const weekBase=managerWeek;
-managerWeek=function(){
- weekBase();intake();
+weekStep('fm',()=>{intake();
  for(const q of squad(C.my)){const t=FM.train[q.plan??'휴식']??FM.train.휴식;q.fit=lim(q.fit-t.load,30,100);grow(q,t.stats,.8+(C.fac?.training??0)*.1)}
  for(const q of C.youth)grow(q,Object.keys(q.stat),1+academy()*.15);
  const g=C.schedule[C.round].find(m=>m.h===C.my||m.a===C.my),s=g?.score,win=s&&(g.h===C.my?s[0]>s[1]:s[1]>s[0]),m=mats();
- const shard=rint(2,4)+(win?3:0);m.shard+=shard;if(lrnd()<(win?.45:.2))m.core++;if(win&&lrnd()<.15)m.star++};
-const seasonBase=endSeason;
-endSeason=function(){
- if(!isMgr())return seasonBase();
- const before=squad(C.my);seasonBase();C.legends??=[];
+ const shard=rint(2,4)+(win?3:0);m.shard+=shard;if(lrnd()<(win?.45:.2))m.core++;if(win&&lrnd()<.15)m.star++});
+seasonStep('fm',kept=>{
+ if(!kept)return;const{before}=kept;
+ C.legends??=[];
  for(const q of before)if(!C.players.includes(q)){C.legends.unshift({name:q.name,age:q.age,ovr:ovr(q),apps:q.apps,goals:q.goals,season:C.season-1});news(`${q.name} 은퇴 (${q.age}세)`)}
- C.youth=(C.youth??[]).filter(q=>++q.age<=19);intake()};
+ C.youth=(C.youth??[]).filter(q=>++q.age<=19);intake()},
+ ()=>{if(C?.mode!=='manager')return;
+ const before=squad(C.my);
+ return{before}});
 const chooseBase=choose;
 choose=function(i){
  const f=CD.events.find(e=>e.id===C.pending[0])?.pick[i]?.[1];
@@ -64,11 +64,11 @@ const GROW={
 };
 // ── 서브메뉴: 탭 또는 좌우 밀기
 const fmTab={mgrow:0,mhome:0,club:0};
-function tabs(v,names){const t=el('<div class="fm-tabs"></div>');names.forEach((n,i)=>t.append(B(n,()=>{fmTab[v]=i;main.scrollTop=0},fmTab[v]===i?'on':'')));main.prepend(t)}
-MVIEW.mgrow=()=>{const names=Object.keys(GROW);GROW[names[fmTab.mgrow]]();tabs('mgrow',names)};
-const paged=(v,groups)=>{const base=MVIEW[v];MVIEW[v]=()=>{base();const all=[...main.querySelectorAll(':scope>section')];if(C.pending.length)return;
+function fmTabs(v,names){const t=el('<div class="fm-tabs"></div>');names.forEach((n,i)=>t.append(B(n,()=>{fmTab[v]=i;main.scrollTop=0},fmTab[v]===i?'on':'')));main.prepend(t)}
+MVIEW.mgrow=()=>{const names=Object.keys(GROW);GROW[names[fmTab.mgrow]]();fmTabs('mgrow',names)};
+const paged=(v,groups)=>{MVIEW[v]=layer('MVIEW.'+v,'fm',MVIEW[v],base=>()=>{base();const all=[...main.querySelectorAll(':scope>section')];if(C.pending.length)return;
  const names=Object.keys(groups),of=s=>names.findIndex(n=>groups[n].test(s.querySelector('h2,h3')?.textContent??''));
- fmTab[v]??=0;for(const s of all){const i=of(s);if((i<0?0:i)!==fmTab[v])s.remove()}tabs(v,names)}};
+ fmTab[v]??=0;for(const s of all){const i=of(s);if((i<0?0:i)!==fmTab[v])s.remove()}fmTabs(v,names)})};
 paged('mhome',{경기:/다음/,순위:/순위/,컵:/컵/,소식:/소식/});
 paged('club',{시설:/시설|경기장|훈련장|의무실|유스/,기록:/기록/,메뉴:/메뉴/});
 let swipe=null;
@@ -76,8 +76,6 @@ main.addEventListener('pointerdown',e=>swipe=isMgr()&&!e.target.closest('button,
 main.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe[0],dy=e.clientY-swipe[1];swipe=null;
  const n=main.querySelectorAll('.fm-tabs button').length;if(!n||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
  fmTab[mtab]=(fmTab[mtab]+(dx<0?1:n-1))%n;render()});
-const fmRender=render;
-render=function(){
- fmRender();const on=appScreen==='manager'&&!!C;root.classList.toggle('fm',on);
- if(on)nav.append(B('육성',()=>{mtab='mgrow'},mtab==='mgrow'?'on':''))};
+renderStep('fm',()=>{const on=appScreen==='manager'&&!!C;root.classList.toggle('fm',on);
+ if(on)nav.append(B('육성',()=>{mtab='mgrow'},mtab==='mgrow'?'on':''))});
 render();

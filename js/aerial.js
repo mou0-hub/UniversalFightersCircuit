@@ -53,10 +53,10 @@ function aerialStep(){
   if(shoot&&volleyable(q)&&!(b.ghost>time&&last!=q))volley(q);
  }
 }
-{const actors0=actors;actors=dt=>{actors0(dt);aerialStep()};
- const bot0=bot;bot=function(q){bot0(q);
+{actors=layer('actors','aerial',actors,actors0=>dt=>{actors0(dt);aerialStep()});
+ bot=layer('bot','aerial',bot,bot0=>function(q){bot0(q);
   if(q.cross?.until>time&&holder!=q)q.to=[q.cross.x,q.cross.y];
-  else if(holder==q&&wideZone(q)&&!(q.liftCd>time)&&field(q.team).some(o=>o!=q&&o.x*q.team>W.L*.45&&Math.abs(o.y)<W.S*.4)){q.liftCd=time+2;crossBall(q,rnd()<st(q,'커브')*.5?'QA':'A')}};
+  else if(holder==q&&wideZone(q)&&!(q.liftCd>time)&&field(q.team).some(o=>o!=q&&o.x*q.team>W.L*.45&&Math.abs(o.y)<W.S*.4)){q.liftCd=time+2;crossBall(q,rnd()<st(q,'커브')*.5?'QA':'A')}});
  const act0=act;act=(k,z,q)=>{
   if((k=='a'||k=='aa')&&!paused&&wideZone(ctl)&&owner()?.team!==-1)return crossBall(ctl,z||keys.z?'ZA':q||keys.q?'QA':k=='aa'?'AA':'A',power??.5);
   return act0(k=='aa'?'a':k,z,q)};
@@ -65,7 +65,7 @@ function aerialStep(){
    if(k=='r'){keys[k]=1;return liftBall(ctl)}
    if(k=='d'&&b.z>AR.volleyZ[0]&&dist(ctl,b)<8){keys[k]=1;ctl.volley=time+AR.queue;return}}
   down(e)};
- const pose0=pose3;pose3=q=>{const P=pose0(q),s=q.hd;
+ pose3=layer('pose3','aerial',pose3,pose0=>q=>{const P=pose0(q),s=q.hd;
   if(q.volleyT>time){P['ft'+-s]=[.75,-s*.1,1.05];P['kn'+-s]=[.45,-s*.15,.85];P.chest[0]-=.3;P.head[0]-=.45}
   // 클로를 찬 팔: 어깨에서 클로 끝이 갈 곳을 향해 곧게 겨눈다
   if(!(q.fall>time)&&!(q.slide>time)){
@@ -76,4 +76,4 @@ function aerialStep(){
    if(aim){const v=aim.map((a,i)=>a-sh[i]),l=Math.hypot(...v)||1,u=v.map(a=>a/l),r=Math.min(.68,l);
     P['ha'+s]=sh.map((a,i)=>a+u[i]*r);P['el'+s]=sh.map((a,i)=>a+u[i]*r*.5-(i==2?.06:0))}
   }
-  return P}}
+  return P})}

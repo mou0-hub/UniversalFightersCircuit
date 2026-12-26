@@ -1,0 +1,8 @@
+.pv{display:flex;gap:10px;height:max(230px,calc(100dvh - 190px));flex-shrink:0}
+.pv-view{display:flex;flex-direction:column;flex-shrink:0;align-items:center;width:34%;min-height:0;padding:6px;border:1px solid #ffffff1f;border-radius:18px;background:radial-gradient(60% 14% at 50% 80%,#c8ff2e33,transparent),#151c2b}
+#career .pv-view canvas{position:static;inset:auto;flex:1;width:100%;min-height:0;object-fit:contain;touch-action:none;cursor:grab}
+.pv-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;color:#b4c0d4}
+#career .pv-acts button{min-height:34px;padding:4px 12px;font-size:12px}
+.pv-list{flex:1;min-width:0;overflow-y:auto}
+.pv-list h4{margin:6px 0 4px}
+#career .pv-list small{margin-left:4px;opacity:.7}

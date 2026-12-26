@@ -132,3 +132,6 @@ details{position:fixed;left:8px;top:56px;max-height:60%;overflow:auto}
 
 /* 아케이드 버튼 추가: 6칸 2줄 */
 #pad{grid-template-columns:repeat(6,var(--btn))}
+
+/* 기기에서 동작 줄이기를 켠 경우 */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

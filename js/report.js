@@ -10,10 +10,10 @@ function noteKick(q,shot){
  cnt(q,'shot');const dx=q.team*W.L-b.x,hit=b.vx*q.team>0&&Math.abs(b.y+b.vy*dx/b.vx)<W.goalW;
  if(hit)cnt(q,'on');mrec.shot=hit?{q,until:time+3}:null;mrec.pass=null;
 }
-{const s=strike;strike=(name,o,pw)=>{const q=p;s(name,o,pw);if(last===q&&!trail.length)noteKick(q,!/패스|크로스/.test(name))}}
+{const s=strike;strike=layer('strike','report',strike,()=>(name,o,pw)=>{const q=p;s(name,o,pw);if(last===q&&!trail.length)noteKick(q,!/패스|크로스/.test(name))})}
 {const c=crossBall;crossBall=(q,k,w)=>{const t=last;c(q,k,w);if(last===q&&b.ghost>time)noteKick(q,false)}}
 {const v=volley;volley=q=>{v(q);if(last===q&&q.volleyT>time)noteKick(q,true)}}
-{const a=actors;actors=dt=>{a(dt);if(!mrec)return;
+{const a=actors;actors=layer('actors','report',actors,()=>dt=>{a(dt);if(!mrec)return;
  if(mrec.shot&&time<mrec.shot.until&&last?.gk&&last.team!==mrec.shot.q.team){cnt(last,'save');mrec.shot=null}
  const h=holder;if(!h)return;mrec.poss[h.team>0?0:1]+=dt;
  // 잠깐 스친 것은 세지 않고, 계속 잡고 있을 때만 소유가 바뀐 것으로 본다
@@ -22,9 +22,9 @@ function noteKick(q,shot){
  const ps=mrec.pass;
  if(ps&&h!==ps.q){if(h.team===ps.q.team)cnt(ps.q,'ok');else cnt(h,'steal');mrec.pass=null}
  else if(!ps&&mrec.holder&&mrec.holder.team!==h.team)cnt(h,'steal');
- mrec.holder=h}}
-{const pc=playCareerMatch;playCareerMatch=function(){const ok=pc();mrec=ok&&C.mode==='manager'?{p:{},t:[blank_(),blank_()],poss:[0,0]}:null;return ok}}
-{const s=simMatch;simMatch=m=>{const r=s(m);if(m.h===C.my||m.a===C.my)simLast={m,r};return r}}
+ mrec.holder=h})}
+{playCareerMatch=layer('playCareerMatch','report',playCareerMatch,pc=>function(){const ok=pc();mrec=ok&&C.mode==='manager'?{p:{},t:[blank_(),blank_()],poss:[0,0]}:null;return ok})}
+{const s=simMatch;simMatch=layer('simMatch','report',simMatch,()=>m=>{const r=s(m);if(m.h===C.my||m.a===C.my)simLast={m,r};return r})}
 let simLast=null;
 function buildReport(m,mine){
  const home=m.h===C.my,res=mine??simLast.r,side=home?0:1,score_=[res.score[side],res.score[1-side]],opp=C.clubs[home?m.a:m.h].name;
@@ -46,7 +46,6 @@ function buildReport(m,mine){
   return{name:q.name,pos:q.gk?'키퍼':q.tend,g,rating,e}}).sort((a,z)=>z.rating-a.rating);
  C.report={opp,score:score_,team,players:players_,est:!(mine&&mrec),seen:false};mrec=null;
 }
-{const r=playRound;playRound=function(mine){const m=C&&C.mode==='manager'?nextMatch():null,ok=r(mine);if(ok&&m){buildReport(m,mine);save()}return ok}}
 function showReport(){
  const r=C.report;if(!r||document.querySelector('.rp'))return;r.seen=true;save();
  const res=r.score[0]>r.score[1]?'승리':r.score[0]<r.score[1]?'패배':'무승부',best=r.players[0];
@@ -58,7 +57,7 @@ function showReport(){
  const x=el('<button class="hot">확인</button>');x.onclick=()=>m.remove();m.firstChild.append(x);root.append(m);
 }
 {const d=dashboard;dashboard=function(){const[top,box]=d();if(C.report){const r=C.report,b=el(`<button><i>📊</i><span><b>지난 경기 보고서</b><small>${r.score[0]} : ${r.score[1]} ${esc(r.opp)}</small></span><u>›</u></button>`);b.onclick=showReport;box.querySelector('h3').after(b);box.querySelector('.mx-ok')?.remove()}return[top,box]}}
-{const base=render;render=function(){base();document.querySelector('.rp')?.remove();if(!inMgr())return;
+renderStep('report',()=>{document.querySelector('.rp')?.remove();if(!inMgr())return;
  if(C.report&&!C.report.seen)showReport();
- for(const b of main.querySelectorAll('.fm-squad>button')){const q=squad(C.my).find(q=>b.querySelector('b')?.textContent.startsWith(q.name+' '));if(q?.ratings?.length)b.append(el(`<small>최근 평점 ${(q.ratings.reduce((a,c)=>a+c,0)/q.ratings.length).toFixed(1)}</small>`))}}}
+ for(const b of main.querySelectorAll('.fm-squad>button')){const q=squad(C.my).find(q=>b.querySelector('b')?.textContent.startsWith(q.name+' '));if(q?.ratings?.length)b.append(el(`<small>최근 평점 ${(q.ratings.reduce((a,c)=>a+c,0)/q.ratings.length).toFixed(1)}</small>`))}});
 render();

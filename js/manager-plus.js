@@ -14,23 +14,23 @@ function sync(){
  CD.formSim.커스텀=[1+x*.3,1+x*.25];CD.tacticSim.커스텀=[1+a*.25,1+a*.2-(t.press-50)/600];
 }
 // 전술 → 경기 AI: 우리 팀 선수가 판단하는 동안만 성향 수치를 바꾼다
-const botBase=bot;
-bot=function(q){
+bot=layer('bot','manager-plus',bot,botBase=>function(q){
  if(q.team<0||C?.mode!=='manager'||!C.tac)return botBase(q);
  const t=C.tac,k=v=>.4+v*.012,T=TEND[q.tend],R=TUNE.role[q.tend],H=TUNE.ai.holdThink,m=1.5-t.tempo/100;
  TEND[q.tend]={...T,press:T.press*k(t.press),pass:T.pass*k(t.pass),drib:T.drib*k(t.drib),shoot:T.shoot*k(t.shoot),run:T.run*k(t.tempo)};
  TUNE.role[q.tend]={...R,high:R.high+(t.line-50)/170,wide:R.wide*(.5+t.width/100),press:R.press*k(t.press),run:R.run*k(t.tempo)};
  TUNE.ai.holdThink=[H[0],H[1]*m,H[2]*m];
  try{botBase(q)}finally{TEND[q.tend]=T;TUNE.role[q.tend]=R;TUNE.ai.holdThink=H}
-};
+});
 // ── 포메이션 / 전술 화면
 let sqTab=0;
 function dragTok(n,onEnd,onTap){
- n.onpointerdown=e=>{const x0=e.clientX,y0=e.clientY,r=n.getBoundingClientRect();let moved=false;n.setPointerCapture(e.pointerId);
+ let moved=false;n.onclick=()=>{if(!moved)onTap()};
+ n.onpointerdown=e=>{const x0=e.clientX,y0=e.clientY,r=n.getBoundingClientRect();moved=false;n.setPointerCapture(e.pointerId);
   n.onpointermove=ev=>{const dx=ev.clientX-x0,dy=ev.clientY-y0;if(Math.hypot(dx,dy)>6)moved=true;if(moved){n.classList.add('lift');n.style.translate=`${dx}px ${dy}px`}};
-  n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;n.style.translate='';n.classList.remove('lift');if(ev.type!=='pointerup')return;moved?onEnd(ev,r.left+r.width/2+ev.clientX-x0,r.top+r.height/2+ev.clientY-y0):onTap()}}
+  n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;n.style.translate='';n.classList.remove('lift');if(ev.type!=='pointerup')return;if(moved)onEnd(ev,r.left+r.width/2+ev.clientX-x0,r.top+r.height/2+ev.clientY-y0)}}
 }
-const token=(q,label)=>el(`<div class="tk"><i>${label}</i><b>${ovr(q)}</b><span>${esc(q.name)}</span>${q.hurt?'<em class="fm-hurt">🚑</em>':''}</div>`);
+const token=(q,label)=>el(`<div class="tk"><i>${label}</i><u>${q.tend}</u><b>${ovr(q)}</b><span>${esc(q.name)}</span>${q.hurt?'<em class="fm-hurt">🚑</em>':''}</div>`);
 MVIEW.msquad=function(){
  sync();const seg=el('<div class="seg"></div>');['포메이션','전술'].forEach((t,i)=>seg.append(B(t,()=>sqTab=i,sqTab===i?'on':'')));main.append(seg);
  if(sqTab){const c=card('팀 전술'),g=el('<div class="grid"></div>');c.append(g);
@@ -38,15 +38,18 @@ MVIEW.msquad=function(){
   for(const[k,t]of Object.entries(SL))range(c,t,0,100,C.tac[k],v=>{C.tac[k]=v;sync();save()});return}
  const order=slots(lineup(C.my)),wrap_=el('<div class="board"></div>'),field_=el('<div class="turf"></div>'),side=el('<div class="subs"><small>벤치 · 선수 위로 끌어 교체</small></div>');
  main.append(el(`<div class="shape">${shape(C.spots)} <small>오른쪽이 공격 방향 · 키퍼 ${esc(lineup(C.my).gk.name)}</small></div>`),wrap_);wrap_.append(field_,side);
- const done=()=>{sync();save();render()};
+ const lineup_gk=lineup(C.my).gk.pid,done=()=>{sync();save();render()};
  const near=(x,y)=>[...field_.children].findIndex(n=>{const r=n.getBoundingClientRect();return Math.hypot(r.left+r.width/2-x,r.top+r.height/2-y)<34});
  order.forEach((q,i)=>{const [x,y]=C.spots[i],n=token(q,posName(C.spots[i]));n.style.left=50+x*45+'%';n.style.top=50-y*40+'%';field_.append(n);
   dragTok(n,(e,cx,cy)=>{const j=[...field_.children].findIndex((o,k)=>{const r=o.getBoundingClientRect();return k!==i&&Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy)<34});
-   if(j>=0)[C.lineup[i],C.lineup[j]]=[C.lineup[j],C.lineup[i]];
-   else{const r=field_.getBoundingClientRect();if(cx<r.left||cx>r.right||cy<r.top||cy>r.bottom)return;C.spots[i]=[lim(((cx-r.left)/r.width-.5)/.45,-.8,.9),lim((.5-(cy-r.top)/r.height)/.4,-1,1)]}
+   if(j===4){C.keeper=q.pid;C.lineup[i]=lineup_gk}
+   else if(j>=0)[C.lineup[i],C.lineup[j]]=[C.lineup[j],C.lineup[i]];
+   else{const r=field_.getBoundingClientRect();if(cx<r.left||cx>r.right||cy<r.top||cy>r.bottom)return;C.spots[i]=[lim(((cx-r.left)/r.width-.5)/.45,-.65,.9),lim((.5-(cy-r.top)/r.height)/.4,-1,1)]}
    done()},()=>statusPop(q))});
- for(const q of squad(C.my).filter(q=>!q.gk&&!order.includes(q))){const n=token(q,q.tend);side.append(n);
-  dragTok(n,(e,x,y)=>{const j=near(x,y);if(j>=0){C.lineup[j]=q.pid;done()}},()=>statusPop(q))}
+ const keeper=lineup(C.my).gk,gkTok=token(keeper,'GK');gkTok.classList.add('keeper');gkTok.style.left='8%';gkTok.style.top='50%';field_.append(gkTok);
+ dragTok(gkTok,(e,x,y)=>{const j=near(x,y);if(j>=0&&j<4){C.keeper=C.lineup[j];C.lineup[j]=keeper.pid;done()}},()=>statusPop(keeper));
+ for(const q of squad(C.my).filter(q=>q!==keeper&&!order.includes(q))){const n=token(q,'벤치');side.append(n);
+  dragTok(n,(e,x,y)=>{const j=near(x,y);if(j===4){C.keeper=q.pid;done()}else if(j>=0){C.lineup[j]=q.pid;done()}},()=>statusPop(q))}
 };
 // ── 경기 중 슬라이드 벤치
 let outIx=0;
@@ -66,8 +69,7 @@ addEventListener('pointerdown',e=>{sw=bench_.hidden||e.target.closest('#menu')?n
 addEventListener('pointerup',e=>{if(!sw)return;const[x,y,inside]=sw,dx=e.clientX-x;sw=null;if(Math.abs(dx)<Math.abs(e.clientY-y))return;
  if(!inside&&x>innerWidth-60&&dx<-30)drawer(true);else if(inside&&dx>50)drawer(false)},true);
 $('c').addEventListener('pointerdown',()=>bench_.classList.remove('open'));
-const watchBase=watchMatch;
-watchMatch=function(){sync();bench_.classList.remove('open');watchBase()};
+watchMatch=layer('watchMatch','manager-plus',watchMatch,watchBase=>function(){sync();bench_.classList.remove('open');watchBase()});
 // ── 이적 시장
 let filt='전체';
 const FIL={전체:()=>true,키퍼:q=>q.gk,자유계약:q=>q.club==null,'23세 이하':q=>q.age<=23,'예산 내':q=>(q.club==null?0:value(q))<=C.clubs[C.my].money};
@@ -107,5 +109,5 @@ MVIEW.market=function(){
  const seg=el('<div class="seg"></div>');for(const k of[...Object.keys(FIL),'내 선수'])seg.append(B(k,()=>filt=k,filt===k?'on':''));main.append(seg);
  const list=card(filt),all=filt==='내 선수'?squad(C.my):C.players.filter(q=>q.club!==C.my&&FIL[filt](q));
  for(const q of all.sort((a,b)=>ovr(b)-ovr(a)).slice(0,30))list.append(B(`${esc(q.name)} <em>${ovr(q)}</em><small>${q.gk?'키퍼':q.tend} · ${q.age}세 · ${q.club==null?'자유계약':nm(q.club)} · 가치 ${value(q)}</small>`,()=>setTimeout(()=>detail(q)),'row'))};
-const renderBase=render;
-render=function(){sync();renderBase();for(const p of main.querySelectorAll('p'))if(p.textContent.includes('커스텀, 커스텀'))p.textContent=p.textContent.replace('커스텀, 커스텀',shape(C.spots)+' 포메이션')};
+renderStep('manager-plus',()=>{for(const p of main.querySelectorAll('p'))if(p.textContent.includes('커스텀, 커스텀'))p.textContent=p.textContent.replace('커스텀, 커스텀',shape(C.spots)+' 포메이션')},
+ ()=>{sync()});

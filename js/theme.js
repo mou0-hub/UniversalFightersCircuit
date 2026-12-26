@@ -6,9 +6,7 @@ const initials=name=>(TEAM_IMG[name.split(' ').at(-1)]??name).slice(0,2).toUpper
 // 하단 탭: [이름, 아이콘, 화면, 홈 하위 탭]
 const TABS=[['홈','⌂','mhome',0],['경기','◎','cal'],['순위','▥','mhome',1],['컵','♕','mhome',2],['소식','▤','mhome',3]];
 const SHORT=[['스쿼드','msquad'],['이적','market'],['구단','club'],['육성','mgrow']];
-const themeRender=render;
-render=function(){
- const extra=nav.querySelectorAll('button');themeRender();
+renderStep('theme',()=>{
  if(appScreen!=='manager'||!C||spectating)return;
  // 기존 탭 중 새 구성에 없는 화면(선수·장비)은 바로가기로 옮긴다
  const old=[...nav.querySelectorAll('button')],gear=old.find(b=>b.textContent.trim()==='선수');
@@ -22,7 +20,7 @@ render=function(){
  const host=main.querySelector(':scope>.fm-prep')??[...main.querySelectorAll(':scope>section')].find(s=>s.querySelector('h3')?.textContent.includes('다음'));
  if(host){host.querySelector('.vs')?.remove();host.querySelector('h3')?.after(vs)}
  const row=el('<div class="th-short"></div>');for(const[t,v]of SHORT)row.append(B(t,()=>mtab=v));
- if(gear)row.append(B('선수',()=>gear.click()));main.append(row)};
+ if(gear)row.append(B('선수',()=>gear.click()));main.append(row)});
 // ── 경기 화면: 점수판, 최근 상황, 미니 바
 const live_=el('<div id="th-live" hidden><div class="th-board"></div><div class="th-log"></div><div class="th-bar"></div></div>');document.body.append(live_);
 const[board,logBox,barBox]=live_.children;
@@ -39,7 +37,7 @@ setInterval(()=>{if(spectating&&bench_.classList.contains('open'))drawStamina()}
 function syncPlay(){const playing=root.hidden;document.body.classList.toggle('playing',playing);
  const on=playing&&spectating;if(on&&live_.hidden){logBox.innerHTML='';barBox.children[1].textContent='배속 1x';live_.hidden=false;drawScore();drawer(false)}else if(!on)live_.hidden=true}
 new MutationObserver(syncPlay).observe(root,{attributes:true,attributeFilter:['hidden']});
-const themeWatch=watchMatch;watchMatch=()=>{themeWatch();syncPlay()};
+watchMatch=layer('watchMatch','theme',watchMatch,themeWatch=>()=>{themeWatch();syncPlay()});
 // ── 경기 결과와 시상식 그림
 function resultCard(){const r=C.report;if(!r||document.querySelector('.th-result'))return;
  const[a,b]=r.score,key=a>b?'win':a<b?'lose':'draw',best=[...r.players].sort((x,y)=>y.rating-x.rating)[0];
@@ -49,7 +47,6 @@ new MutationObserver(list=>{for(const x of list)for(const n of x.addedNodes){if(
  if(n.classList?.contains('lp-back')&&n.querySelector('h3')?.textContent.includes('시상식'))n.firstChild.prepend(el('<img class="th-trophy" src="img/trophy.jpg" alt="" onerror="this.remove()">'))}}).observe(document.body,{childList:true,subtree:true});
 render();
 // 포메이션 탭 아래에 선발 명단
-const themeSquad=MVIEW.msquad;
-MVIEW.msquad=()=>{themeSquad();if(!main.querySelector(':scope>.board'))return;
+MVIEW.msquad=layer('MVIEW.msquad','theme',MVIEW.msquad,themeSquad=>()=>{themeSquad();if(!main.querySelector(':scope>.board'))return;
  const L=lineup(C.my),c=card('선발 명단');c.classList.add('th-xi');
- [[L.gk,'키퍼'],...slots(L).map((q,i)=>[q,posName(C.spots[i])])].forEach(([q,pos])=>c.append(B(`<b>${pos}</b><span>${esc(q.name)}<small>${q.gk?'키퍼':q.tend} · 체력 ${Math.round(q.fit)}</small></span><em>${ovr(q)}</em>`,()=>statusPop(q))))};
+ [[L.gk,'키퍼'],...slots(L).map((q,i)=>[q,posName(C.spots[i])])].forEach(([q,pos])=>c.append(B(`<b>${pos}</b><span>${esc(q.name)}<small>${q.tend} · 체력 ${Math.round(q.fit)}</small></span><em>${ovr(q)}</em>`,()=>statusPop(q))))});

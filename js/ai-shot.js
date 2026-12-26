@@ -32,10 +32,9 @@ function planShot(q){
    const g_=W.g*d*d/(2*vel*vel),disc=d*d-4*g_*(g_+zt),el=S.high&&disc>0?Math.atan((d-Math.sqrt(disc))/(2*g_)):0;
    if(!best||score>best.score)best={score,name,ty,side,el,a:Math.atan2(dy,dx)-Math.atan(bend/d),err}}}
  return best}
-const aimKick=kickAI;
-kickAI=function(q,to,name,v,err,el){
+kickAI=layer('kickAI','ai-shot',kickAI,aimKick=>function(q,to,name,v,err,el){
  const before=q.wind;aimKick(q,to,name,v,err,el);
  if(q.wind===before||!q.wind||!name.includes('슛')||!isAI(q))return;
  const s=planShot(q),o=q.wind.o;
  o.s=[o.s[0],s.el,s.side,o.s[3],o.s[4],o.s[5]];o.a=s.a;q.to=[q.team*W.L,s.ty];q.shotKind=s.name;
-};
+});

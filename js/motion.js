@@ -17,8 +17,7 @@ const nearestFoe=q=>field(-q.team).sort((a,c)=>dist(a,q)-dist(c,q))[0];
 function aiPower(q){
  const o=nearestFoe(q),need=(dist(q,o)/A.ai.range+guard(o,speedOf(o))/(attack(q,speedOf(q),'tackle')+guard(o,speedOf(o))))/2;
  return unit01(need*(.5+.5*(q.sta??1))+(rnd()-.5)*(1-st(q,'판단')))}
-const launch0=launch;
-launch=(q,kind,pow)=>{
+launch=layer('launch','motion',launch,launch0=>(q,kind,pow)=>{
  const sp=Math.hypot(q.vx,q.vy),sta=q.sta??1;
  if(!launch0(q,kind))return false;
  if(kind!='tackle')return true;
@@ -28,7 +27,7 @@ launch=(q,kind,pow)=>{
  d.mul=lerp(M.speed,eff);d.force=lerp(M.force,eff)*(.85+.3*run*body);
  d.lift=lerp(M.lift,run*eff)/body;
  q.stun=d.end;q.sta=Math.max(0,sta-lerp(M.cost,pow)*wr(q)/(.5+st(q,'지구력')));
- return true};
+ return true});
 // 조작: G(바디태클)를 누르고 있으면 차징, 떼면 발동
 const down0=onkeydown,up0=onkeyup;
 onkeydown=e=>{if(code(e)=='g'){if(!e.repeat&&!paused&&!spectating&&!(ctl.stun>time)&&!(ctl.cool>time))ctl.chg=time;return}down0(e)};
@@ -36,8 +35,7 @@ onkeyup=e=>{if(code(e)=='g'){if(ctl.chg!=null){const p_=gaugeOf(ctl);ctl.chg=nul
 // 맞붙으면 공 위치와 상관없이 서로 민다
 const collide0=collide;
 collide=(a,c,nx,ny)=>{collide0(a,c,nx,ny);a.jostle=c.jostle=time+.2;a.jx=nx;a.jy=ny;c.jx=-nx;c.jy=-ny};
-const pose1=pose3;
-pose3=q=>{
+pose3=layer('pose3','motion',pose3,pose1=>q=>{
  const P=pose1(q),hs=hr(q),heavy=wr(q)/hs,chg=gaugeOf(q),d=q.dash;
  const run=unit01(Math.hypot(q.vx,q.vy)/val('속도',q));
  // 체형·능력: 무거우면 넓게 딛고, 빠르면 더 숙인다
@@ -61,11 +59,10 @@ pose3=q=>{
    P['ha'+s]=[f*r-l*side,l*r+f*side,z];
    P['el'+s]=[f*r*.45-l*s*(.5-win*.2),l*r*.45+f*s*(.5-win*.2),z-.22]}
   P['ft1'][0]=.3;P['ft-1'][0]=-.45*win-.15}
- return P};
+ return P});
 // 다리가 짧거나 가속이 좋으면 발이 더 바쁘다
 const sim0=simulate;
 simulate=q=>{const s=q.step??0,R=sim0(q);q.step=s+(q.step-s)*(.7+.6*st(q,'가속도'))/hr(q);return R};
-const draw1=draw;
-draw=()=>{draw1();if(ctl.chg==null||spectating)return;
+draw=layer('draw','motion',draw,draw1=>()=>{draw1();if(ctl.chg==null||spectating)return;
  const c=cam([ctl.x,ctl.y,2.7]);if(c[2]<.5)return;const [x,y]=scr(c),v=gaugeOf(ctl);
- g.fillStyle='#0f1b33';g.fillRect(x-32,y-6,64,10);g.fillStyle=v>.85?'#ff4d4d':'#ffb100';g.fillRect(x-30,y-4,60*v,6)};
+ g.fillStyle='#0f1b33';g.fillRect(x-32,y-6,64,10);g.fillStyle=v>.85?'#ff4d4d':'#ffb100';g.fillRect(x-30,y-4,60*v,6)});

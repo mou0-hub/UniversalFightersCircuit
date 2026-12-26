@@ -17,7 +17,7 @@ function hardness(q,a){
  return 1+heat(q)*FX.press*(1.15-st(q,'밸런스'))+run*FX.hurry*(1.15-st(q,'터치'))+twist*FX.twist*(1.15-st(q,'민첩'))+(1-(q.sta??1))*FX.tired;
 }
 // 슛·패스: 타격 직후 상황 오차를 더한다
-{const strike0=strike;strike=(name,o,pw)=>{
+{strike=layer('strike','statfx',strike,strike0=>(name,o,pw)=>{
  const q=p,face=q.h;strike0(name,o,pw);
  if(last!==q||trail.length)return;
  const sp=Math.hypot(b.vx,b.vy);if(sp<.5)return;
@@ -25,10 +25,10 @@ function hardness(q,a){
  const bad=hardness(q,a0)-1;q.h=h;
  const a=a0+(rnd()-.5)*2*FX.angle*bad,v=sp*(1-bad*.04*rnd());
  b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;
-}}
+})}
 // 첫 터치
 let touched=null;
-{const actors0=actors;actors=dt=>{actors0(dt);
+{actors=layer('actors','statfx',actors,actors0=>dt=>{actors0(dt);
  const q=holder;
  if(q&&q!==touched&&!q.gk&&!(q.swing>0)){
   const rx=b.vx-q.vx,ry=b.vy-q.vy,rel=Math.hypot(rx,ry);
@@ -38,7 +38,7 @@ let touched=null;
   }
  }
  touched=q;
-}}
+})}
 // 공중볼 경합: 몸무게, 키, 몸싸움, 가속도(점프)
 const airPower=q=>mass(q)*hr(q)**3*(.4+st(q,'몸싸움'))*(.7+.6*st(q,'가속도'))*(.6+.4*(q.bal??1));
 function airDuel(q){

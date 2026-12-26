@@ -1,0 +1,56 @@
+/* UX 계층: 간격, 누름 반응, 바텀시트, 토스트, 목록 정리 */
+#career{--ux-line:#26324a;--ux-soft:#1c2533;--ux-neon:#c8ff2e}
+.ux-hide{display:none!important}
+#career main{overscroll-behavior:contain;scroll-padding-bottom:96px;-webkit-overflow-scrolling:touch}
+#career canvas:not(#c),.sheet canvas{touch-action:pan-y}
+#career .tk,#career .drag{touch-action:none}
+#career button{transition:transform .12s,background-color .15s,border-color .15s}
+#career button:active{transform:scale(.97)}
+#career .fm-row,#career .seg,#career .cx-filter,#career .mx-tiles{scrollbar-width:none;overscroll-behavior-x:contain}
+.ux-more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;flex-shrink:0;padding:0 16px;border:1px solid var(--ux-line);border-radius:14px;background:transparent;color:#f4f7fb;font-weight:700}
+.ux-more span{color:var(--ux-neon);font-size:20px}
+/* 바텀시트: 모든 창이 아래에서 올라온다 */
+.sheet{align-items:end!important;place-items:end center!important;background:#04070ccc!important;backdrop-filter:blur(6px)}
+.sheet>section{width:min(560px,100vw)!important;max-height:84dvh!important;overflow:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom))!important;animation:ux-up .24s cubic-bezier(.2,.8,.2,1)}
+.sheet>section::before{content:'';flex:none;display:block;width:40px;height:4px;margin:0 auto 6px;border-radius:2px;background:#3a4760}
+.ux-sheet>section{display:flex;flex-direction:column;gap:8px;overflow:hidden!important;padding:12px 16px;background:#141b26!important;color:#f4f7fb}
+.ux-sheet header{display:flex;align-items:center;justify-content:space-between}
+.ux-sheet header button{width:44px;min-height:44px;border-radius:50%;background:var(--ux-soft,#1c2533);color:#f4f7fb}
+.ux-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.ux-body>*{flex-shrink:0}
+.ux-body button.row,.ux-body>button{text-align:left;padding:10px 14px;border-radius:14px;background:#1c2533;color:#f4f7fb;border:0}
+.ux-body>button.on{background:#c8ff2e;color:#0a0e14}
+.ux-body button small{display:block;opacity:.7}
+@keyframes ux-up{from{transform:translateY(40px);opacity:0}}
+/* 토스트: 위에서 내려오는 알림 */
+.eq-toast{position:fixed!important;z-index:90!important;top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important;left:50%!important;transform:translateX(-50%);width:max-content;max-width:min(92vw,480px);padding:12px 18px 12px 16px!important;border-radius:16px!important;background:#1c2533f2!important;color:#f4f7fb!important;border-left:4px solid #c8ff2e;box-shadow:0 10px 30px #0008;animation:ux-drop .22s ease-out}
+@keyframes ux-drop{from{transform:translate(-50%,-14px);opacity:0}}
+/* 화면별 */
+#career .mx-tiles{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:8px;overflow:visible;flex-shrink:0}
+#career .mx-tiles>div{width:auto!important;min-width:0;padding:10px 8px!important}
+#career .mx-tiles b{font-size:clamp(20px,6vw,30px)!important}#career .mx-tiles span,#career .mx-tiles small{font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#career .th-vs .ux-ace{background:linear-gradient(180deg,#26324a,#141b26);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#career main[data-ux^='club-0']>section{min-height:0}
+#career main[data-ux^='club-0']{display:grid!important;grid-template-columns:1fr 1fr;align-content:start;gap:10px}
+#career main[data-ux^='club-0']>:not(section),#career main[data-ux^='club-0']>section:first-of-type{grid-column:1/-1}
+#career main .cx-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+#career .cx-grid>.cc{flex-direction:column;align-items:center;text-align:center;padding:8px 4px;cursor:pointer;min-width:0}
+#career .cx-grid>.cc>div small{display:none}#career .cx-grid>.cc em{font-size:10px}#career .cx-grid>.cc b{font-size:13px}
+.ux-detail{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ux-detail canvas{position:static!important;inset:auto!important}
+.ux-detail h4{margin:4px 0 0;font-size:20px;color:#c8ff2e}
+.ux-detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;width:100%;margin:8px 0 0;padding:12px 16px;border-radius:16px;background:#1c2533;text-align:left}
+.ux-detail dt{color:#93a0b5}.ux-detail dd{margin:0}
+.ux-tabs{display:flex;gap:6px;overflow-x:auto;flex-shrink:0;position:sticky;top:0;z-index:2;padding:4px 0;background:#141b26;scrollbar-width:none}
+.ux-tabs button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;background:#1c2533;color:#93a0b5;border:0}
+.ux-tabs button.on{background:#c8ff2e;color:#0a0e14;font-weight:800}
+@media(prefers-reduced-motion:reduce){.sheet>section,.eq-toast{animation:none}}
+/* 캐릭터 그림은 카드 안에 둔다 */
+#career .th-vs canvas,#career .ux-ace canvas{position:static;inset:auto;flex:none;max-width:100%}
+/* 배너 그림 파일이 없으면 빈 상자를 만들지 않는다 */
+html:not(.has-train) #career.fm main[data-v="mgrow"]::before,
+html:not(.has-market) #career.fm main[data-v="market"]::before,
+html:not(.has-club) #career.fm main[data-v="club"]::before{display:none}
+/* 선택한 항목은 글자를 진하게 */
+.ux-sheet .ux-body button.on{background:#c8ff2e!important;color:#0a0e14!important}
+.ux-sheet .ux-body button.on *{color:#0a0e14!important}

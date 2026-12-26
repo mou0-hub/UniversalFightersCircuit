@@ -1,0 +1,21 @@
+.dt-back { position: fixed; inset: 0; z-index: 7500; display: flex; justify-content: center; align-items: center; padding: 12px; background: #000c; }
+.dt-back section { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; gap: 8px; padding: 16px; overflow-y: auto; border-radius: 20px; background: var(--card, #141b26); color: var(--ink, #f4f7fc); text-align: center; }
+.dt-back section > * { flex: 0 0 auto; margin: 0; }
+.dt-back button { min-height: 44px; padding: 8px 12px; border: 2px solid transparent; border-radius: 14px; background: var(--soft, #2a3347); color: var(--ink, #f4f7fc); font: inherit; cursor: pointer; }
+.dt-back button:disabled { opacity: .4; }
+.dt-back button.on { border-color: var(--neon, #c8ff2e); }
+.dt-back button.dt-go { background: var(--neon, #c8ff2e); color: #0a0e14; font-weight: 700; }
+.dt-back small { display: block; color: var(--mute, #93a0b5); font-size: 11px; }
+.dt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.dt-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.dt-days div { min-height: 44px; padding: 4px 0; border: 2px solid var(--line, #2a3347); border-radius: 10px; }
+.dt-days .done { background: var(--soft, #2a3347); }
+.dt-days .now { border-color: var(--neon, #c8ff2e); }
+.dt-result { padding: 16px; border: 2px solid var(--line, #2a3347); border-radius: 16px; animation: dt-flip .4s ease-out; }
+.dt-result i { display: block; font-size: 40px; font-style: normal; }
+.dt-result.great { border-color: var(--neon, #c8ff2e); box-shadow: 0 0 24px #c8ff2e88; }
+.dt-up { margin: 6px 0 0; }
+.dt-prog { margin-top: 8px; text-align: left; }
+.dt-prog i { height: 6px; border-radius: 3px; background: var(--neon, #c8ff2e); }
+@keyframes dt-flip { from { transform: rotateY(90deg); } }
+.dt-back section button.on { border-color: var(--neon, #c8ff2e); background: #2c3a12; color: #f4f7fc; }
