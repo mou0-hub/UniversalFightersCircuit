@@ -41,6 +41,15 @@ Object.assign(TUNE.ai,{
  fov:['판단',1.4,2.5],aware:['판단',2,4.5],blind:['판단',.2,.6],foresee:['판단',0,1],ahead:['판단',1,4],through:['판단',0,.25],
  runSpace:['판단',4,2],runTime:['적극성',1.4,2.6],cover:['판단',.2,.4],nutRange:['터치',1.2,2.4],bumpArm:['몸싸움',.7,1.2],bumpCd:['적극성',2.8,1.6]
 });
+// 예전에 코드에 박혀 있던 판단값. 능력치 70이면 이전과 같은 값이 됩니다
+Object.assign(TUNE.ai,{
+ markPull:['판단',.13,.03],zonePull:['판단',.22,.12],zoneTuck:['판단',.97,.87],freeTuck:['판단',.99,.89],zoneArea:['판단',.31,.51],
+ winBase:['판단',.63,.73],winStep:['판단',.08,.18],winFloor:['판단',.27,.17],
+ passSpeed:['짧은패스',.76,.96],passAdd:['짧은패스',4.6,6.6],shotMinPow:['슛파워',.56,.76],
+ dribRisk:['터치',.44,.24],dribPress:['밸런스',.44,.24],nutAngle:['민첩',.21,.41],
+ pokeReach:['적극성',1.19,1.49],pokeBrave:['적극성',.29,.59],
+ readBall:['판단',.4,1.9] // 흐르는 공을 몇 초 앞까지 읽는가
+});
 // 성향별 움직임. high 전진, come 공에 다가감, wide 벌림, run 침투, press 압박, nut 돌파, bump 몸싸움
 TUNE.role={
  스트라이커:{high:.3,come:0,wide:.7,run:1,press:.3,nut:.3,bump:0},

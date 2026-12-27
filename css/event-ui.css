@@ -1,0 +1,22 @@
+#career main section.ev{grid-column:1/-1;flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px;margin:0 auto;padding:14px;border:1px solid #d9b45a;border-radius:20px;background:#131c2c;color:#eef2f8;animation:ev-in .35s ease-out}
+.ev-top{text-align:center}.ev-top i{font-size:52px;font-style:normal}.ev-top h2{margin:6px 0}.ev-top p{margin:0 0 6px;line-height:1.6;color:#b9c4d6}
+#career main .ev button.ev-pick{display:block;width:100%;height:auto;padding:14px;text-align:left;border:1px solid #33415c;border-radius:14px;background:#1c2940;color:#eef2f8}
+#career main .ev button.ev-pick:is(:hover,:focus-visible){border-color:#d9b45a}
+.ev-pick strong{display:block;margin-bottom:8px;font-size:1.1em}.ev-pick span{display:flex;flex-wrap:wrap;gap:6px}
+.ev-pick em{font-style:normal;padding:6px 10px;border-radius:8px;background:#2a3650}.ev-pick em.gain{background:#143d2c;color:#8ff0bd}.ev-pick em.loss{background:#47202a;color:#ffaab4}
+.ev-pick em small{display:block;opacity:.8;color:inherit}
+@keyframes ev-in{from{opacity:0;transform:scale(.96)}}
+@media(prefers-reduced-motion:reduce){#career main section.ev{animation:none}}
+/* 더보기 */
+#career main .fl-more{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;margin:0 auto}
+.fl-more header{padding:18px;border-radius:18px;background:#1d3a5f;color:#fff}.fl-more h2{margin:4px 0 0}
+.fl-more dl{margin:0;padding:4px 16px;border-radius:16px;background:#131c2c;color:#eef2f8}
+.fl-more dl div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #2a3650}.fl-more dl div:last-child{border:0}.fl-more dd{margin:0;font-weight:700}
+#career main .fl-more button.fl-link{display:flex;align-items:center;gap:14px;padding:16px;text-align:left;border-radius:16px}
+.fl-link i{font-size:30px;font-style:normal}.fl-link small{display:block;opacity:.75}
+/* 모바일 배너: 높이가 0으로 접히지 않게 고정 */
+@media(max-width:800px),(max-height:500px){
+#career.fm main:is([data-v="mgrow"],[data-v="market"],[data-v="club"])::before{flex:0 0 auto;width:100%;height:110px;min-height:110px;aspect-ratio:auto}
+#career .banner{flex:0 0 auto;min-height:120px}}
+
+.fl-net{padding:16px;border-radius:16px;background:#131c2c;color:#eef2f8;text-align:center;border:2px solid #5ee07a}.fl-net b{display:block;font-size:26px;color:#5ee07a}.fl-net p{margin:6px 0 0;font-size:13px}.fl-net.minus{border-color:#ff6b6b}.fl-net.minus b{color:#ff6b6b}

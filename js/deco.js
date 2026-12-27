@@ -47,7 +47,7 @@ function decoGacha(){
 SHOP['로테이션']=()=>{
  const turn=Math.floor(C.round/DECO.every),key=C.season+'-'+turn+'-4';
  if(C.rot?.key!==key){C.rot={key,sold:[]};const seen=new Set();while(seen.size<DECO.show.deco)seen.add(decoRoll()[0]);C.rot.deco=[...seen];
-  const slot=Object.keys(EQ.slots);const fixed=new Set();while(fixed.size<DECO.show.shopGear)fixed.add(Math.random()*EQ.shop.length|0);
+  const slot=Object.keys(EQ.slots);const fixed=new Set();while(fixed.size<DECO.show.shopGear){const j=Math.random()*EQ.shop.length|0;if(!EQ.shop[j][5])fixed.add(j)}
   C.rot.gear=[...[...fixed].map(i=>({s:EQ.shop[i][0],g:0,shop:i})),...Array.from({length:DECO.show.rareGear}).map(()=>{let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;return{s:slot[Math.random()*slot.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0]}})];save()}
  const c=card('로테이션 상점',`<p>${DECO.every-C.round%DECO.every}경기 뒤 상품이 바뀝니다</p>`),box=el('<div class="sp-grid"></div>');c.append(box);main.append(c);
  const add=(id,html,cost,have,buy)=>{const sold=have||C.rot.sold.includes(id);box.append(B(`${html}<em class="sp-price">${sold?'보유':'◆ '+cost}</em>`,()=>{if(!sold)ask(`${html}<br>구매 ◆ ${cost}`,()=>{if(!spend(cost))return;C.rot.sold.push(id);buy();save();toast('구매했습니다')})},sold||money()<cost?'sp-item poor':'sp-item'))};

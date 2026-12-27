@@ -21,7 +21,7 @@ function playCup(name,mine){
   let pk=null;if(x===y){pk=[0,0];for(let k=0;k<5||pk[0]===pk[1];k++){pk[0]+=lrnd()<.75;pk[1]+=lrnd()<.75}}
   const w=(pk?pk[0]>pk[1]:x>y)?m.h:m.a;next.push(w);C.clubs[w].money+=CD.cup.win;
   if(my)news(`컵 ${name}: ${C.clubs[m.h].name} ${x}:${y} ${C.clubs[m.a].name}${pk?` (승부차기 ${pk[0]}:${pk[1]})`:''}, ${C.clubs[w].name} 승`);
-  cup.log.push({name,h:m.h,a:m.a,x,y,w})}
+  cup.log.push({name,h:m.h,a:m.a,x,y,w,pk});if(my)cup.show=cup.log.at(-1)}
  cup.alive=next;delete C.cupTie;
  if(next.length===1){cup.champion=next[0];C.clubs[next[0]].money+=CD.cup.champion;news(`컵 우승: ${C.clubs[next[0]].name}`)}}
 function cupMatch(){const a=cupState().alive,i=a.indexOf(C.my)&~1;return{h:a[i],a:a[i+1]}}
@@ -31,6 +31,7 @@ const newsCard=()=>card('소식',C.news.slice(0,6).map(n=>`<p>${n.s}시즌 ${esc
 const MVIEW={
  new(){
   banner('title','감독 부임','맡을 구단을 정하세요');const c=card('새 구단');
+  dropdown(c,'리그',Object.entries(LEAGUES).filter(([,v])=>v.start).map(([k,v])=>[k,`${v.name} (AI ${v.ovr})`]),pickedLeague,v=>{pickLeague(v);render()});
   dropdown(c,'연고 구단',CD.clubs.map((v,i)=>[i,v]),clubDraft.club,v=>clubDraft.club=+v);
   const n=el(`<label>구단 이름 (비우면 기본 이름)<input maxlength="12" value="${esc(clubDraft.name)}"></label>`);n.lastChild.oninput=e=>clubDraft.name=e.target.value;c.append(n);
   dock().append(B('첫 화면',toTitle),B('감독 시작',()=>{newCareer({mode:'manager',club:clubDraft.club});const name=clubDraft.name.replace(/[<>&"]/g,'').trim();if(name)C.clubs[C.my].name=name;Object.assign(C,{form:'1-2-1',tactic:'균형',fac:{}});save()},'hot'))},
@@ -41,7 +42,7 @@ const MVIEW={
   if(C.pending.length){const e=CD.events.find(e=>e.id===C.pending[0]),o=card(e.text);e.pick.forEach(([t],i)=>o.append(B(t,()=>choose(i))));return}
   card('다음 리그 경기',`<div class="vs"><b>${c.name}</b><i>VS</i><b>${nm(m.h===C.my?m.a:m.h)}</b></div><p>${m.h===C.my?'홈':'원정'} 경기, ${C.form}, ${C.tactic}</p>`);
   card('리그 순위',`<table>${standings().map((r,i)=>`<tr class="${r.id===C.my?'me':''}"><td>${i+1}<td>${nm(r.id)}<td>${r.w}-${r.d}-${r.l}<td>${r.gf}:${r.ga}<td>${r.pts}`).join('')}</table>`);
-  card('컵 대회',cup.champion!=null?`<p>우승: ${nm(cup.champion)}</p>`:`<p>${cup.alive.includes(C.my)?'생존 중':'탈락'} (8강 4R, 4강 8R, 결승 12R)</p>`+cup.log.slice(-4).map(g=>`<p>${g.name} ${nm(g.h)} ${g.x}:${g.y} ${nm(g.a)}</p>`).join(''));
+  card('컵 대회',cupBracket());
   newsCard();dock().append(B('▶ 경기 시뮬레이션',watchMatch,'hot'),B('결과만 보기',()=>{const r=C.round,s=C.season;playRound();const g=C.season===s&&C.schedule[r].find(m=>m.h===C.my||m.a===C.my);note=g?`${nm(g.h)} ${g.score[0]} : ${g.score[1]} ${nm(g.a)}`:'시즌이 끝났습니다'}));
   if(note)main.prepend(el(`<section><h3>${note}</h3></section>`))},
  msquad(){VIEW.squad();const seg=el('<div class="seg"></div>');for(const v of Object.keys(CD.tacticSim))seg.append(B(v,()=>{C.tactic=v;save()},C.tactic===v?'on':''));main.prepend(seg)},
@@ -57,7 +58,7 @@ const MVIEW={
   const c=C.clubs[C.my];C.fac??={};card('구단 시설',`<p>자금 ${Math.round(c.money)}</p>`);
   for(const f of CD.facility){const lv=C.fac[f.id]??0,cost=f.cost*(lv+1),s=card(`${f.name} ${lv}/${f.max}`,`<p>${f.desc}</p>`);
    const b=B(lv<f.max?`투자 (${cost})`:'최고 단계',asking(`시설 투자 ◆ ${cost}`,()=>{c.money-=cost;C.fac[f.id]=lv+1;save()}));b.disabled=lv>=f.max||c.money<cost;s.append(b)}
-  card('역대 기록',C.history.map(h=>`<p>${h.season}시즌 ${h.rank}위, 리그 우승 ${nm(h.champion)}</p>`).join('')||'<p>첫 시즌을 마치면 기록됩니다</p>');
+  card('역대 기록',C.history.map(h=>`<p>${h.season}시즌 ${h.rank}위, 리그 우승 ${esc(h.championName??nm(h.champion))}${h.scorer?` · 득점왕 ${esc(h.scorer[0])} ${h.scorer[1]}골`:''}</p>`).join('')||'<p>첫 시즌을 마치면 기록됩니다</p>');
   const d=card('메뉴');d.append(B('첫 화면',toTitle),B(wipe?'한 번 더 누르면 새로 시작':'새 구단 (저장 덮어씀)',()=>{if(wipe){C=null;wipe=false}else wipe=true},'danger'))}
 };
 const baseOpt=VIEW.opt;VIEW.opt=()=>{baseOpt();card('모드').append(B('첫 화면',toTitle))};

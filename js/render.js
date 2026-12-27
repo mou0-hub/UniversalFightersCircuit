@@ -92,19 +92,20 @@ function goal(x){const d=Math.sign(x)*1.2,w=W.goalW,h=W.goalH;
  for(let y=-w;y<=w;y+=w/4)line([[x,y,h],[x+d,y,h],[x+d,y,0]],'#1d444088',1);
  line([[x,-w,0],[x,-w,h],[x,w,h],[x,w,0]],'#d23b45',4)}
 function draw(){
- g.fillStyle='#10272f';g.fillRect(0,0,vw,vh);
+ const lg=curLeague(),T=lg.stadium;g.fillStyle=T.sky;g.fillRect(0,0,vw,vh);
  const {L,S}=W,R_=W.corner,edge=x=>Math.abs(x)>L-R_?S-R_+Math.sqrt(Math.max(0,R_*R_-(Math.abs(x)-L+R_)**2)):S;
  const band=(a,c)=>{const xs=Array.from({length:33},(_,i)=>a+(c-a)*i/32);return[...xs.map(x=>[x,-edge(x),0]),...xs.reverse().map(x=>[x,edge(x),0])]};
  const rim=[];for(const [sx,sy,from] of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=10;i++){const a=(from+i/10)*Math.PI/2;rim.push([sx*(L-R_)+Math.cos(a)*R_,sy*(S-R_)+Math.sin(a)*R_,0])}
- fill(band(-L,L),'#d5e5e9');
- for(let x=-L;x<L;x+=8)fill(band(x,x+4),'#c9dde3');
- line(rim,'#ffb000',4,true);line(rim.map(q=>[q[0],q[1],.8]),'#eef6f7aa',2,true);
- for(let i=0;i<rim.length;i+=2)line([rim[i],[rim[i][0],rim[i][1],.8]],'#eef6f755',1);line([[0,-S,0],[0,S,0]],'#d23b45',3);line(ring(0,0,0,3),'#2e6fd0',2,true);
- for(const s of[-1,1])line([[s*L,-5,0],[s*(L-5),-5,0],[s*(L-5),5,0],[s*L,5,0]],'#d23b45',2);
+ drawStands(T);
+ fill(band(-L,L),T.grass[0]);
+ for(let x=-L;x<L;x+=8)fill(band(x,x+4),T.grass[1]);
+ line(rim,T.rim,4,true);line(rim.map(q=>[q[0],q[1],.8]),'#eef6f7aa',2,true);
+ for(let i=0;i<rim.length;i+=2)line([rim[i],[rim[i][0],rim[i][1],.8]],'#eef6f755',1);line([[0,-S,0],[0,S,0]],T.line,3);line(ring(0,0,0,3),T.line,2,true);
+ for(const s of[-1,1])line([[s*L,-5,0],[s*(L-5),-5,0],[s*(L-5),5,0],[s*L,5,0]],T.line,2);
  goal(-L);goal(L);
  if(trail.length>1){line(trail.map(q=>[q[0],q[1],.01]),'#10272f44',2);line(trail,'#e07800',2)}
  fill(ring(b.x,b.y,0,W.r*1.5),'#0005');
- const bd=()=>dotAt([b.x,b.y,b.z],W.r*1.6,'#ffb000');
+ const bd=()=>drawBallSkin(lg.ball);
  [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;drawPlayer()}});p=ctl;
  nameTags();
  if(target)line(ring(target[0],target[1],.02,.14),'#d23b45',2,true);

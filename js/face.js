@@ -1,7 +1,7 @@
 // 표정 데이터. 위에서부터 조건(when)이 먼저 맞는 표정을 씁니다. 항목을 추가하면 자동 적용됩니다
 // d.eye(x,z,w,h,색) 사각 판, d.line(x1,z1,x2,z2,색) 선. 좌표는 얼굴 가운데 기준
 const INK='#2a1613',RED='#8e2f2c';
-const eyes=d=>{for(const s of[-1,1]){const x=s*.175;d.eye(x,-.02,.066,.088,INK);d.eye(x,-.06,.048,.032,'#6b3a2c',1);d.eye(x-.022,.028,.022,.026,'#fff',2);d.eye(x+.024,-.05,.01,.012,'#fff',2)}};
+const eyes=d=>{for(const s of[-1,1]){const x=s*.175;const[w,h]=d.look?.shape??[1,1];d.eye(x,-.02,.066*w,.088*h,INK);d.eye(x,-.06*h,.048*w,.032*h,d.look?.iris??'#6b3a2c',1);d.eye(x-.022,.028,.022,.026,'#fff',2);d.eye(x+.024,-.05,.01,.012,'#fff',2)}};
 const brows=(d,inner,outer)=>{for(const s of[-1,1])d.line(s*.09,inner,s*.25,outer,INK)};
 const smile=d=>{d.line(-.08,-.15,0,-.19,RED);d.line(0,-.19,.08,-.15,RED)};
 const FACE={
@@ -22,6 +22,6 @@ function faceState(p){
   if(near)near.faceHappy=time+1.2}
  p.faceEnd=p.fall;
  return Object.keys(FACE).find(k=>FACE[k].when(p))}
-function drawFace(name,female,plate,line){
- const HZ=1.86,F=.338,d={eye:(x,z,w,h,col,layer=0)=>plate(x,HZ+z,w,h,col,F+layer*.003),line:(x1,z1,x2,z2,col)=>line(x1,HZ+z1,x2,HZ+z2,col,F+.007)};
+function drawFace(name,female,plate,line,look){
+ const HZ=1.86,F=.338,d={look,eye:(x,z,w,h,col,layer=0)=>plate(x,HZ+z,w,h,col,F+layer*.003),line:(x1,z1,x2,z2,col)=>line(x1,HZ+z1,x2,HZ+z2,col,F+.007)};
  (FACE[name]??FACE.normal).draw(d,female)}

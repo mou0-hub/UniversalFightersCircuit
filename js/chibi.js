@@ -25,10 +25,15 @@ function build(S){
   at_('ft'+s,G&&'shoe');
   blob([x,.07,.1],.125,.2,.085,up,{e:3.5,paint:m=>m[2]<.055?sole:m[2]<.12&&m[1]>.02?(G?tone(up,.35):accent):up});
   for(const z of[.13,.16])tube([x-.06,.245,z],[x+.06,.245,z],.012,.012,G?G.t:grey);
-  if(G){tube([x,0,.13],[x,0,.27],.112,.108,up);tube([x,0,.245],[x,0,.275],.118,.118,G.t);if(G.g>=2)for(const k of[-1,1])spike([x+k*.11,-.02,.13],[x+k*.16,-.2,.24],.045,G.t)}
+  if(G){tube([x,0,.13],[x,0,.27],.112,.108,up);tube([x,0,.245],[x,0,.275],.118,.118,G.t);if(G.g>=1)for(const k of[-1,1])tube([x+k*.122,-.08,.07],[x+k*.118,.14,.12],.012,.012,G.t);
+    if(G.g>=2){blob([x,-.08,.13],.11,.075,.1,tone(up,-.3),{e:3});tube([x-.11,.07,.19],[x+.11,.07,.19],.028,.028,'#17191e')}
+    if(G.g>=3){blob([x,.21,.085],.105,.075,.06,'#202228',{e:3});for(const k of[-.04,.04])blob([x+k,.25,.165],.014,.014,.014,G.t)}}
   at_('sk'+s);tube([x,0,.14],[x,0,.4],.093,.1,white,{paint:m=>m[2]>.31&&m[2]<.36?jersey:white});tube([x,0,.39],[x,0,.52],.092,.1,skin);
   if(E.bottom){const K=E.bottom;at_('sk'+s,'bottom');tube([x,0,.4],[x,0,.6],.108,.114,K.c);for(const z of[.41,.575])tube([x,0,z],[x,0,z+.025],.118,.12,'#15171c');
-   blob([x,.1,.5],.075,.045,.085,tone(K.c,.25),{e:2.6});blob([x,.142,.5],.04,.014,.05,K.t)}
+   blob([x,.1,.5],.075,.045,.085,tone(K.c,.25),{e:2.6});blob([x,.142,.5],.04,.014,.05,K.t);
+   if(K.g>=2)blob([x,.125,.5],.092,.055,.105,tone(K.c,K.g>=4?-.08:.12),{e:3});
+   if(K.g>=3)for(const k of[-.12,.12]){tube([x+k,0,.4],[x+k,0,.6],.019,.019,'#8f959f');blob([x+k*1.08,0,.5],.028,.034,.034,K.t)}
+   if(K.g>=4)tube([x-.05,.182,.5],[x+.05,.182,.5],.011,.011,K.t)}
   at_('th'+s);tube([x,0,.5],[x,0,.63],.098,.11,skin);
   loft([x,0,.6],[s*.13,0,.86],[[0,.15,.155],[.12,.165,.17],[1,.14,.165]],jersey,{n:12,e:3.4,paint:m=>m[2]<.645?white:Math.abs(m[0])>.27?white:jersey})}
  at_('torso');
@@ -45,7 +50,10 @@ function build(S){
    loft([s*.27,0,1.405],[s*.47,0,1.24],[[0,.075,.15],[.25,.11,.185],[.8,.12,.19],[1,.085,.15]],T.c,{n:12,e:3});
    loft([s*.455,0,1.255],[s*.485,0,1.205],[[0,.115,.185],[1,.1,.165]],T.t,{n:12,e:3});blob([s*.39,.19,1.32],.024,.014,.024,grey);
    loft([s*.3,0,1.45],[s*.44,0,1.34],[[0,.02,.09],[.5,.03,.12],[1,.015,.08]],tone(T.c,.3),{n:8});
-   if(T.g>=3)for(const y of[-.09,.04])spike([s*.4,y,1.4],[s*.56,y-.05,1.55],.045,T.t)}
+   if(T.g>=1)tube([s*.3,.19,1.38],[s*.12,.2,1.18],.022,.022,'#1b1d23');
+   if(T.g>=2)blob([s*.4,0,1.4],.115,.19,.065,tone(T.c,T.g>=4?-.08:.14),{e:3});
+   if(T.g>=3){loft([s*.47,0,1.2],[s*.52,0,1.11],[[0,.09,.15],[1,.075,.13]],T.c,{n:12,e:3});for(const y of[-.1,0,.1])tube([s*.33,y,1.47],[s*.49,y,1.38],.011,.011,T.t)}
+   if(T.g>=4)tube([s*.3,.185,1.43],[s*.49,.185,1.3],.016,.016,T.t)}
   at_('fa'+s);tube(el,ha,.07,.058,skin);blob([s*.565,.035,.73],.068,.072,.066,skin);tube([s*.53,.07,.75],[s*.51,.1,.69],.025,.022,skin)}
  // 채: 전완의 밴드 두 개에 레일을 달고, 곧은 나무판을 팔 방향으로 고정한다. 그 손만 반장갑
  {const G=E.claw,el=[.46,0,1.02],ha=[.55,.03,.77],mix=t=>el.map((v,k)=>v+(ha[k]-v)*t),out=norm([.75,.66,.27]),wide=norm(cross(out,sub(ha,el)));
@@ -63,13 +71,20 @@ function build(S){
   const a=at(.3,.155),b=at(2.55,.155);
   loft(a,b,[[0,.05,.026],[.04,.078,.028],[.95,.082,.028],[1,.05,.022]],wood,{n:8,e:7,side:wide,paint:m=>{const t=Math.hypot(...sub(m,a))/Math.hypot(...sub(b,a));return G&&G.g>=2&&t>.86?trim:wood}});
   for(const x of[-.028,.032])tube(at(.45+x*4,.184),at(1.9+x*7,.184),.007,.004,'#c4925a',{n:6});
+  if(G&&G.g>=1)for(let i=0;i<G.g+1;i++)tube(at(.5+i*.1,.19),at(.55+i*.1,.19),.03,.03,'#1b1d23',{n:6});
+  if(G&&G.g>=3)loft(at(.12,.165),at(.5,.165),[[0,.07,.022],[1,.045,.016]],'#24252b',{n:8,e:5,side:wide});
   if(G&&G.g>=3)blob(at(.9,.19),.028,.028,.028,trim,{n:8,e:2})}
  at_('head');
  // 머리: 네모에 가깝게 둥근 상자
  const HZ=1.86;blob([0,0,HZ],.4,.33,.37,skin,{n:20,e:5});
  const F=.338,plate=(x,z,w,h,col,y=F,r=.3)=>{const p=[[-w+w*r,-h],[w-w*r,-h],[w,-h+h*r],[w,h-h*r],[w-w*r,h],[-w+w*r,h],[-w,h-h*r],[-w,-h+h*r]].map(([a,b])=>[x+a,y,z+b]);for(let i=1;i<7;i++)tri(p[0],p[i+1],p[i],col)};
  for(const s of[-1,1])plate(s*.255,HZ-.14,.058,.026,'#f29c98',F+.001,.7);
- drawFace(S.face,S.sex==='여',plate,(x1,z1,x2,z2,col,y)=>{const l=Math.hypot(x2-x1,z2-z1)||1,a=-(z2-z1)/l*.013,b=(x2-x1)/l*.013;quad([x1-a,y,z1-b],[x2-a,y,z2-b],[x2+a,y,z2+b],[x1+a,y,z1+b],col)});
+ drawFace(S.face,S.sex==='여',plate,(x1,z1,x2,z2,col,y)=>{const l=Math.hypot(x2-x1,z2-z1)||1,a=-(z2-z1)/l*.013,b=(x2-x1)/l*.013;quad([x1-a,y,z1-b],[x2-a,y,z2-b],[x2+a,y,z2+b],[x1+a,y,z1+b],col)},S.eyes);
+ {const B=S.beard,c=tone(hair,-.1),y=F+.004;
+  if(B==='stubble')for(let i=-4;i<=4;i++)for(const z of[-.235,-.265])plate(i*.045,HZ+z+(Math.abs(i)>2?.025:0),.007,.007,tone(skin,-.3),y);
+  if(B==='mustache'||B==='goatee'||B==='full')for(const s of[-1,1])plate(s*.045,HZ-.128,.05,.014,c,y,.6);
+  if(B==='goatee'||B==='full')plate(0,HZ-.265,.07,.038,c,y,.6);
+  if(B==='full'){plate(0,HZ-.29,.19,.04,c,y,.6);for(const s of[-1,1])plate(s*.17,HZ-.235,.045,.045,c,y+.001,.8)}}
  // 고글, 목걸이. 모양은 deco-data.js 마지막 칸
  if(S.goggle){const c=S.goggle,k=S.goggleShape,y=F+.04;for(const s of[-1,1]){const x=s*.175,z=HZ-.02;
    const p=k==='round'?Array.from({length:10},(_,i)=>[x+Math.cos(i*.628)*.115,y,z+Math.sin(i*.628)*.108]):[[x-.11,y,z-.095],[x+.11,y,z-.095],[x+.11,y,z+.095],[x-.11,y,z+.095]];
@@ -85,10 +100,10 @@ function build(S){
  // 머리카락
  drawHair(S.style,hair,accent,HZ,{loft,blob,tone});
  const H=E.head,full=H&&H.shop==null;
- if(H&&!full){at_('head','head');const c=H.c,pad=H.shop===1;
+ if(H&&!full&&!H.style){at_('head','head');const c=H.c,pad=H.shop===1;
   loft([0,-.02,HZ+.19],[0,-.02,HZ+.5],[[0,.455,.385],[.45,.45,.38],[.8,.35,.3],[1,.15,.13]],c,{n:24,e:3.6});
   loft([0,-.02,HZ+.19],[0,-.02,HZ+.25],[[0,.465,.395],[1,.465,.395]],pad?tone(c,.35):grey,{n:24,e:3.6});
-  for(const x of[-.2,0,.2])tube([x,-.22,HZ+.5],[x,.2,HZ+.5],pad?.045:.018,pad?.045:.018,tone(c,.25));
+  for(const x of(H.shop===1?[-.2,0,.2]:[-.28,-.14,0,.14,.28]))tube([x,-.22,HZ+.5],[x,.2,HZ+.5],pad?.045:.018,pad?.045:.018,tone(c,.25));
   for(const s of[-1,1]){if(pad){blob([s*.45,0,HZ],.06,.14,.17,c);blob([s*.505,0,HZ],.015,.06,.07,H.t)}tube([s*.45,.04,HZ+.2],[s*.34,.27,HZ-.3],.018,.018,'#22252c');tube([s*.34,.27,HZ-.3],[0,.36,HZ-.35],.018,.018,'#22252c')}}
  if(full){at_('head','head');const cz=HZ+.22,shell=H.g>=3?H.c==='#16141c'?'#2a2733':H.c:white,open=m=>!(m[1]>.14&&m[2]<HZ+.34-Math.max(0,Math.abs(m[0])-.3)*1.2)&&m[2]>HZ-.3+(m[1]>0?.12:0);
   loft([0,-.02,HZ-.24],[0,-.02,cz+.5],[[0,.45,.37],[.16,.5,.43],[.55,.52,.46],[.78,.48,.42],[.93,.34,.3],[1,.14,.13]],shell,{n:32,e:3.4,keep:open,paint:m=>Math.abs(m[0])<.105&&m[2]>HZ?H.t:shell});
@@ -98,7 +113,14 @@ function build(S){
   const bar=z=>{const p=[[-.5,.12],[-.36,.45],[-.13,.53],[.13,.53],[.36,.45],[.5,.12]].map(([x,y])=>[x,y,z-(y-.12)*.12]);for(let i=0;i<5;i++)tube(p[i],p[i+1],.019,.019,grey)};
   for(const z of[HZ+.46,HZ+.37,HZ+.28])bar(z);for(const x of[-.36,-.13,.13,.36])tube([x,.45+(Math.abs(x)<.2?.08:0),HZ+.24],[x,.45+(Math.abs(x)<.2?.08:0),HZ+.45],.017,.017,grey)}
  at_('head');
- if(S.grade>=4)for(const [x,z]of[[-.12,.03],[0,.11],[.12,.03]])spike([x,0,HZ+(full?.7:.43)+z-.06],[x*1.4,0,HZ+(full?.84:.57)+z],.045,'#ffd45a');
+  if(full){at_('head','head');
+   if(H.g>=1)for(const x of[-.24,.24])tube([x,-.2,HZ+.64],[x,.18,HZ+.66],.022,.022,'#1b1d23');
+   if(H.g>=2)tube([-.3,.37,HZ+.5],[.3,.37,HZ+.5],.024,.024,H.t);
+   if(H.g>=3)for(const s of[-1,1])tube([s*.47,-.2,HZ+.3],[s*.5,.14,HZ+.42],.02,.02,H.t);
+   if(H.g>=4)loft([0,-.34,HZ-.1],[0,-.4,HZ+.3],[[0,.22,.04],[1,.3,.05]],'#c9c4b8',{n:12,e:3});
+   at_('head')}
+ for(const[slot,G]of Object.entries(E)){const f=G.style?GEAR_SHAPES[G.style]:G.g>=3&&G.shop==null?GRADE_SHAPES[slot]:null;if(f){f({at_,tube,loft,blob,tone,HZ},G);at_('head')}}
+  if(S.grade>=4)for(const [x,z]of[[-.12,.03],[0,.11],[.12,.03]])spike([x,0,HZ+(full?.7:.43)+z-.06],[x*1.4,0,HZ+(full?.84:.57)+z],.045,'#ffd45a');
  // 체형: 몸은 키·체중·피지컬을 따르고, 머리는 거의 그대로 둔다
  const hs=(S.ht??168)/170,wd=Math.max(.9,Math.min(1.16,Math.sqrt((S.wt??60)/60/hs))),B=S.body,bones=[],slots=[];
  const fit=v=>Math.max(.92,Math.min(1.18,v??1)),L=1+(S.leg??0)*.09,A=1+(S.arm??0)*.1,lift=.84*(L-1),head=1+(hs-1)*.2,neck=1.45;
@@ -136,11 +158,12 @@ function paintChibi(cv,S,yaw,scale,cz){
  const sx=w/2,sy=h/2+cz*scale*.93;g.save();g.translate(sx,sy);g.scale(1,.24);const r=g.createRadialGradient(0,0,0,0,0,scale*.62);r.addColorStop(0,'#0007');r.addColorStop(1,'#0000');g.fillStyle=r;g.beginPath();g.arc(0,0,scale*.62,0,7);g.fill();g.restore();
  g.drawImage(gc,0,0);
 }
-const gearSpec=e=>Object.fromEntries(Object.entries(e??{}).filter(x=>x[1]).map(([k,it])=>{const g=it.shop!=null?0:it.g??0;return[k,{c:eqCol(it),t:it.shop!=null?'#c9ced8':EQ.grade[g][1],g,shop:it.shop}]}));
+const gearSpec=e=>Object.fromEntries(Object.entries(e??{}).filter(x=>x[1]).map(([k,it])=>{const g=it.shop!=null?0:it.g??0;return[k,{c:eqCol(it),t:it.shop!=null?'#c9ced8':['#9aa0aa','#e3e6ec','#b8c8e0','#b9974f','#c9a24a'][g],g,shop:it.shop,style:it.shop!=null?EQ.shop[it.shop][4]:undefined}]}));
 function specOf(e,q){
  const c=typeof charOf==='function'?charOf(q):null,grade=c?.grade??q?.grade??0,jersey=uniformOf(q)?.[0]??q?.kit?.shirt??UNIFORM.my[0];
  if(!Object.keys(e??{}).length&&q&&C?.inv)e=worn(q);
- return{skin:cosValue(q,'skin')??c?.skin??'#fbd3b4',hair:cosValue(q,'haircolor')??c?.hair??'#f09aae',style:q?.look?.hair??c?.style??'tail',sex:c?.sex??'여',ht:c?.ht??q?.ht,wt:c?.wt??q?.wt,grade,jersey,
+ const fc=natFace(q);
+  return{eyes:{iris:fc.iris,shape:fc.eye},beard:fc.beard??'none',skin:cosValue(q,'skin')??c?.skin??fc.skin??'#fbd3b4',hair:cosValue(q,'haircolor')??c?.hair??fc.hair??'#4a2f1d',style:q?.look?.hair??c?.style??'tail',sex:c?.sex??'여',ht:c?.ht??q?.ht,wt:c?.wt??q?.wt,grade,jersey,
   accent:grade?c?.accent??jersey:jersey,ears:c?.id==='harin',body:q?bodyOf(q):{},face:q?.expr,arm:q?.arm??0,leg:q?.leg??0,gear:gearSpec(e),...decoLook(q)};
 }
 {const m=model;model=(e,q)=>{if(!q){const k=Object.keys(e)[0];if(!k)return[];const b=[0,0,0];b.icon=[specOf(e,null),k];return[b]}
@@ -149,7 +172,7 @@ function specOf(e,q){
 // 장비 아이콘: 캐릭터에서 해당 부위만 떼어 화면에 맞춘다
 function paintIcon(cv,S,slot){
  const{v,slots}=build(S),out=[],lo=[9,9,9],hi=[-9,-9,-9];
- slots.forEach((t,i)=>{if(t!==slot||(slot!=='head'&&slot!=='claw'&&v[i*9]<0))return;const p=[...v.slice(i*9,i*9+9)];for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}out.push(p)});
+ slots.forEach((t,i)=>{if(t!==slot||(slot!=='head'&&slot!=='claw'&&!S.gear?.[slot]?.style&&v[i*9]<0))return;const p=[...v.slice(i*9,i*9+9)];for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}out.push(p)});
  const mid=lo.map((x,k)=>(x+hi[k])/2),size=Math.max(...hi.map((x,k)=>x-lo[k]),.1);
  render_(cv,new Float32Array(out.flatMap(p=>[p[0]-mid[0],p[1]-mid[1],p[2]-mid[2],...p.slice(3)])),.6,cv.width*.82/size,0);
 }
@@ -171,7 +194,7 @@ drawPlayer=function(){
  const d=lookPlayer(p),lift=p.z??0,K=gearSkin(p),CH=charOf(d),GR=d?.grade??0;
  fill(ring(p.x,p.y,0,.45*Math.max(.5,1-lift*.4)),'#0004');if(p==ctl&&!spectating)line(ring(p.x,p.y,0,.65),'#ffb000',2,true);
  if(p.brace>time)line(ring(p.x,p.y,.05,.85),'#2e8bff',4,true);if(GR>=4&&CH)line(ring(p.x,p.y,.04,.62+Math.sin(time*4)*.04),CH.accent,3,true);
- const S=specOf(gearOf(p),d??p);S.gear=gearSpec(gearOf(p));S.match=1;S.face=faceState(p);S.jersey=S.accent=K.shirt;if(CH?.accent&&GR)S.accent=CH.accent;if(!CH){S.skin=K.skin;S.hair=K.hair??S.hair}
+ const S=specOf(gearOf(p),d??p);S.gear=gearSpec(gearOf(p));S.match=1;S.face=faceState(p);S.jersey=S.accent=K.shirt;if(CH?.accent&&GR)S.accent=CH.accent;if(!CH){S.skin=natFace(d).skin??K.skin;S.hair=K.hair??S.hair}
  const key=JSON.stringify(S);let mesh=mcache.get(key);if(!mesh){if(mcache.size>160)mcache.clear();Q=.5;mcache.set(key,mesh=build(S));Q=1}
  const J=simulate(p),j=k=>J[k].slice(0,3),right=[Math.sin(p.h),-Math.cos(p.h),0],fwd=[Math.cos(p.h),Math.sin(p.h),0],gw=girth(p),B=S.body,hand=p.hd>0?1:-1,bones={};
  const pair=(A0,B0,A,B_)=>[frame(A0,B0,[1,0,0]),frame(A,B_,right)];

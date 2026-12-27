@@ -117,7 +117,6 @@ function syncMoves(){if(!C)return;for(const q of players){if(q.movePid===q.pid)c
 function skillPanel(q,box){
  box.classList.add('eq-skill');const sm=smOf(q),mine_=q.moves??TUNE.slots,all=[...TUNE.moves.map(m=>m.name),...Object.keys(WRESTLE)];
  box.append(el(`<p>개인기 등급 <b class="stars">${'★'.repeat(sm)}${'☆'.repeat(5-sm)}</b></p>`));
- if(sm<5){const cost=price(400*sm*sm);box.append(B(`훈련해서 ★${sm+1} 올리기 ◆ ${cost}`,asking(`개인기 훈련 ◆ ${cost}`,()=>{if(spend(cost)){q.sm=sm+1;save();toast('개인기 등급 상승!')}})))}
  for(const[k,label]of Object.entries(SLOT_NAME)){const l=el(`<label><span>${label}</span><select></select></label>`),s=l.lastChild;
   for(const[title,names]of[['드리블',TUNE.moves.map(m=>m.name)],['레슬링',Object.keys(WRESTLE)]]){const gr=document.createElement('optgroup');gr.label=title;for(const n of names)if(gradeOfMove(n)<=sm)gr.append(new Option(`${n} ★${gradeOfMove(n)}`,n));if(gr.children.length)s.append(gr)}
   s.value=gradeOfMove(mine_[k])<=sm?mine_[k]:'스텝 오버';

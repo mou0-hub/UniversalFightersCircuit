@@ -1,0 +1,10 @@
+.tourney{position:fixed;inset:0;z-index:999;overflow:auto;padding:24px max(16px,calc(50% - 220px));background:var(--t-bg);color:var(--t-ink);text-align:center}
+.tourney h2,.tourney h3{color:var(--t-hi);font-family:var(--head)}
+.tourney section{margin:8px 0;padding:4px 12px;border:1px solid var(--t-hi);border-radius:20px;background:#0006}
+.tourney.wc section{border-width:0 0 0 6px;border-radius:4px}
+.tourney section.mine{border-width:3px}
+.tourney p{display:flex;justify-content:space-between;margin:6px 0;opacity:.6}
+.tourney p.win{font-weight:700;opacity:1}
+.tourney button{padding:12px 40px;border:0;border-radius:999px;background:var(--t-hi);color:#08101f;font-weight:700;cursor:pointer}
+.tourney.ach,.tourney.abroad{background:var(--bg);color:var(--ink)}
+.ach-open{width:100%;margin:8px 0;padding:10px;border:1px solid var(--neon);border-radius:12px;background:var(--card);color:var(--neon);font-weight:700;cursor:pointer}

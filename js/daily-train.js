@@ -9,13 +9,16 @@ const DT={
 };
 const dtWeek=()=>C.week??={day:0,picks:[],before:{},team:0};
 const dtBefore=q=>{const w=dtWeek();if(!w.before[q.pid]){w.before[q.pid]={...q.stat,hurt:q.hurt>0,ovr:ovr(q)};q.log=[];q.delta={};q.prog??={};q.done??={};q.traits??=[]}return w.before[q.pid]};
+// 부상 위험: 훈련을 마친 뒤 체력과 그날 부상이 날 수 있는지. 판정(dtTrain)과 화면 표시가 같이 씁니다
+const dtFit=(fit,l,load)=>lim(fit-(l.load>0?l.load*load:l.load),30,100);
+const dtRisk=(q,l,fit)=>l.stats.length>0&&fit<80&&squad(q.club).filter(x=>x.hurt).length<2;
 // 선수 한 명의 하루. factor 성장 배수, load 피로 배수
 function dtTrain(q,name,factor,load){
  const l=LESSON[name]??LESSON.휴식,d=dtBefore(q);
  if(d.hurt||q.hurt>0)return{res:'부상',gain:[]};
- q.fit=lim(q.fit-(l.load>0?l.load*load:l.load),30,100);
+ q.fit=dtFit(q.fit,l,load);
  if(!l.stats.length){q.log.push('휴');return{res:'휴',gain:[]}}
- if(lrnd()<l.load*load*(100-q.fit)/4000){q.hurt=rint(1,3);q.log.push('부상');news(`${q.name} 훈련 중 부상 (${q.hurt}주)`);return{res:'부상',gain:[]}}
+ if(dtRisk(q,l,q.fit)&&lrnd()<l.load*load*(100-q.fit)/14000){q.hurt=rint(1,2);q.log.push('부상');news(`${q.name} 훈련 중 부상 (${q.hurt}주)`);return{res:'부상',gain:[]}}
  const good=q.fit/100*(.5+(q.morale??70)/200),roll=lrnd(),res=roll<good*.2?'대':roll<good?'성':'실';q.log.push(res);
  if(res==='실')return{res,gain:[]};
  q.done[name]=(q.done[name]??0)+1;
@@ -57,7 +60,8 @@ function openDay(){
   for(const q of squad(C.my)){const b=add(g,`<button><b>${esc(q.name)}</b> <em>${ovr(q)}</em><small>${q.age}세 · ${q.pot<=ovr(q)?'성장 완료':'잠재 '+q.pot} · 체력 ${Math.round(q.fit)}</small><small>${q.hurt?'🚑 부상':w.picks.at(-1)===q.pid?'어제 지도함 · 효과 감소':''}</small></button>`,()=>pickLesson(q));b.disabled=q.hurt>0}
   add(s,'<button>남은 요일 자동 진행</button>',rest);add(s,'<button>나중에 이어서</button>',close)};
  const pickLesson=q=>{const w=dtWeek();head(`${esc(q.name)} · 훈련 선택`);
-  for(const[n,l]of Object.entries(LESSON))add(s,`<button class="${weekPlan(q)[w.day]===n?'on':''}">${l.icon} ${n}<small>${l.stats.join(' · ')||'체력 회복'}${weekPlan(q)[w.day]===n?' · 오늘 일정':''}</small></button>`,()=>result(dtDay(q.pid,n)));
+  const tired=w.picks.at(-1)===q.pid?DT.repeatLoad:0;
+  for(const[n,l]of Object.entries(LESSON))add(s,`<button class="${weekPlan(q)[w.day]===n?'on':''}">${l.icon} ${n}<small>${l.stats.join(' · ')||'체력 회복'}${weekPlan(q)[w.day]===n?' · 오늘 일정':''}</small>${dtRisk(q,l,dtFit(lim(q.fit-tired,30,100),l,DT.soloLoad))?'<small class="risk">⚠ 부상 위험</small>':''}</button>`,()=>result(dtDay(q.pid,n)));
   add(s,'<button>선수 다시 고르기</button>',pickPlayer)};
  const result=({q,solo,again,name})=>{const done=dtWeek().day>=DAYS.length;head('훈련 결과');
   const card_=add(s,`<div class="dt-result ${solo.res==='대'?'great':''}"><i>${LESSON[name].icon}</i><b>${esc(q.name)} · ${DT_RES[solo.res]}</b></div>`);

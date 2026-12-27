@@ -16,7 +16,7 @@ function bot(q){
   if(holder==q){q.to??=[q.team*W.L,0];decide(q)}else{q.to=place(q);
    const h=holder;if(h&&h.team!=q.team&&time>(q.tackle??0)&&dist(q,b)<reach(q)-ai(q,'pokeMargin')&&Math.abs(wrap(ang(q,b.x,b.y)-q.h))<ai(q,'pokeArc')){
     // 공이 몸에서 떨어졌거나, 급하거나, 성향이 거칠 때 발을 뻗는다
-    if(dist(h,b)>ai(q,'expose')*(1.4-TEND[q.tend].press*.5)*(1-urgency(q.team))){q.tackle=time+ai(q,'pokeCd')/TEND[q.tend].press;q.follow=time+.2;const a=ang(q,b.x,b.y)+(rnd()-.5)*val('태클',q)/8,s=val('태클',q)*ai(q,'pokePower');b.vx=Math.cos(a)*s;b.vy=Math.sin(a)*s;last=q;holder=null;h.touch=time+.3}}}}
+    if(dist(h,b)>ai(q,'expose')*(ai(q,'pokeReach')-TEND[q.tend].press*ai(q,'pokeBrave'))*(1-urgency(q.team))){q.tackle=time+ai(q,'pokeCd')/TEND[q.tend].press;q.follow=time+.2;const a=ang(q,b.x,b.y)+(rnd()-.5)*val('태클',q)/8,s=val('태클',q)*ai(q,'pokePower');b.vx=Math.cos(a)*s;b.vy=Math.sin(a)*s;last=q;holder=null;h.touch=time+.3}}}}
  const dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy)||1,m=Math.min(1,d/ai(q,'arrive')),jog=ai(q,'jog'),U=urgency(q.team);
  input={x:dx/d*m,y:dy/d*m,boost:holder==q?jog+(1-jog)*(1-pressure(q)*.5):d>ai(q,'sprintAt')*(1-U*.5)?1:jog};
 }

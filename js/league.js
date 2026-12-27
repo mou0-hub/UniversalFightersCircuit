@@ -14,7 +14,7 @@ function makePlayer(club,{gk=false,level=62,age}={}){
  age??=rint(17,32);
  const s=Object.fromEntries(keys_().map(n=>[n,lim(level+rint(-12,12))]));
  if(gk)s.반응속도=lim(level+rint(0,12));
- const q={pid:++C.pid,name:one(CD.sur)+one(CD.giv),club,gk,age,stat:s,tend:one(Object.keys(TEND)),ht:rint(166,194),wt:rint(62,92),g:lrnd()<.5?'short':'long',
+ const q={pid:++C.pid,...nameFor(C.league??pickedLeague),club,gk,age,stat:s,tend:one(Object.keys(TEND)),ht:rint(166,194),wt:rint(62,92),g:lrnd()<.5?'short':'long',
   pot:lim(level+(age<24?rint(6,24):rint(0,6))),xp:{},form:0,morale:70,fit:100,pop:rint(0,15),wage:0,years:rint(1,3),apps:0,goals:0};
  C.players.push(q);return genPlayer(q)}
 
@@ -29,7 +29,7 @@ function newCareer(o){
  if(o.mode==='career'){const r=checkBuild(o.player?.stat??{});if(!r.ok)throw Error(r.why)}
  C={v:1,mode:o.mode,my:o.club??0,seed:(o.seed??Date.now())%2147483646+1,pid:0,season:1,round:0,players:[],news:[],pending:[],history:[],offers:[],lineup:null,focus:'균형',over:false};
  C.clubs=CD.clubs.map((name,id)=>({id,name,money:CD.money.start,fans:rint(2000,7000),level:rint(57,67),rival:{},streak:0}));
- for(const c of C.clubs){for(let i=0;i<7;i++)makePlayer(c.id,{level:c.level});makePlayer(c.id,{level:c.level,gk:true})}
+ for(const c of C.clubs){for(let i=0,n=o.mode==='manager'&&c.id===C.my?5:7;i<n;i++)makePlayer(c.id,{level:c.level});makePlayer(c.id,{level:c.level,gk:true})}
  if(o.mode==='career'){
   const q=makePlayer(C.my,{level:60,age:o.player.age??18});
   Object.assign(q,{...o.player,age:q.age,stat:Object.fromEntries(keys_().map(n=>[n,o.player.stat?.[n]??CD.create.base])),pot:rint(84,94),years:2});
@@ -45,17 +45,17 @@ function makeSchedule(){
  const ids=C.clubs.map(c=>c.id).sort(()=>lrnd()-.5),n=ids.length,half=[];
  for(let r=0;r<n-1;r++){half.push(Array.from({length:n/2},(_,i)=>{const a=ids[i],b=ids[n-1-i];return r%2?{h:b,a}:{h:a,a:b}}));ids.splice(1,0,ids.pop())}
  return[...half,...half.map(r=>r.map(m=>({h:m.a,a:m.h})))]}
-// 난이도: 시즌마다 AI 구단 주전 평균을 정해 둔 값에 맞춘다. 숫자만 고치면 조절된다
-const DIFFICULTY={start:56,step:3,max:82};
-function scaleAI(){
- const target=Math.min(DIFFICULTY.max,DIFFICULTY.start+DIFFICULTY.step*(C.season-1));
- for(const c of C.clubs){if(c.id===C.my)continue;const s=squad(c.id);if(!s.length)continue;
-  const best=s.map(ovr).sort((a,b)=>b-a).slice(0,5),d=Math.round(target+(c.level-62)*.4-best.reduce((a,v)=>a+v,0)/best.length);
+// 리그별 고정 AI 능력치(league-data.js의 ovr). 시즌이 지나도 올라가지 않는다
+function levelAI(){
+ const lg=LEAGUES[C.league]??LEAGUES.kr;
+ for(const c of C.clubs){const mine=C.mode==='manager'&&c.id===C.my;if(mine&&C.season>1)continue;
+  const s=squad(c.id).filter(q=>q.pid!==C.me);if(!s.length)continue;
+  const best=s.map(ovr).sort((a,b)=>b-a).slice(0,5),d=Math.round(lg.ovr-(mine?4:0)+(c.level-62)*.4-best.reduce((a,v)=>a+v,0)/best.length);
   for(const q of s){for(const k in q.stat)q.stat[k]=lim(q.stat[k]+d);q.pot=Math.max(q.pot,ovr(q))}}}
 function startSeason(){
- if(C.mode==='manager')scaleAI();
+ C.league??=pickedLeague;levelAI();
  C.round=0;C.schedule=makeSchedule();C.table=C.clubs.map(c=>({id:c.id,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
- for(const q of C.players){q.apps=q.goals=0;q.fit=100}
+ for(const q of C.players){q.apps=q.goals=q.wins=q.cs=q.ga=q.ka=0;q.fit=100}
  news(`${C.season}시즌 개막`)}
 const standings=()=>[...C.table].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf);
 
@@ -92,10 +92,11 @@ function applyResult(m,res){
   c.streak=r>0?Math.max(1,c.streak+1):r<0?Math.min(-1,c.streak-1):0;
   c.fans=Math.max(500,c.fans+(r*120+f*10)*derby);
   c.money+=(r>0?CD.money.win:r?0:CD.money.draw)+(i?0:Math.round(c.fans*CD.money.ticket));
+  if(c.id===C.my&&!i&&C.mode==='manager')news(`🎟 홈 경기 티켓 수입 +${Math.round(c.fans*CD.money.ticket)} (팬 ${Math.round(c.fans)}명)`);
   c.rival[opp]=(c.rival[opp]??0)+(Math.abs(f-a)<=1?1:0);
   for(const q of squad(id)){
    const on=res.played[i].includes(q.pid),g=res.goals.filter(p=>p===q.pid).length;
-   if(on){q.apps++;q.goals+=g;q.fit=lim(q.fit-rint(8,16),30,100);q.form=lim(q.form*.6+r+g*.5,-5,5);q.pop=lim(q.pop+(g+(r>0?.5:0))*derby,0,100);q.xp._=(q.xp._??0)+.12}
+   if(on){if(r>0)q.wins=(q.wins??0)+1;if(q.gk){q.ka=(q.ka??0)+1;q.ga=(q.ga??0)+a;if(!a)q.cs=(q.cs??0)+1}q.apps++;q.goals+=g;q.fit=lim(q.fit-rint(8,16),30,100);q.form=lim(q.form*.6+r+g*.5,-5,5);q.pop=lim(q.pop+(g+(r>0?.5:0))*derby,0,100);q.xp._=(q.xp._??0)+.12}
    q.morale=lim(q.morale+(on?2+r*3:-2+r),0,100)}})}
 
 // 주간 성장: 나이·잠재력·출전·훈련 방향. 30세 초과는 신체 하락
@@ -163,7 +164,7 @@ function baseRound(mine){
 function baseSeason(){
  const t=standings();t.forEach((r,i)=>{C.clubs[r.id].money+=CD.money.prize[i];C.clubs[r.id].fans+=(4-i)*300});
  const scorer=[...C.players].sort((a,b)=>b.goals-a.goals)[0],mine=C.players.find(q=>q.pid===C.me);
- C.history.push({season:C.season,champion:t[0].id,rank:t.findIndex(r=>r.id===C.my)+1,scorer:[scorer.name,scorer.goals],me:mine&&{apps:mine.apps,goals:mine.goals,ovr:ovr(mine)}});
+ C.history.push({season:C.season,champion:t[0].id,championName:C.clubs[t[0].id].name,rank:t.findIndex(r=>r.id===C.my)+1,scorer:[scorer.name,scorer.goals],me:mine&&{apps:mine.apps,goals:mine.goals,ovr:ovr(mine)}});
  news(`우승: ${C.clubs[t[0].id].name}`);
  for(const q of[...C.players]){
   q.age++;if(q.club!=null)q.years--;
@@ -199,4 +200,4 @@ function load(text){
   if(!(d?.v>=1&&d.v<=SAVE_VERSION))return false;
   if(d.v<SAVE_VERSION){try{localStorage.setItem(SAVE_KEY+'-backup-v'+d.v,raw)}catch{}
    while(d.v<SAVE_VERSION){MIGRATE[d.v]?.(d);d.v++}}
-  C=d;return true}catch{return false}}
+  C=d;C.league??='kr';return true}catch{return false}}

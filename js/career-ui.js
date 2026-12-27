@@ -26,6 +26,7 @@ const VIEW={
   range(c,'나이',17,30,d.age,v=>d.age=v);range(c,'키',160,200,d.ht,v=>d.ht=v);range(c,'몸무게',55,110,d.wt,v=>d.wt=v);
   dropdown(c,'선호 포지션',CD.pos.map((v,i)=>[i,v]),d.pos,v=>d.pos=v);
   dropdown(c,'성향',Object.keys(TEND).map(v=>[v,v]),d.tend,v=>d.tend=v);
+  dropdown(c,'리그',Object.entries(LEAGUES).filter(([,v])=>v.start).map(([k,v])=>[k,`${v.name} (AI ${v.ovr})`]),pickedLeague,v=>{pickLeague(v);render()});
   dropdown(c,'입단 구단',CD.clubs.map((v,i)=>[i,v]),d.club,v=>d.club=v);
   const s=card('세부 스탯'),left=el('<p class="sticky"></p>'),go=B('커리어 시작',()=>start(d),'hot');s.append(left);
   const check=()=>{const r=checkBuild(d.stat);left.textContent=r.ok?`남은 점수 ${r.left}`:'⚠ '+r.why;go.disabled=!r.ok};
@@ -71,8 +72,8 @@ let wipe=false,buying=null,slot='shoe',tabIx=0;
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON={home:svg('M3 11 12 3l9 8v10h-6v-6H9v6H3z'),me:svg('M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm-9 10c1-10 17-10 18 0z'),squad:svg('M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z'),gear:svg('m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'),opt:svg('M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z'),
  hair:svg('M4 12C4 0 20 0 20 12l-4-4H8z'),shirt:svg('M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4-4 3z'),pants:svg('M6 3h12l1 18h-5l-2-11-2 11H5z'),stick:svg('M17 2l4 3-10 15-7 2 1-5 5 1z'),hand:svg('M6 11V5h3v6V3h3v8V4h3v8l4-2 1 3-7 9H8z'),shoe:svg('M2 9h7l3 4 9 3v4H2z')};
-function banner(file,title,tabIx){main.append(el(`<header class="banner"><img src="img/${file}.jpg" alt="" onerror="this.remove()"><div><h2>${title}</h2><p>${tabIx}</p></div></header>`))}
-const playerCard=(p,cls)=>Object.assign(el(`<div class="pc ${cls}${p.pid===C.me?' mine':''}"><b>${ovr(p)}</b><em>${p.gk?'키퍼':p.pid===C.me?'★ 나':p.tend}</em><span>${esc(p.name)}</span>${cls==='hero'?`<small>${p.nation??'대한민국'}, ${p.age}세, ${CD.pos[p.pos??0]}<br>${p.ht}cm ${p.wt}kg, ${p.tend}</small>`:''}</div>`),{pid:p.pid});
+function banner(file,title,tabIx){lgTheme();if(typeof showTourney==='function')setTimeout(()=>{showTourney();homeExtras()});main.append(el(`<header class="banner"><img src="img/${file}.jpg" alt="" onerror="this.remove()"><div><h2>${title}</h2><p>${tabIx}</p></div></header>`))}
+const playerCard=(p,cls)=>Object.assign(el(`<div class="pc ${cls}${p.pid===C.me?' mine':''}"><b>${ovr(p)}</b><em>${p.gk?'키퍼':p.pid===C.me?'★ 나':p.tend}</em><span>${NAMES[p.nat]?.[0]??''} ${esc(p.name)}</span>${cls==='hero'?`<small>${p.nation??'대한민국'}, ${p.age}세, ${CD.pos[p.pos??0]}<br>${p.ht}cm ${p.wt}kg, ${p.tend}</small>`:''}</div>`),{pid:p.pid});
 function radar(s){const G={공격:CD.focus.공격,패스:['짧은패스','긴패스'],드리블:['터치','민첩','밸런스'],수비:['태클','슬라이딩','블로킹'],속도:['속도','가속도'],판단:['판단','반응속도','적극성']},e=Object.entries(G),at=(i,r)=>[100+Math.sin(i*Math.PI/3)*r,100-Math.cos(i*Math.PI/3)*r],vals=e.map(([,k])=>Math.round(k.reduce((a,n)=>a+s[n],0)/k.length));
  const poly=f=>e.map((_,i)=>at(i,f(i)).join(',')).join(' ');
  return`<svg class="radar" viewBox="-20 -5 240 210"><polygon points="${poly(()=>75)}"/><polygon class="v" points="${poly(i=>vals[i]*.75)}"/>${e.map(([n],i)=>{const[x,y]=at(i,92);return`<text x="${x}" y="${y}">${n} ${vals[i]}</text>`}).join('')}</svg>`}

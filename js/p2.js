@@ -43,7 +43,7 @@ function market(){
 }
 // 홈 바로가기와 상대 전력 버튼
 function home(){
- const m=nextMatch(),foe=m?(m.h===C.my?m.a:m.h):null,dock=main.querySelector(':scope>.dock')??main.querySelector(':scope>section');
+ const m=C.cupTie?cupMatch():nextMatch(),foe=m?(m.h===C.my?m.a:m.h):null,dock=main.querySelector(':scope>.dock')??main.querySelector(':scope>section');
  const row=el('<div class="hm-row"></div>');
  const tile=(icon,title,sub,fn)=>{const b=el(`<button><i>${icon}</i><span><b>${title}</b><small>${sub}</small></span></button>`);b.onclick=fn;row.append(b)};
  const go=t=>()=>{mtab=t;fmTab[t]=0;render();main.scrollTop=0};

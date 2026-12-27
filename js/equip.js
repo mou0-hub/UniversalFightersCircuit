@@ -29,7 +29,7 @@ function statCol(q){
  box.append(acts,el(`<h4>${roleOf(q)[0]} · ${q.tend}</h4>`),el(`<p class="eq-ovr">종합 ${ovr(q)} → <b>${ovr({...q,stat:after})}</b></p>`),
   el(`<div class="eq-list"><p><span>능력치</span><span>기본</span><span>장착</span></p>${Object.keys(stat).map(n=>{const a=q.stat[n]??70,d=after[n]-a;return`<p class="${d?'up':''}"><span>${n}</span><span>${a}</span><span>${after[n]}${d?`<small>+${d}</small>`:''}</span></p>`}).join('')}</div>`));
  return box}
-const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#555b66','#2f4a42','#24395c','#2b2b30','#16141c'][it.g];
+const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#6b7079','#2f5d4a','#1f3f73','#26262c','#e4e1d8'][it.g];
 const worn=q=>Object.fromEntries(Object.entries(q?.eq??{}).map(([s,u])=>[s,C.inv?.find(i=>i.uid===u)]).filter(x=>x[1]));
 const owner_=it=>squad(C.my).find(q=>q.eq?.[it.s]===it.uid);
 function bonus(q){const w=Object.values(worn(q)),b={};for(const it of w)for(const[n,v]of Object.entries(eqMod(it)))b[n]=(b[n]??0)+v;
@@ -68,7 +68,7 @@ function draw3d(cv,boxes,yaw,scale,cz){const g=cv.getContext('2d'),c=Math.cos(ya
   for(const[ids,nx,ny,nz]of[[[0,1,3,2],0,0,-1],[[4,5,7,6],0,0,1],[[0,1,5,4],0,-1,0],[[2,3,7,6],0,1,0],[[0,2,6,4],-1,0,0],[[1,3,7,5],1,0,0]]){const fx=nx*c-ny*n,fy=nx*n+ny*c;if(fy+nz*.18<=0)continue;
    faces.push([ids.reduce((s,i)=>s+P[i][2],0)/4,ids.map(i=>P[i]),shade(col,nz>0?1.25:.55+.45*Math.max(0,fy)+.15*Math.max(0,-fx))])}}
  g.clearRect(0,0,cv.width,cv.height);for(const[,p,f]of faces.sort((a,b)=>a[0]-b[0])){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=g.strokeStyle=f;g.fill();g.stroke()}}
-const icons={},iconOf=it=>icons[it.s+it.g+it.shop]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
+const icons={},iconOf=it=>icons[it.s+it.g+'/'+it.shop]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
  const base=model({},null),full=model({[it.s]:it},null),key=new Set(base.map(String)),own=full.filter(b=>!key.has(String(b)));
  const z=own.map(b=>b[2]),mid=(Math.max(...z)+Math.min(...z))/2;draw3d(cv,own,.6,{head:95,top:65,bottom:75,glove:58,claw:65,shoe:80}[it.s],mid);return cv.toDataURL()})();
 // ── 화면
@@ -111,7 +111,7 @@ function eqView(){
  if(eqTab==='inv'){const f=el('<div class="eq-bar"></div>');for(const[k,t]of[['all','전체'],...Object.entries(EQ.slots).map(([k,v])=>[k,v[0]])])f.append(B(t,()=>eqFil=k,eqFil===k?'on':''));side.append(f);
   for(const it of C.inv.filter(i=>eqFil==='all'||i.s===eqFil).sort((a,b)=>b.g-a.g)){const n=el(`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]}">${card_(it)}<small>${owner_(it)?'착용 · '+esc(owner_(it).name):EQ.grade[it.g][0]}</small></div>`);eqDrag(n,q,it);grid.append(n)}
   if(!grid.children.length)grid.append(el('<p>장비가 없습니다. 상점이나 뽑기를 이용하세요</p>'))}
- else if(eqTab==='shop')EQ.shop.forEach(([s,name,cost],i)=>{const it={s,g:0,shop:i};grid.append(B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+'+'+v).join(' ')}</small><small>◆ ${price(cost)}</small>`,asking(`${name} 구매 ◆ ${price(cost)}`,()=>{if(spend(price(cost))){gain(it);toast(name+' 구매');save()}}),'eq-item'))});
+ else if(eqTab==='shop')EQ.shop.forEach(([s,name,cost,,,set],i)=>{if(set)return;const it={s,g:0,shop:i};grid.append(B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+'+'+v).join(' ')}</small><small>◆ ${price(cost)}</small>`,asking(`${name} 구매 ◆ ${price(cost)}`,()=>{if(spend(price(cost))){gain(it);toast(name+' 구매');save()}}),'eq-item'))});
  else if(eqTab==='skill')skillPanel(q,grid);
  else{grid.className='eq-gacha';grid.append(el(`<p>${EQ.grade.map(([n,c,r])=>`<i style="color:${c}">${n} ${r}%</i>`).join(' · ')}</p>`),el(`<p>전설 이상 확정까지 ${EQ.pity-(C.pity??0)}회 · 10회는 마지막 1개 고급 이상</p>`),B(`1회 ◆ ${price(EQ.pull)}`,()=>setTimeout(()=>pulls(1))),B(`10회 ◆ ${price(EQ.pull*9)}`,()=>setTimeout(()=>pulls(10)),'hot'))}
  side.append(grid);const wrap_=el('<div class="eq"></div>');wrap_.append(stage,statCol(q),side);main.append(bar,wrap_);look()}

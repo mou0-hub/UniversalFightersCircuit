@@ -7,7 +7,8 @@ const SEASON_STEPS=[
  'mgr-ux',      // 팀을 떠난 선수
  'stove',       // 스토브리그 준비
  'economy',     // 긴급 지원
- 'season-loop'  // 시상, 구단주 평가와 해임
+ 'season-loop', // 시상, 구단주 평가와 해임
+ 'world'        // 국제 대회: tourney.js
 ];
 const seasonHooks={};
 function seasonStep(name,after,before){

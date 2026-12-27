@@ -14,3 +14,15 @@
 .spectate #top > button:not(#cam) { display: none; }
 .spectate #info { top: 62px; bottom: auto; }
 #loading { position: fixed; inset: 0; z-index: 9999; display: flex; justify-content: center; align-items: center; background: #10272f; color: #fff; font: 24px 'Do Hyeon', sans-serif; }
+
+#career main section.cup-week{grid-column:1/-1;border:2px solid #ffc53d;background:linear-gradient(160deg,#3a2c08,#141b26);color:#f4f7fc;text-align:center}
+.cup-week>small{color:#ffc53d;font-weight:700}.cup-week button{width:100%;margin-top:8px}
+#career .cup-week button.hot{background:#ffc53d;color:#1a1200}
+.cup-tree{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.cup-col{display:flex;flex:1 0 104px;flex-direction:column;justify-content:space-around;gap:8px}.cup-col h4{margin:0;text-align:center;color:#ffc53d}
+.cup-game{border:1px solid #2a3650;border-radius:10px;background:#131c2c;color:#eef2f8}
+.cup-game p{display:flex;justify-content:space-between;gap:4px;margin:0;padding:6px;font-size:11px}
+.cup-game p.me{color:#c8ff2e;font-weight:700}.cup-game p.out{opacity:.45}
+.cup-back{position:fixed;inset:0;z-index:7600;display:flex;align-items:center;justify-content:center;padding:20px;background:#000c}
+.cup-back section{width:min(360px,100%);padding:20px;border:2px solid #ffc53d;border-radius:20px;background:#141b26;color:#f4f7fc;text-align:center}
+.cup-back button{width:100%;min-height:44px;border-radius:14px}

@@ -19,3 +19,5 @@
 .dt-prog i { height: 6px; border-radius: 3px; background: var(--neon, #c8ff2e); }
 @keyframes dt-flip { from { transform: rotateY(90deg); } }
 .dt-back section button.on { border-color: var(--neon, #c8ff2e); background: #2c3a12; color: #f4f7fc; }
+
+.dt-back small.risk, #career.fm .fm-week small.risk { color: #ff6b6b; font-weight: 700; }

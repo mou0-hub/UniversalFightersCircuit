@@ -4,7 +4,7 @@ const shopQ=()=>squad(C.my).find(q=>q.pid===shopPid)??squad(C.my)[0];
 // 상점 탭 추가: 항목을 넣으면 자동 적용
 const SHOP={
  '장비'(){const g=el('<div class="sp-grid"></div>');main.append(g);
-  for(const[s,name,cost]of EQ.shop){const i=EQ.shop.findIndex(x=>x[1]===name),it={s,g:0,shop:i},p=price(cost);
+  for(const[s,name,cost,,,set]of EQ.shop){if(set)continue;const i=EQ.shop.findIndex(x=>x[1]===name),it={s,g:0,shop:i},p=price(cost);
    const b=B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+' +'+v).join(' · ')}</small><em class="sp-price">◆ ${p}</em>`,()=>{if(spend(p)){gain(it);toast(name+' 구매');save()}},money()<p?'sp-item poor':'sp-item');g.append(b)}},
  '뽑기'(){const c=card('장비 뽑기',`<p>${EQ.grade.map(([n,col,r])=>`<i style="color:${col}">${n} ${r}%</i>`).join(' · ')}</p><p>전설 이상 확정까지 ${EQ.pity-(C.pity??0)}회 · 10회는 마지막 1개 고급 이상</p>`);
   c.append(B(`1회 ◆ ${price(EQ.pull)}`,()=>setTimeout(()=>pulls(1))),B(`10회 ◆ ${price(EQ.pull*9)}`,()=>setTimeout(()=>pulls(10)),'hot'))},

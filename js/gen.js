@@ -1,6 +1,6 @@
 // 랜덤 선수 생성: 성향 → 체형 → 능력치 → 외형. 숫자는 gen-data.js에서 조절
 const bell=()=>lrnd()+lrnd()+lrnd()-1.5; // 대략 -1.5~1.5, 평균 근처가 자주 나옴
-const faceOf=q=>({skin:one(GEN.skin),hair:one(GEN.hairColor),style:one(hairFor(isFemale(q)?'f':'m'))});
+const faceOf=q=>({skin:natFace(q).skin??one(GEN.skin),hair:natFace(q).hair??one(GEN.hairColor),style:one(hairFor(isFemale(q)?'f':'m'))});
 function genPlayer(q){
  const T=GEN.type[q.gk?'gk':q.tend]??{body:[176,22.5],up:[],down:[]},[h,bmi]=T.body;
  q.ht=Math.round(lim(h+bell()*9,160,200));

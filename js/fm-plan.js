@@ -38,7 +38,9 @@ GROW.훈련=()=>{
  const list=squad(C.my),q=list.find(x=>x.pid===trainPid)??list[0],days=weekPlan(q);
  const who=el('<div class="fm-row"></div>');for(const x of list)who.append(B(`<b>${esc(x.name)}</b><small><em>${ovr(x)}</em> · 체력 ${Math.round(x.fit)}${x.hurt?' 🚑':''}${x.point?' ⭐':''}</small>`,()=>trainPid=x.pid,x===q?'on':''));main.append(who);
  const c=card(`${esc(q.name)} 주간 일정`,`<p>${q.age}세 · ${q.tend} · 종합 <em>${ovr(q)}</em> / 잠재 ${q.pot}${q.hurt?` · 부상 ${q.hurt}주`:''}</p>${bar('체력',q.fit,100)}`),wk=el('<div class="fm-week"></div>');
- days.forEach((n,i)=>wk.append(B(`<small>${DAYS[i]}</small><i>${LESSON[n].icon}</i><b>${n}</b><em>${q.log?.[i]??''}</em>`,()=>{days[i]=brush;save()})));c.append(wk);
+ // 남은 요일을 팀 훈련으로 가정해 체력을 이어서 계산 (개인 지도를 하면 더 지칩니다)
+ let fit=q.fit;const from=C.week?.day??0,risky=days.map((n,i)=>{if(i<from||q.hurt)return false;fit=dtFit(fit,LESSON[n],1);return dtRisk(q,LESSON[n],fit)});
+ days.forEach((n,i)=>wk.append(B(`<small>${DAYS[i]}</small><i>${LESSON[n].icon}</i><b>${n}</b><em>${q.log?.[i]??''}</em>${risky[i]?'<small class="risk">⚠위험</small>':''}`,()=>{days[i]=brush;save()})));c.append(wk);
  c.append(B('추천 일정',()=>{q.days=rec(q);save()}),B('전원 추천 일정',()=>{for(const x of list)x.days=rec(x);save()},'hot'));
  const p=card('훈련 고르기 → 요일 누르기');for(const[n,l]of Object.entries(LESSON))p.append(B(`${l.icon} ${n}<small>${l.stats.join(' · ')||'체력 회복'} · 피로 ${l.load}</small>`,()=>brush=n,brush===n?'on':''));
  const g=card('성장',`<p>지난 주 결과: 대 대성공, 성 성공, 실 실패</p><p>특성: ${q.traits?.join(', ')||'없음'}</p>${TRAIT.map(([t,l,n])=>bar(t,Math.min(n,q.done?.[l]??0),n)).join('')}`);
