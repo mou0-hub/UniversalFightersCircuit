@@ -67,12 +67,3 @@ drawPlayer=function(){
  g.lineWidth=.6;g.lineJoin='round';for(const[,q,col]of faces){path(q,true);g.fillStyle=g.strokeStyle=col;g.fill();g.stroke()}
 
 };
-// 머리 위 이름: 우리 팀 빨강, 상대 파랑, 조작 선수 노랑
-function nameTags(){
- g.font="13px 'Do Hyeon',sans-serif";g.textAlign='center';g.textBaseline='middle';
- for(const q of players){const c=cam([q.x,q.y,(q.fall>time?1:2.2*hr(q))+(q.z??0)]);if(c[2]<.5)continue;
-  const [x,y]=scr(c),me_=q==ctl&&!spectating,text=(me_?'▼ ':'')+q.name,w=g.measureText(text).width+14;
-  g.fillStyle=me_?'#ffb100':q.team>0?'#e5383b':'#2456c8';g.beginPath();g.roundRect(x-w/2,y-9,w,18,9);g.fill();
-  g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();g.fillStyle=me_?'#0f1b33':'#fff';g.fillText(text,x,y+1)}
- g.textBaseline='alphabetic';
-}

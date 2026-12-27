@@ -18,7 +18,12 @@ function bot(q){
     // 공이 몸에서 떨어졌거나, 급하거나, 성향이 거칠 때 발을 뻗는다
     if(dist(h,b)>ai(q,'expose')*(ai(q,'pokeReach')-TEND[q.tend].press*ai(q,'pokeBrave'))*(1-urgency(q.team))){q.tackle=time+ai(q,'pokeCd')/TEND[q.tend].press;q.follow=time+.2;const a=ang(q,b.x,b.y)+(rnd()-.5)*val('태클',q)/8,s=val('태클',q)*ai(q,'pokePower');b.vx=Math.cos(a)*s;b.vy=Math.sin(a)*s;last=q;holder=null;h.touch=time+.3}}}}
  const dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy)||1,m=Math.min(1,d/ai(q,'arrive')),jog=ai(q,'jog'),U=urgency(q.team);
- input={x:dx/d*m,y:dy/d*m,boost:holder==q?jog+(1-jog)*(1-pressure(q)*.5):d>ai(q,'sprintAt')*(1-U*.5)?1:jog};
+ // 팀원 길 비켜주기: 가까운 팀원(특히 공 가진 선수)의 진행선에서 옆으로 빠진다
+ let ix=dx/d*m,iy=dy/d*m;
+ if(holder!==q)for(const o of field(q.team)){if(o===q)continue;const rx=q.x-o.x,ry=q.y-o.y,r=Math.hypot(rx,ry)||.01,R=o===holder?2.6:1.5;if(r>=R)continue;
+  const w=1-r/R,sp=Math.hypot(o.vx,o.vy),s=Math.sign(o.vx*ry-o.vy*rx)||1;ix+=rx/r*w;iy+=ry/r*w;if(sp>.5){ix-=o.vy/sp*s*w*1.5;iy+=o.vx/sp*s*w*1.5}}
+ const il=Math.max(1,Math.hypot(ix,iy));
+ input={x:ix/il,y:iy/il,boost:holder==q?jog+(1-jog)*(1-pressure(q)*.5):d>ai(q,'sprintAt')*(1-U*.5)?1:jog};
 }
 function actors(dt){
  const k=n=>keys[n]?1:0,x=k('arrowright')-k('arrowleft')+stick.x,y=k('arrowup')-k('arrowdown')+stick.y;

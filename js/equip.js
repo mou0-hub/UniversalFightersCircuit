@@ -11,7 +11,7 @@ function eqMod(it){
  let seed=((it.uid??it.shop??0)*7919+13)%2147483647;
  while(names.length<[2,3,4,5,7][g]){seed=seed*48271%2147483647;names.push(pool.splice(seed%pool.length,1)[0])}
  return Object.fromEntries(names.map((n,i)=>[n,(i<2?base:Math.max(1,Math.round(base*.6)))+(it.up??0)]))}
-const eqName=it=>(it.shop!=null?EQ.shop[it.shop][1]:`${typeOf(it)} ${EQ.grade[it.g][0]} ${EQ.slots[it.s][1]}`)+(it.up?` +${it.up}`:'')+` ★${it.star??1}`;
+const eqName=it=>(it.shop!=null?EQ.shop[it.shop][1]:`${typeOf(it)} ${EQ.grade[it.g][0]} ${altLook(it)?.name??EQ.slots[it.s][1]}`)+(it.up?` +${it.up}`:'')+` ★${it.star??1}`;
 // 포지션, 자동 장착, 능력치 비교
 function roleOf(q){
  if(C.mode!=='manager'){const i=q.pos??0;return[CD.pos[i],['공격','미들','미들','수비'][i]]}
@@ -29,7 +29,8 @@ function statCol(q){
  box.append(acts,el(`<h4>${roleOf(q)[0]} · ${q.tend}</h4>`),el(`<p class="eq-ovr">종합 ${ovr(q)} → <b>${ovr({...q,stat:after})}</b></p>`),
   el(`<div class="eq-list"><p><span>능력치</span><span>기본</span><span>장착</span></p>${Object.keys(stat).map(n=>{const a=q.stat[n]??70,d=after[n]-a;return`<p class="${d?'up':''}"><span>${n}</span><span>${a}</span><span>${after[n]}${d?`<small>+${d}</small>`:''}</span></p>`}).join('')}</div>`));
  return box}
-const eqCol=it=>it.shop!=null?EQ.shop[it.shop][3]:['#6b7079','#2f5d4a','#1f3f73','#26262c','#e4e1d8'][it.g];
+const altLook=it=>it.shop==null&&it.v?GVAR[it.s][it.g]:null;
+const eqCol=it=>altLook(it)?.col??(it.shop!=null?EQ.shop[it.shop][3]:['#6b7079','#2f5d4a','#1f3f73','#26262c','#e4e1d8'][it.g]);
 const worn=q=>Object.fromEntries(Object.entries(q?.eq??{}).map(([s,u])=>[s,C.inv?.find(i=>i.uid===u)]).filter(x=>x[1]));
 const owner_=it=>squad(C.my).find(q=>q.eq?.[it.s]===it.uid);
 function bonus(q){const w=Object.values(worn(q)),b={};for(const it of w)for(const[n,v]of Object.entries(eqMod(it)))b[n]=(b[n]??0)+v;
@@ -68,7 +69,7 @@ function draw3d(cv,boxes,yaw,scale,cz){const g=cv.getContext('2d'),c=Math.cos(ya
   for(const[ids,nx,ny,nz]of[[[0,1,3,2],0,0,-1],[[4,5,7,6],0,0,1],[[0,1,5,4],0,-1,0],[[2,3,7,6],0,1,0],[[0,2,6,4],-1,0,0],[[1,3,7,5],1,0,0]]){const fx=nx*c-ny*n,fy=nx*n+ny*c;if(fy+nz*.18<=0)continue;
    faces.push([ids.reduce((s,i)=>s+P[i][2],0)/4,ids.map(i=>P[i]),shade(col,nz>0?1.25:.55+.45*Math.max(0,fy)+.15*Math.max(0,-fx))])}}
  g.clearRect(0,0,cv.width,cv.height);for(const[,p,f]of faces.sort((a,b)=>a[0]-b[0])){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=g.strokeStyle=f;g.fill();g.stroke()}}
-const icons={},iconOf=it=>icons[it.s+it.g+'/'+it.shop]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
+const icons={},iconOf=it=>icons[it.s+it.g+'/'+it.shop+'/'+(it.v??0)]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=80;
  const base=model({},null),full=model({[it.s]:it},null),key=new Set(base.map(String)),own=full.filter(b=>!key.has(String(b)));
  const z=own.map(b=>b[2]),mid=(Math.max(...z)+Math.min(...z))/2;draw3d(cv,own,.6,{head:95,top:65,bottom:75,glove:58,claw:65,shoe:80}[it.s],mid);return cv.toDataURL()})();
 // ── 화면
@@ -78,15 +79,15 @@ const price=v=>Math.round(C.mode==='manager'?v:v/5);
 const spend=v=>{if(money()<v){toast('재화가 부족합니다');return false}if(C.mode==='manager')C.clubs[C.my].money-=v;else C.wallet=money()-v;return true};
 const toast=t=>{const d=el(`<div class="eq-toast">${t}</div>`);root.append(d);setTimeout(()=>d.remove(),1600)};
 const gain=o=>{const d=starDust(o);if(d){addDust(d);return{uid:0,up:0,...o,dust:d}}const it={uid:C.euid=(C.euid??0)+1,up:0,...o};(C.inv??=[]).push(it);return it};
-const card_=it=>`<img src="${iconOf(it)}" alt=""><b>${eqName(it)}</b>${it.dust?`<small>→ 조각 +${it.dust}</small>`:''}`;
+const card_=it=>`<img src="${iconOf(it)}" alt=""><b>${eqName(it)}</b>${it.dust?`<small>→ 별가루 +${it.dust}</small>`:''}`;
 function equip(q,it){const prev=owner_(it);if(prev)delete prev.eq[it.s];(q.eq??={})[it.s]=it.uid;buzz(30);save();render()}
 function pop(html,buttons){const m=el(`<div class="sheet eq-pop"><section>${html}</section></div>`);for(const[t,fn,cls]of[...buttons,['닫기',()=>{}]]){const b=el(`<button class="${cls??''}">${t}</button>`);b.onclick=()=>{m.remove();fn();render()};m.firstChild.append(b)}root.append(m)}
 function itemPop(q,it){const on=q.eq?.[it.s]===it.uid,who=owner_(it),cost=price(150*(it.g+1)*((it.up??0)+1)),rate=90-(it.up??0)*15;
  pop(`<div class="eq-big" style="--g:${EQ.grade[it.g][1]}">${card_(it)}</div><p>${EQ.grade[it.g][0]} · ${EQ.slots[it.s][0]}${who?' · '+esc(who.name)+' 착용':''}</p><p>${Object.entries(eqMod(it)).map(([n,v])=>`${n} +${v}`).join(' · ')}</p>`,
   [...starButtons(it),[on?'해제':'장착',()=>{if(on){delete q.eq[it.s];save()}else equip(q,it)},'hot'],
    ...(C.mode==='manager'?[['강화소로',()=>{pickUid=it.uid;fmTab.mgrow=2;mtab='mgrow'}]]:(it.up??0)<5?[[`강화 ${cost} (성공 ${rate}%)`,asking(`강화 ◆ ${cost} (성공 ${rate}%)`,()=>{if(!spend(cost))return;const ok=Math.random()*100<rate;if(ok)it.up=(it.up??0)+1;toast(ok?'✨ 강화 성공':'강화 실패 (장비는 유지)');save();setTimeout(()=>itemPop(q,it))})]]:[]),
-   ...(who?[]:[[`분해 +${price(50*(it.g+1)**2)}`,asking(`<b>${eqName(it)}</b> 분해<br>장비가 사라집니다`,()=>{const v=price(50*(it.g+1)**2);C.inv.splice(C.inv.indexOf(it),1);if(C.mode==='manager')C.clubs[C.my].money+=v;else C.wallet=money()+v;save()}),'danger']])])}
-function roll(min=0){C.pity=(C.pity??0)+1;if(C.pity>=EQ.pity)min=Math.max(min,3);let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;g=Math.max(g,min);if(g>=3)C.pity=0;const s=Object.keys(EQ.slots);return gain({s:s[Math.random()*s.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0]})}
+   ...(who?[]:[[`분해 (별가루 +${gearDust(it)})`,asking(`<b>${eqName(it)}</b> 분해<br>장비가 사라지고 별가루 ${gearDust(it)}개를 받습니다`,()=>{const k=C.inv.indexOf(it);if(k<0)return;addDust(gearDust(it));C.inv.splice(k,1);save()}),'danger']])])}
+function roll(min=0){C.pity=(C.pity??0)+1;if(C.pity>=EQ.pity)min=Math.max(min,3);let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;g=Math.max(g,min);if(g>=3)C.pity=0;const s=Object.keys(EQ.slots);return gain({s:s[Math.random()*s.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0],v:Math.random()<.5?1:0})}
 function pulls(n){ask(`장비 ${n}회 뽑기 ◆ ${price(EQ.pull*(n>1?9:1))}`,()=>pullsNow(n))}
 function pullsNow(n){if(!spend(price(EQ.pull*(n>1?9:1))))return;const got=Array.from({length:n},(_,i)=>roll(n>1&&i===n-1?1:0));save();
  pop(`<h3>획득 장비</h3><div class="eq-reveal">${got.map((it,i)=>`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]};--d:${i*.12}s">${card_(it)}</div>`).join('')}</div>`,[]);buzz(60)}
@@ -102,6 +103,7 @@ function eqView(){
  const bar=el('<div class="eq-bar"></div>');for(const p of list)bar.append(B(`${esc(p.name)} <b>${ovr({...p,stat:boosted(p)})}</b>`,()=>eqPid=p.pid,p.pid===q.pid?'on':''));
  const stage=el(`<div class="eq-stage"><canvas width="360" height="440" aria-label="캐릭터 360도 보기"></canvas><small>좌우로 끌어 회전</small></div>`),cv=stage.firstChild,look=()=>draw3d(cv,model(e,q),yaw,155,1.24);
  Object.keys(EQ.slots).forEach((s,i)=>{const it=e[s],b=B(it?card_(it):`<span>${EQ.slots[s][0]}</span>`,()=>{if(it)setTimeout(()=>itemPop(q,it));else{eqFil=s;eqTab='inv'}},`eq-slot p${i} ${it?'full':''}`);b.dataset.slot=s;if(it)b.style.setProperty('--g',EQ.grade[it.g][1]);stage.append(b)});
+ stage.append(playerStarButton(q));
  stage.append(B('📊 전체 능력치',()=>setTimeout(()=>statsPop(q)),'eq-total'));
  cv.onpointerdown=ev=>{let x=ev.clientX;cancelAnimationFrame(spin);cv.setPointerCapture(ev.pointerId);let v=0;cv.onpointermove=m=>{v=(m.clientX-x)*.012;x=m.clientX;yaw+=v;look()};
   cv.onpointerup=cv.onpointercancel=()=>{cv.onpointermove=null;const glide=()=>{if(Math.abs(v)<.004||!cv.isConnected)return;yaw+=v*=.93;look();spin=requestAnimationFrame(glide)};glide()}};

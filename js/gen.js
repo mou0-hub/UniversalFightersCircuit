@@ -28,4 +28,4 @@ function migrateGacha(){
   while(squad(C.my).length<8){const q=makePlayer(C.my,{level:C.clubs[C.my].level,gk:!squad(C.my).some(p=>p.gk)});q.wage=wageAsk(q,C.my)}}
  for(const k of['charInit','shards','wild','locker','cpity','scout','fresh'])delete C[k];
  C.genV=1;save()}
-renderStep('gen',()=>{},migrateGacha);
+renderStep('gen',()=>{},()=>{migrateGacha();balanceSex()});

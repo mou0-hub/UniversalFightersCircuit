@@ -37,8 +37,8 @@ function build(S){
   at_('th'+s);tube([x,0,.5],[x,0,.63],.098,.11,skin);
   loft([x,0,.6],[s*.13,0,.86],[[0,.15,.155],[.12,.165,.17],[1,.14,.165]],jersey,{n:12,e:3.4,paint:m=>m[2]<.645?white:Math.abs(m[0])>.27?white:jersey})}
  at_('torso');
- loft([0,0,.79],[0,0,.93],[[0,.27,.17],[1,.25,.16]],jersey,{n:16,e:3.4});
- const W=[[0,.27,.175],[.2,.245,.165],[.55,.29,.185],[.85,.33,.18],[1,.19,.13]];
+ loft([0,0,.79],[0,0,.93],S.body?.curve?[[0,.315,.19],[1,.235,.155]]:[[0,.265,.17],[1,.25,.16]],jersey,{n:16,e:3.4});
+ const W=S.body?.curve?[[0,.25,.165],[.2,.205,.145],[.55,.27,.215],[.85,.295,.175],[1,.17,.12]]:S.sex==='남'?[[0,.265,.175],[.2,.26,.172],[.55,.315,.19],[.85,.36,.185],[1,.21,.135]]:[[0,.27,.175],[.2,.245,.165],[.55,.29,.185],[.85,.33,.18],[1,.19,.13]];
  loft([0,0,.9],[0,0,1.42],W,jersey,{n:36,e:3,paint:m=>{if(m[2]<.93)return white;if(m[2]>1.36&&m[1]>0&&Math.abs(m[0])<.1-(1.42-m[2])*.8)return skin;return jersey}});
  // 세로 줄무늬: 몸통 곡면을 따라 앞뒤에 얇게 붙인다
  for(const f of[-1,1])for(const x of[-.16,-.08,0,.08,.16]){const at=([t_,w,h])=>[f*(h*Math.pow(Math.max(0,1-Math.pow(Math.abs(x)/w,3)),1/3)+.007),.9+.52*t_];
@@ -98,8 +98,8 @@ function build(S){
   else{line(path(0,0),.014);if(k==='double')line(path(.11,.008),.018);else if(k==='tag')for(const x of[-.025,.03])blob([x,.23,1.23],.028,.012,.06,c,{e:5});else blob([0,.23,1.26],.042,.02,.045,c,{n:8,e:2})}
   at_('head')}
  // 머리카락
- drawHair(S.style,hair,accent,HZ,{loft,blob,tone});
- const H=E.head,full=H&&H.shop==null;
+ drawHair(S.style,hair,accent,HZ,{loft,blob,tone},E.head?.style);
+ const H=E.head,full=H&&H.shop==null&&!H.style;
  if(H&&!full&&!H.style){at_('head','head');const c=H.c,pad=H.shop===1;
   loft([0,-.02,HZ+.19],[0,-.02,HZ+.5],[[0,.455,.385],[.45,.45,.38],[.8,.35,.3],[1,.15,.13]],c,{n:24,e:3.6});
   loft([0,-.02,HZ+.19],[0,-.02,HZ+.25],[[0,.465,.395],[1,.465,.395]],pad?tone(c,.35):grey,{n:24,e:3.6});
@@ -121,6 +121,7 @@ function build(S){
    at_('head')}
  for(const[slot,G]of Object.entries(E)){const f=G.style?GEAR_SHAPES[G.style]:G.g>=3&&G.shop==null?GRADE_SHAPES[slot]:null;if(f){f({at_,tube,loft,blob,tone,HZ},G);at_('head')}}
   if(S.grade>=4)for(const [x,z]of[[-.12,.03],[0,.11],[.12,.03]])spike([x,0,HZ+(full?.7:.43)+z-.06],[x*1.4,0,HZ+(full?.84:.57)+z],.045,'#ffd45a');
+ for(const id of[S.acc,S.wear])if(ACC_SHAPES[id]){at_('head');ACC_SHAPES[id]({at_,tube,loft,blob,tone},HZ);at_('head')}
  // 체형: 몸은 키·체중·피지컬을 따르고, 머리는 거의 그대로 둔다
  const hs=(S.ht??168)/170,wd=Math.max(.9,Math.min(1.16,Math.sqrt((S.wt??60)/60/hs))),B=S.body,bones=[],slots=[];
  const fit=v=>Math.max(.92,Math.min(1.18,v??1)),L=1+(S.leg??0)*.09,A=1+(S.arm??0)*.1,lift=.84*(L-1),head=1+(hs-1)*.2,neck=1.45;
@@ -158,12 +159,19 @@ function paintChibi(cv,S,yaw,scale,cz){
  const sx=w/2,sy=h/2+cz*scale*.93;g.save();g.translate(sx,sy);g.scale(1,.24);const r=g.createRadialGradient(0,0,0,0,0,scale*.62);r.addColorStop(0,'#0007');r.addColorStop(1,'#0000');g.fillStyle=r;g.beginPath();g.arc(0,0,scale*.62,0,7);g.fill();g.restore();
  g.drawImage(gc,0,0);
 }
-const gearSpec=e=>Object.fromEntries(Object.entries(e??{}).filter(x=>x[1]).map(([k,it])=>{const g=it.shop!=null?0:it.g??0;return[k,{c:eqCol(it),t:it.shop!=null?'#c9ced8':['#9aa0aa','#e3e6ec','#b8c8e0','#b9974f','#c9a24a'][g],g,shop:it.shop,style:it.shop!=null?EQ.shop[it.shop][4]:undefined}]}));
+const gearSpec=e=>Object.fromEntries(Object.entries(e??{}).filter(x=>x[1]).map(([k,it])=>{const alt=altLook(it);if(alt)return[k,{c:alt.col,t:'#c9ced8',g:0,shop:-1,style:alt.style}];const g=it.shop!=null?0:it.g??0;return[k,{c:eqCol(it),t:it.shop!=null?'#c9ced8':['#9aa0aa','#e3e6ec','#b8c8e0','#b9974f','#c9a24a'][g],g,shop:it.shop,style:it.shop!=null?EQ.shop[it.shop][4]:undefined}]}));
+// 선수 번호로 정해지는 얼굴 개성: 눈 모양·위치, 눈썹, 입술, 주근깨, 점
+function faceTraits(q,fc,female){
+ const h=Math.imul((q?.pid??1)+7,2654435761)>>>0,pick=(n,k)=>(h>>>n)%k,[w,t]=fc.eye??[1,1],[a,b]=[[1,1],[1.14,.88],[.9,1.1],[1.06,1.06],[1.1,.8]][pick(3,5)];
+ return{iris:fc.iris,shape:[w*a,t*b*(female?1.06:.9)],dx:[.16,.175,.19][pick(7,3)],dz:[-.018,0,.016][pick(11,3)],female,
+  thick:!female&&pick(15,2)===0,lip:female&&isAdult(q)&&pick(17,3)>0?['#d6455f','#b83250','#e8697a'][pick(19,3)]:null,
+  freckle:pick(21,6)===0,mole:pick(24,7)===0}}
 function specOf(e,q){
  const c=typeof charOf==='function'?charOf(q):null,grade=c?.grade??q?.grade??0,jersey=uniformOf(q)?.[0]??q?.kit?.shirt??UNIFORM.my[0];
  if(!Object.keys(e??{}).length&&q&&C?.inv)e=worn(q);
  const fc=natFace(q);
-  return{eyes:{iris:fc.iris,shape:fc.eye},beard:fc.beard??'none',skin:cosValue(q,'skin')??c?.skin??fc.skin??'#fbd3b4',hair:cosValue(q,'haircolor')??c?.hair??fc.hair??'#4a2f1d',style:q?.look?.hair??c?.style??'tail',sex:c?.sex??'여',ht:c?.ht??q?.ht,wt:c?.wt??q?.wt,grade,jersey,
+  const female=q?isFemale(q):true;
+  return{eyes:faceTraits(q,fc,female),beard:q&&isFemale(q)?'none':fc.beard??'none',skin:cosValue(q,'skin')??c?.skin??fc.skin??'#fbd3b4',hair:cosValue(q,'haircolor')??c?.hair??fc.hair??'#4a2f1d',style:q?.look?.hair??c?.style??'tail',sex:female?'여':'남',ht:c?.ht??q?.ht,wt:c?.wt??q?.wt,grade,jersey,
   accent:grade?c?.accent??jersey:jersey,ears:c?.id==='harin',body:q?bodyOf(q):{},face:q?.expr,arm:q?.arm??0,leg:q?.leg??0,gear:gearSpec(e),...decoLook(q)};
 }
 {const m=model;model=(e,q)=>{if(!q){const k=Object.keys(e)[0];if(!k)return[];const b=[0,0,0];b.icon=[specOf(e,null),k];return[b]}

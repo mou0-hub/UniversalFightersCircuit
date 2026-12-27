@@ -1,11 +1,12 @@
-// 체형·성별·꾸미기. 능력치에는 영향이 없다. 마지막에 불러옵니다
+// 체형·꾸미기. 성별은 이름으로 정해집니다. 능력치에는 영향이 없다. 마지막에 불러옵니다
 // 배수: 어깨, 가슴, 허리, 골반, 허벅지, 종아리, 팔
 const PHYSIQUE=[['밸런스형',1,1,1,1,1,1,1],['넓은 어깨형',1.28,1.16,.94,.94,1,1,1.15],['하체 강화형',.95,1,1.05,1.16,1.4,1.25,.95],['장신 슬림형',.92,.85,.82,.86,.8,.84,.8],['대형 파워형',1.22,1.28,1.3,1.18,1.26,1.2,1.26],['단신 다부짐',1.12,1.16,1.1,1.1,1.2,1.16,1.14]];
-const isFemale=q=>(q?.look?.sex??(q?.pid>0&&q.pid%3===0?'f':'m'))==='f';
+const isFemale=q=>isFemaleName(q?.name);
+const isAdult=q=>!(q?.age<18); // 성인만 여성 곡선 체형·립스틱 적용
 function bodyOf(q){
  const h=q?.ht??178,w=q?.wt??74,i=!q?0:h>=184&&w<=78?3:w>=84&&h>=178?4:h<=172&&w>=70?5:(q.pid??0)%3;
- const[name,sh,chest,waist,hip,thigh,calf,arm]=PHYSIQUE[i],female=isFemale(q),f=female?[.86,.95,.86,1.07,1,.96,.84]:[1,1,1,1,1,1,1];
- return{name,female,sh:sh*f[0],chest:chest*f[1],waist:waist*f[2],hip:hip*f[3],thigh:thigh*f[4],calf:calf*f[5],arm:arm*f[6]}}
+ const[name,sh,chest,waist,hip,thigh,calf,arm]=PHYSIQUE[i],female=isFemale(q),f=female&&isAdult(q)?[.86,.95,.86,1.07,1,.96,.84]:[1,1,1,1,1,1,1];
+ return{name,female,curve:female&&isAdult(q),sh:sh*f[0],chest:chest*f[1],waist:waist*f[2],hip:hip*f[3],thigh:thigh*f[4],calf:calf*f[5],arm:arm*f[6]}}
 const lookPlayer=p=>C&&p.pid?C.players.find(q=>q.pid===p.pid):null;
 // 염색약은 deco.js에서 채운다. 피부톤은 선수 기본값, 상·하의는 팀 유니폼으로 고정
 const COSMETIC=[],KIND={};
@@ -34,7 +35,7 @@ model=(e,q)=>{
  const c=B_.chest,w=B_.waist,S=B_.sh;
  P(0,0,1.36,[[-.34,.215*w,.14*w],[-.14,.23*w,.145*w],[.1,.3*c,.185*c],[.24,.335*S,.17*c],[.34,.27*S,.135],[.42,.11,.09]],shirt,16);
  P(0,0,1,[[-.1,.235*B_.hip,.15*B_.hip],[.04,.222*w,.146*w]],pants,16);P(0,0,1.02,[[0,.227*w,.151*w],[.045,.227*w,.151*w]],'#15161a',16);
- if(B_.female)for(const s of[-1,1])oval(s*.11,.11*c,1.47,.105,.075,.08,shirt);
+ if(B_.curve)for(const s of[-1,1])oval(s*.11,.11*c,1.47,.105,.075,.08,shirt);
  for(const s of[-1,1]){
   const ax=s*(.35*S+.045*B_.arm),a=B_.arm,t=B_.thigh,k=B_.calf,lx=s*.135*B_.hip;
   oval(s*.335*S,0,1.6,.11*a,.11*a,.11,shirt);P(ax,0,1.42,[[-.16,.062*a,.062*a],[0,.09*a,.092*a],[.17,.082*a,.085*a]],skin);
@@ -68,7 +69,6 @@ function wear(q,c){const[id,kind,,,v]=c;q.look??={};const on=q.look[kind+'Id']==
  q.look[kind+'Id']=on?null:id;if(kind==='hair')q.look.hair=on?undefined:v;save()}
 function cosView(box,q,shop){
  box.className='eq-grid eq-cos';box.innerHTML='';
- if(!shop){const d=el('<div class="cos-row"></div>');for(const[v,t]of[['m','남성'],['f','여성']])d.append(B(t,()=>{(q.look??={}).sex=v;save()},isFemale(q)===(v==='f')?'on':''));box.append(el('<h4>성별</h4>'),d)}
  for(const[kind,title]of Object.entries(KIND)){const list=COSMETIC.filter(c=>c[1]===kind&&(shop?!ownCos(c):ownCos(c)));if(!list.length)continue;const d=el('<div class="cos-row"></div>');
   for(const c of list){const swatch=c[4].startsWith('#')?`<i style="background:${c[4]}"></i>`:'';
    d.append(B(`${swatch}${c[2]}${shop?`<small>◆ ${price(c[3])}</small>`:''}`,()=>{if(!shop)return wear(q,c);if(!spend(price(c[3])))return;(C.cos??=[]).push(c[0]);wear(q,c);toast(c[2]+' 구매')},q.look?.[kind+'Id']===c[0]?'on':''))}

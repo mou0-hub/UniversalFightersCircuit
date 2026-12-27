@@ -107,7 +107,6 @@ function draw(){
  fill(ring(b.x,b.y,0,W.r*1.5),'#0005');
  const bd=()=>drawBallSkin(lg.ball);
  [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;drawPlayer()}});p=ctl;
- nameTags();
  if(target)line(ring(target[0],target[1],.02,.14),'#d23b45',2,true);
  if(!spectating){const c=cam([ctl.x,ctl.y,2.95]),[sx,sy]=scr(c);g.fillStyle='#10272f';g.fillRect(sx-22,sy,44,5);g.fillStyle='#ffb000';g.fillRect(sx-22,sy,44*(ctl.bal??1),5);
  g.font='14px sans-serif';g.textAlign='center';const bars=players.filter(q=>q.wind||(q==ctl&&charge)).map(q=>[q,q==ctl&&charge?gauge():q.wind.power??Math.min(1,(time-q.wind.t0)/q.wind.dur)]);

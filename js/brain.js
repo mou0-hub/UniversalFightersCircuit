@@ -57,6 +57,8 @@ function place(q){
  const ball_=soon(b,val('반응속도',q)*ai(q,'foresee')*2),mine={x:-t*W.L,y:0};
  const go=(act,x,y)=>{q.act=act;return[x,y]};
  if(holder!=q&&chase[0]==q&&(!holder||holder.team!=t)){const c=cut?.get(q)??ball_;return go(holder?'압박':'추격',c.x,c.y)}
+ // 흐른 공: 1순위가 조작 선수이거나 공이 가까우면 2순위도 함께 간다
+ if(!holder&&chase[1]==q&&(!spectating&&chase[0]==ctl||dist(q,b)<4)){const c=cut.get(q);return go('추격',c.x,c.y)}
  const ax=t*(fx+TACTIC[coach.tactic[side]]+R.high+U*.2)*W.L*ai(q,'anchor')+b.x*ai(q,'follow'),ay=fy*W.S*ai(q,'wide')*R.wide+b.y*ai(q,'shade')+(R.side??0)*W.S;
  if(ours)q.man=null;
  if(!ours){

@@ -1,9 +1,12 @@
 // 표정 데이터. 위에서부터 조건(when)이 먼저 맞는 표정을 씁니다. 항목을 추가하면 자동 적용됩니다
 // d.eye(x,z,w,h,색) 사각 판, d.line(x1,z1,x2,z2,색) 선. 좌표는 얼굴 가운데 기준
 const INK='#2a1613',RED='#8e2f2c';
-const eyes=d=>{for(const s of[-1,1]){const x=s*.175;const[w,h]=d.look?.shape??[1,1];d.eye(x,-.02,.066*w,.088*h,INK);d.eye(x,-.06*h,.048*w,.032*h,d.look?.iris??'#6b3a2c',1);d.eye(x-.022,.028,.022,.026,'#fff',2);d.eye(x+.024,-.05,.01,.012,'#fff',2)}};
-const brows=(d,inner,outer)=>{for(const s of[-1,1])d.line(s*.09,inner,s*.25,outer,INK)};
-const smile=d=>{d.line(-.08,-.15,0,-.19,RED);d.line(0,-.19,.08,-.15,RED)};
+const eyes=d=>{for(const s of[-1,1]){const x=s*(d.look?.dx??.175),z=d.look?.dz??0;const[w,h]=d.look?.shape??[1,1];
+ if(d.look?.female){const top=z-.02+.088*h;d.line(x-s*.05*w,top,x+s*.075*w,top+.008,INK);for(const[a,u,v]of[[.045,.04,.04],[.07,.055,.012]])d.line(x+s*a*w,top,x+s*(a+u)*w,top+v,INK)}
+ d.eye(x,z-.02,.066*w,.088*h,INK);d.eye(x,z-.06*h,.048*w,.032*h,d.look?.iris??'#6b3a2c',1);d.eye(x-.022,z+.028,.022,.026,'#fff',2);d.eye(x+.024,z-.05,.01,.012,'#fff',2)}};
+const brows=(d,inner,outer)=>{for(const s of[-1,1]){const z=d.look?.dz??0;for(const o of d.look?.thick?[0,.017,.032]:[0])d.line(s*.09,inner+z+o,s*.25,outer+z+o,INK)}};
+const smile=d=>{const c=d.look?.lip;if(c){d.eye(0,-.172,.062,.014,c);d.eye(0,-.198,.046,.017,c)}
+ d.line(-.08,-.15,0,-.19,c??RED);d.line(0,-.19,.08,-.15,c??RED)};
 const FACE={
  surprised:{when:p=>p.fall>time&&time-p.faceFall<.4,draw(d){brows(d,.14,.13);for(const s of[-1,1]){d.eye(s*.175,-.01,.082,.104,'#fff');d.eye(s*.175,-.01,.036,.048,INK,1)}d.eye(0,-.19,.05,.062,RED)}},
  hurt:{when:p=>p.fall>time,draw(d){brows(d,.13,.09);for(const s of[-1,1]){const x=s*.175;d.line(x-.055,.04,x+.055,-.07,INK);d.line(x-.055,-.07,x+.055,.04,INK)}d.line(-.07,-.2,-.02,-.17,RED);d.line(-.02,-.17,.03,-.2,RED);d.line(.03,-.2,.08,-.17,RED)}},
@@ -24,4 +27,6 @@ function faceState(p){
  return Object.keys(FACE).find(k=>FACE[k].when(p))}
 function drawFace(name,female,plate,line,look){
  const HZ=1.86,F=.338,d={look,eye:(x,z,w,h,col,layer=0)=>plate(x,HZ+z,w,h,col,F+layer*.003),line:(x1,z1,x2,z2,col)=>line(x1,HZ+z1,x2,HZ+z2,col,F+.007)};
- (FACE[name]??FACE.normal).draw(d,female)}
+ (FACE[name]??FACE.normal).draw(d,female);
+ if(look?.freckle)for(const s of[-1,1])for(const[x,z]of[[.22,-.115],[.255,-.135],[.29,-.112]])d.eye(s*x,z,.008,.008,'#b0704a',2);
+ if(look?.mole)d.eye(.12,-.2,.011,.011,INK,2)}

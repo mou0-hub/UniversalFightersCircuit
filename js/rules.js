@@ -15,7 +15,9 @@ function keeper(q,dt){
   if(!(q.think>time)){q.think=time+val('반응속도',q)*ai(q,'kThink');
    const depth=Math.min(ai(q,'kDepth'),Math.abs(b.x-gx)*ai(q,'kOut'));
    const loose=!holder&&Math.hypot(b.vx,b.vy)<ai(q,'kCatch')&&Math.abs(b.x-gx)<G.side&&Math.abs(b.y)<G.side;
-   q.to=loose?[b.x,b.y]:[gx+q.team*depth,clip(coming?hitY:b.y*depth/(Math.abs(b.x-gx)||1),W.goalW)]}
+   // 키퍼 구역에서 상대보다 먼저(비슷하게) 닿을 수 있는 흐른 공은 마중 나간다
+   let get=null;if(!holder&&!(coming&&Math.abs(hitY)<W.goalW+.4)){const c=intercept(q);if(Math.abs(c.x-gx)<G.side&&Math.abs(c.y)<G.side&&field(-q.team).every(o=>c.t<=intercept(o).t+.35))get=[c.x,c.y]}
+   q.to=get??(loose?[b.x,b.y]:[gx+q.team*depth,clip(coming?hitY:b.y*depth/(Math.abs(b.x-gx)||1),W.goalW)])}
   const max=val('민첩',q)*ai(q,'kSpeed')*dt,dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy),k=d>max?max/d:1;
   q.vx=dx*k/dt;q.vy=dy*k/dt;q.x+=dx*k;q.y+=dy*k;q.h=ang(q,b.x,b.y)}
  const diving=q.dive>time,len=diving?ai(q,'gDiveLen'):0,near=Math.hypot(b.x-q.x,b.y-(q.y+Math.max(0,Math.min(len,(b.y-q.y)*(q.dir??1)))*(q.dir??1)));

@@ -35,7 +35,7 @@ const VIEW={
  home(){
   const q=mine(),m=nextMatch(),c=C.clubs[C.my];
   banner('home',`${c.name}`,`${C.season}시즌 ${C.round+1}라운드`);
-  main.append(el(`<div class="chips"><span>♥ 팬 <b>${Math.round(c.fans)}</b></span><span>★ 인기 <b>${Math.round(q.pop)}</b></span><span>◆ 지갑 <b>${C.wallet??0}</b></span></div>`));
+  main.append(el(`<div class="chips"><span>♥ 팬 <b>${Math.round(c.fans)}</b></span><span>★ 인기 <b>${Math.round(q.pop)}</b></span><span>◆ 지갑 <b>${C.wallet??0}</b></span><span>✦ 별가루 <b>${C.dust??0}</b></span></div>`));
   if(C.offers.length){const o=card('계약 제안');for(const f of C.offers)o.append(B(`${C.clubs[f.club].name}<small>주급 ${f.wage}, ${f.years}년</small>`,()=>acceptOffer(f.club)));return}
   if(C.pending.length){const e=CD.events.find(e=>e.id===C.pending[0]),o=card(e.text);e.pick.forEach(([t],i)=>o.append(B(t,()=>choose(i))));return}
   const starter=lineup(C.my).field.some(p=>p.pid===C.me),opp=C.clubs[m.h===C.my?m.a:m.h];
