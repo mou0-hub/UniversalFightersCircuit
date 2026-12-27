@@ -39,24 +39,35 @@ function buildReport(m,mine){
    return{poss:i?100-po:po,shot,on:Math.min(on,shot),pass,ok:Math.round(pass*rate/100),rate,steal:rint(16,28),save:0}});
   for(const i of[0,1])team[i].save=Math.max(0,team[1-i].on-score_[1-i])}
  const result=Math.sign(score_[0]-score_[1]);
- const players_=played[0].map(find).filter(Boolean).map(q=>{const e=(mine&&mrec?.p[q.pid])||null,g=goals(q.pid);
-  let v=6+g*1+result*.4-(q.gk?score_[1]*.25:0)+(q.gk&&!score_[1]?.6:0);
-  v+=e?e.ok*.08-(e.pass-e.ok)*.08+e.on*.15+e.steal*.15+e.save*.3:(ovr(q)-avg(played[0]))*.04+rint(-4,4)/10;
+ const list=(ids,i)=>ids.map(find).filter(Boolean).map(q=>{const e=(mine&&mrec?.p[q.pid])||null,g=goals(q.pid),r_=i?-result:result;
+  let v=6+g+r_*.4-(q.gk?score_[1-i]*.25:0)+(q.gk&&!score_[1-i]?.6:0);
+  v+=e?e.ok*.08-(e.pass-e.ok)*.08+e.on*.15+e.steal*.15+e.save*.3:(ovr(q)-avg(played[i]))*.04+rint(-4,4)/10;
   const rating=Math.round(lim(v,4,10)*10)/10;q.ratings=[...(q.ratings??[]),rating].slice(-5);
-  return{name:q.name,pos:q.gk?'키퍼':q.tend,g,rating,e}}).sort((a,z)=>z.rating-a.rating);
- C.report={opp,score:score_,team,players:players_,est:!(mine&&mrec),seen:false};mrec=null;
+  return{name:q.name,pos:q.gk?'키퍼':q.tend,age:q.age,ht:q.ht,wt:q.wt,ovr:ovr(q),season:[q.apps??0,q.goals??0],form:q.ratings,g,rating,e}}).sort((a,z)=>z.rating-a.rating);
+ const t=C.tac??{};
+ C.report={v:2,opp,score:score_,team,players:list(played[0],0),rivals:list(played[1],1),tac:[t.mind,t.def,t.build,t.chance].filter(Boolean),est:!(mine&&mrec),seen:false};mrec=null;
 }
+let rpTab=0;
 function showReport(){
- const r=C.report;if(!r||document.querySelector('.rp'))return;r.seen=true;save();
- const res=r.score[0]>r.score[1]?'승리':r.score[0]<r.score[1]?'패배':'무승부',best=r.players[0];
- const bar=(label,key,unit='')=>{const [a,c]=r.team.map(t=>t[key]),sum=a+c||1;return`<div class="rp-stat"><b>${a}${unit}</b><span>${label}</span><b>${c}${unit}</b><i style="--v:${a/sum*100}%"></i></div>`};
- const m=el(`<div class="sheet rp"><section><header class="${res==='승리'?'win':res==='패배'?'lose':''}"><span>${esc(C.clubs[C.my].name)}</span><strong>${r.score[0]} : ${r.score[1]}</strong><span>${esc(r.opp)}</span></header>
- <p class="rp-mom">${res} · 최우수 선수 <b>${esc(best?.name??'-')}</b> ${best?.rating.toFixed(1)??''}${r.est?' · <em>모의 경기: 기록은 전력 기반 추정치</em>':''}</p>
- <div class="rp-cols"><div>${bar('점유율','poss','%')}${bar('슛','shot')}${bar('유효슛','on')}${bar('패스 성공률','rate','%')}${bar('공 뺏기','steal')}${bar('선방','save')}</div>
- <ol>${r.players.map(q=>`<li><span><b>${esc(q.name)}</b><small>${q.pos}${q.g?` · ⚽ ${q.g}`:''}${q.e?.pass?` · 패스 ${q.e.ok}/${q.e.pass}`:''}</small></span><u class="${q.rating>=7?'good':q.rating<5.5?'bad':''}">${q.rating.toFixed(1)}</u></li>`).join('')}</ol></div></section></div>`);
- const x=el('<button class="hot">확인</button>');x.onclick=()=>m.remove();m.firstChild.append(x);root.append(m);
+ const r=C.report;if(r?.v!==2||document.querySelector('.rp'))return;r.seen=true;save();rpTab=0;
+ const[a,c]=r.score,res=a>c?['승리','win']:a<c?['패배','lose']:['무승부','draw'];
+ const all=[...r.players.map(q=>[q,C.clubs[C.my].name]),...r.rivals.map(q=>[q,r.opp])],[mom,club]=all.sort((x,y)=>y[0].rating-x[0].rating)[0]??[];
+ const tone_=v=>v>=7?'good':v<5.5?'bad':'';
+ const bar=(label,k,unit='')=>{const[x,y]=r.team.map(t=>t[k]),sum=x+y||1;return`<div class="rp-stat"><b class="${x>=y?'lead':''}">${x}${unit}</b><span>${label}</span><b class="${y>=x?'lead':''}">${y}${unit}</b><i style="--v:${x/sum*100}%"></i></div>`};
+ const cell=(k,v)=>`<div><small>${k}</small><b>${v}</b></div>`;
+ const card_=q=>`<details><summary><i>${q.pos}</i><span><b>${esc(q.name)}</b><small>${q.age}세 · ${q.ht}cm ${q.wt}kg · 능력 ${q.ovr}${q.g?` · ⚽ ${q.g}`:''}</small></span><u class="${tone_(q.rating)}">${q.rating.toFixed(1)}</u></summary><div class="rp-grid">${q.e?cell('슛 / 유효',`${q.e.shot} / ${q.e.on}`)+cell('패스',`${q.e.ok} / ${q.e.pass}`)+cell('뺏기',q.e.steal)+cell('선방',q.e.save):''}${cell('시즌 출전',q.season[0])}${cell('시즌 득점',q.season[1])}${cell('최근 평점',q.form.map(v=>v.toFixed(1)).join(' · '))}</div></details>`;
+ const m=el('<div class="sheet rp"><section></section></div>'),s=m.firstChild;root.append(m);
+ const draw_=()=>{const scorers=l=>l.filter(q=>q.g).map(q=>`${esc(q.name)}${q.g>1?' ×'+q.g:''}`).join(', ');
+  s.innerHTML=`<header class="${res[1]}"><em>${res[0]}</em><div><span>${esc(C.clubs[C.my].name)}</span><strong>${a}<i>:</i>${c}</strong><span>${esc(r.opp)}</span></div><div class="rp-goals"><span>${scorers(r.players)}</span><span>${scorers(r.rivals)}</span></div></header><nav></nav><main></main>`;
+  ['요약','우리 선수','상대 선수'].forEach((t,i)=>{const b=el(`<button class="${rpTab===i?'on':''}">${t}</button>`);b.onclick=()=>{rpTab=i;draw_()};s.querySelector('nav').append(b)});
+  s.querySelector('main').innerHTML=rpTab?(rpTab===1?r.players:r.rivals).map(card_).join(''):
+   `${mom?`<div class="rp-mom"><small>MAN OF THE MATCH</small><b>${esc(mom.name)}</b><span>${esc(club)} · ${mom.pos} · ${mom.age}세 · 능력 ${mom.ovr}</span><u>${mom.rating.toFixed(1)}</u></div>`:''}
+   ${bar('점유율','poss','%')}${bar('슛','shot')}${bar('유효슛','on')}${bar('패스 시도','pass')}${bar('패스 성공','ok')}${bar('패스 성공률','rate','%')}${bar('공 뺏기','steal')}${bar('선방','save')}
+   <p class="rp-note">사용 전술 · ${r.tac.join(' / ')}${r.est?'<br>모의 경기: 기록은 전력 기반 추정치':''}</p>`;
+  const x=el('<button class="rp-ok">확인</button>');x.onclick=()=>m.remove();s.append(x)};
+ draw_();
 }
-{const d=dashboard;dashboard=function(){const[top,box]=d();if(C.report){const r=C.report,b=el(`<button><i>📊</i><span><b>지난 경기 보고서</b><small>${r.score[0]} : ${r.score[1]} ${esc(r.opp)}</small></span><u>›</u></button>`);b.onclick=showReport;box.querySelector('h3').after(b);box.querySelector('.mx-ok')?.remove()}return[top,box]}}
+{const d=dashboard;dashboard=function(){const[top,box]=d();if(C.report?.v===2){const r=C.report,b=el(`<button><i>📊</i><span><b>지난 경기 보고서</b><small>${r.score[0]} : ${r.score[1]} ${esc(r.opp)}</small></span><u>›</u></button>`);b.onclick=showReport;box.querySelector('h3').after(b);box.querySelector('.mx-ok')?.remove()}return[top,box]}}
 renderStep('report',()=>{document.querySelector('.rp')?.remove();if(!inMgr())return;
  if(C.report&&!C.report.seen)showReport();
  for(const b of main.querySelectorAll('.fm-squad>button')){const q=squad(C.my).find(q=>b.querySelector('b')?.textContent.startsWith(q.name+' '));if(q?.ratings?.length)b.append(el(`<small>최근 평점 ${(q.ratings.reduce((a,c)=>a+c,0)/q.ratings.length).toFixed(1)}</small>`))}});

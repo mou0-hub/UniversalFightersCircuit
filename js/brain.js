@@ -24,7 +24,7 @@ function decide(q){
   for(const [to,act,bonus] of spots){const len=dist(q,to),kind=len<W.L*.6?'짧은패스':'긴패스';
    // 받는 동료가 상대보다 먼저 닿는가
    const first=Math.min(...field(-t).map(e=>dist(e,to)))-dist(o,to),win=Math.max(.2,Math.min(1,.7+first*.15));
-   add(lane(q,to,t)*(1-val(kind,q)*2)*win*(sees(q,o)?1:ai(q,'blind')),xg(to,t,o)+(to.x-q.x)*t*adv+ai(q,'passBase')+P*ai(q,'pressPass')+bonus,risk(to),T.pass,()=>kickAI(q,to,'패스',Math.min(len*.9+6,val('슛파워',q)),kind),act)}}
+   add(lane(q,to,t)*(1-val(kind,q)*2)*win*(sees(q,o)?1:ai(q,'blind')),xg(to,t,o)+(to.x-q.x)*t*adv+ai(q,'passBase')+P*ai(q,'pressPass')+bonus,risk(to),T.pass*(T.len?.[kind]??1)*(o.lure??1),()=>kickAI(q,to,'패스',Math.min(len*.9+6,val('슛파워',q)),kind),act)}}
  const fan=ai(q,'fan'),far=Math.min(ai(q,'dribDist'),Math.max(1,nearest(q)*1.5));
  for(let i=-2;i<=2;i++){const h=(t>0?0:Math.PI)+i*fan,to={x:q.x+Math.cos(h)*far,y:q.y+Math.sin(h)*far};
   if(Math.abs(to.x)>W.L-1||Math.abs(to.y)>W.S-1)continue;
@@ -43,8 +43,13 @@ function place(q){
  const ball_=soon(b,val('반응속도',q)*ai(q,'foresee')*2),mine={x:-t*W.L,y:0};
  const go=(act,x,y)=>{q.act=act;return[x,y]};
  if(holder!=q&&chase[0]==q&&(!holder||holder.team!=t))return go(holder?'압박':'추격',ball_.x,ball_.y);
- const ax=t*(fx+TACTIC[coach.tactic[side]]+R.high+U*.2)*W.L*ai(q,'anchor')+b.x*ai(q,'follow'),ay=fy*W.S*ai(q,'wide')*R.wide+b.y*ai(q,'shade');
+ const ax=t*(fx+TACTIC[coach.tactic[side]]+R.high+U*.2)*W.L*ai(q,'anchor')+b.x*ai(q,'follow'),ay=fy*W.S*ai(q,'wide')*R.wide+b.y*ai(q,'shade')+(R.side??0)*W.S;
+ if(ours)q.man=null;
  if(!ours){
+  if(R.guard==='man'){const foes=field(-t),m=foes.includes(q.man)?q.man:(q.man=[...foes].sort((a,c)=>dist(a,q)-dist(c,q))[0]);
+   if(m){const f=soon(m,val('반응속도',q));return go('대인마크',f.x+(mine.x-f.x)*.06,f.y+(mine.y-f.y)*.06)}}
+  if(R.guard==='zone'){const z={x:clip(ax,W.L-2),y:clip(ay,W.S-1)},m=field(-t).filter(o=>dist(o,z)<W.S*.45).sort((a,c)=>dist(a,z)-dist(c,z))[0];
+   return go('지역방어',m?m.x+(mine.x-m.x)*.15:z.x,m?m.y*.9:z.y)}
   if(holder&&R.press*(1+U)*T.press>ai(q,'double')&&chase[1]==q)return go('협공',ball_.x,ball_.y);
   const rest=up.filter(o=>o!=chase[0]).sort((a,c)=>dist(a,mine)+dist(a,b)-dist(c,mine)-dist(c,b));
   if(rest[0]==q){const k=ai(q,'cover');return go('커버',b.x+(mine.x-b.x)*k,b.y*(1-k))}

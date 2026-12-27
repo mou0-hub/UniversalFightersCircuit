@@ -16,7 +16,7 @@ function makePlayer(club,{gk=false,level=62,age}={}){
  if(gk)s.반응속도=lim(level+rint(0,12));
  const q={pid:++C.pid,name:one(CD.sur)+one(CD.giv),club,gk,age,stat:s,tend:one(Object.keys(TEND)),ht:rint(166,194),wt:rint(62,92),g:lrnd()<.5?'short':'long',
   pot:lim(level+(age<24?rint(6,24):rint(0,6))),xp:{},form:0,morale:70,fit:100,pop:rint(0,15),wage:0,years:rint(1,3),apps:0,goals:0};
- C.players.push(q);return q}
+ C.players.push(q);return genPlayer(q)}
 
 // 내 선수 생성 제한: 항목당 min~max, base보다 올린 합계가 points 이하(내리면 점수 환급)
 function checkBuild(stats){
@@ -35,9 +35,9 @@ function newCareer(o){
   Object.assign(q,{...o.player,age:q.age,stat:Object.fromEntries(keys_().map(n=>[n,o.player.stat?.[n]??CD.create.base])),pot:rint(84,94),years:2});
   C.me=q.pid}
  for(const q of C.players)q.wage=wageAsk(q,q.club);
- for(let i=0;i<20;i++)makePlayer(null,{level:rint(50,68),gk:i<3});
+ for(let i=0;i<20;i++)makePlayer(null,{level:rint(48,62),gk:i<3});
  startSeason();
- if(o.mode==='manager'){C.fresh=true;initChars()}
+ C.genV=1;
  return C}
 
 // 더블 라운드 로빈(원형 방식)
@@ -46,7 +46,7 @@ function makeSchedule(){
  for(let r=0;r<n-1;r++){half.push(Array.from({length:n/2},(_,i)=>{const a=ids[i],b=ids[n-1-i];return r%2?{h:b,a}:{h:a,a:b}}));ids.splice(1,0,ids.pop())}
  return[...half,...half.map(r=>r.map(m=>({h:m.a,a:m.h})))]}
 // 난이도: 시즌마다 AI 구단 주전 평균을 정해 둔 값에 맞춘다. 숫자만 고치면 조절된다
-const DIFFICULTY={start:40,step:5,max:82};
+const DIFFICULTY={start:56,step:3,max:82};
 function scaleAI(){
  const target=Math.min(DIFFICULTY.max,DIFFICULTY.start+DIFFICULTY.step*(C.season-1));
  for(const c of C.clubs){if(c.id===C.my)continue;const s=squad(c.id);if(!s.length)continue;
@@ -176,7 +176,7 @@ function baseSeason(){
  else if(mine.years<=0){
   C.offers=C.clubs.filter(c=>c.id===C.my||c.level<=ovr(mine)+mine.pop/10).map(c=>({club:c.id,wage:wageAsk(mine,c.id),years:rint(1,3)}));
   if(!C.offers.length)C.offers=[{club:C.my,wage:mine.wage,years:1}];}
- while(squad(null).length<20)makePlayer(null,{level:rint(50,66),age:rint(17,22),gk:lrnd()<.15});
+ while(squad(null).length<20)makePlayer(null,{level:rint(48,62),age:rint(17,22),gk:lrnd()<.15});
  C.season++;startSeason()}
 function acceptOffer(club){
  const o=C.offers.find(o=>o.club===club);if(!o)return false;

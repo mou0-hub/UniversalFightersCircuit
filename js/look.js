@@ -7,14 +7,8 @@ function bodyOf(q){
  const[name,sh,chest,waist,hip,thigh,calf,arm]=PHYSIQUE[i],female=isFemale(q),f=female?[.86,.95,.86,1.07,1,.96,.84]:[1,1,1,1,1,1,1];
  return{name,female,sh:sh*f[0],chest:chest*f[1],waist:waist*f[2],hip:hip*f[3],thigh:thigh*f[4],calf:calf*f[5],arm:arm*f[6]}}
 const lookPlayer=p=>C&&p.pid?C.players.find(q=>q.pid===p.pid):null;
-// 꾸미기 상품: [id, 종류, 이름, 가격, 값]. 항목을 추가하면 상점에 자동 표시
-const COSMETIC=[['h1','hair','숏컷',0,'short'],['h2','hair','버즈컷',100,'buzz'],['h3','hair','포니테일',150,'tail'],['h4','hair','장발',150,'long'],
- ['c1','haircolor','블랙',0,'#1c1a19'],['c2','haircolor','브라운',0,'#4a2f1d'],['c3','haircolor','애쉬 그레이',200,'#8d8f94'],['c4','haircolor','플래티넘',250,'#d8cba8'],['c5','haircolor','버건디',200,'#5e1f28'],
- ['k1','skin','라이트',0,'#eac3a2'],['k2','skin','미디엄',0,'#c99470'],['k3','skin','탠',0,'#a06c4a'],['k4','skin','딥',0,'#6d452f'],
- ['s1','shirt','차콜 저지',200,'#2b2f36'],['s2','shirt','네이비 저지',200,'#1f335c'],['s3','shirt','화이트 저지',250,'#e4e6ea'],['s4','shirt','와인 저지',250,'#6b1f2e'],
- ['p1','pants','블랙 쇼츠',150,'#17181c'],['p2','pants','그레이 쇼츠',150,'#5b616c'],
- ['a1','acc','아이 블랙',100,'eyeblack'],['a2','acc','손목 테이프',100,'tape'],['a3','acc','마우스가드',150,'guard']];
-const KIND={hair:'헤어',haircolor:'머리색',skin:'피부톤',shirt:'상의',pants:'하의',acc:'액세서리'};
+// 염색약은 deco.js에서 채운다. 피부톤은 선수 기본값, 상·하의는 팀 유니폼으로 고정
+const COSMETIC=[],KIND={};
 const cosValue=(q,kind)=>COSMETIC.find(c=>c[0]===q?.look?.[kind+'Id'])?.[4];
 {const base=gearSkin;gearSkin=p=>{const K=base(p),q=lookPlayer(p);if(!q)return K;for(const[k,key]of[['shirt','shirt'],['pants','pants'],['skin','skin'],['haircolor','hair']]){const v=cosValue(q,k);if(v)K[key]=v}return K}}
 // ── 선수 화면 모델 (gear-hd의 model을 대체)
@@ -82,8 +76,8 @@ function cosView(box,q,shop){
  if(!box.children.length)box.append(el('<p>모든 상품을 보유했습니다</p>'))}
 renderStep('look',()=>{const tabs_=main.querySelector('.eq-tabs');if(!tabs_)return;
  const q=C.players.find(p=>p.pid===eqPid);if(!q)return;
- for(const[k,t]of[['cshop','꾸미기 샵'],['cbag','꾸미기 가방']])tabs_.append(B(t,()=>eqTab=k,eqTab===k?'on':''));
- if(eqTab==='cshop'||eqTab==='cbag'){for(const b of tabs_.children)b.classList.toggle('on',b.textContent===(eqTab==='cshop'?'꾸미기 샵':'꾸미기 가방'));cosView(main.querySelector('.eq-side').lastChild,q,eqTab==='cshop')}
+ for(const[k,t]of[['cbag','옷장']])tabs_.append(B(t,()=>eqTab=k,eqTab===k?'on':''));
+ if(eqTab==='cshop'||eqTab==='cbag'){for(const b of tabs_.children)b.classList.toggle('on',b.textContent===(eqTab==='cshop'?'꾸미기 샵':'옷장'));cosView(main.querySelector('.eq-side').lastChild,q,eqTab==='cshop')}
  main.querySelector('.eq-stats h4')?.after(el(`<p class="eq-body">${isFemale(q)?'여성':'남성'} · ${q.ht}cm · ${q.wt}kg<br><b>${bodyOf(q).name}</b></p>`))},
  ()=>{// 없어진 장갑 부위는 채로 옮긴다
  if(C?.inv?.some(i=>i.s==='glove')){for(const i of C.inv)if(i.s==='glove')i.s='claw';for(const q of C.players)delete q.eq?.glove;save()}});

@@ -3,7 +3,7 @@ const GROUPS=[['홈','⌂',[['홈','mhome',0]]],
  ['스쿼드','▦',[['스쿼드','msquad']]],
  ['선수','☺',[['선수','players']]],
  ['리그','♕',[['일정','cal'],['순위','mhome',1],['컵','mhome',2],['소식','mhome',3],['이적','market']]],
- ['더보기','≡',[['더보기','more'],['구단','club'],['육성','mgrow'],['상점','shop'],['도감','codex']]]];
+ ['더보기','≡',[['더보기','more'],['구단','club'],['육성','mgrow'],['상점','shop']]]];
 const atPage=([,v,i])=>mtab===v&&(i==null||(fmTab.mhome??0)===i);
 const goPage=([,v,i])=>{mtab=v;if(i!=null)fmTab.mhome=i;note=''};
 MVIEW.more=()=>{const g=el('<div class="fl-more"></div>');for(const p of GROUPS[4][2].slice(1))g.append(B(p[0],()=>goPage(p),''));main.append(g)};

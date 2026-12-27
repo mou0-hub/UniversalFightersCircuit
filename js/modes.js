@@ -52,11 +52,11 @@ const MVIEW={
    row.append(B(`재계약 (${w})`,()=>{renew(q.pid,w);save()}),B('방출',()=>{note=release(q.pid)?`${q.name} 방출`:'최소 인원이라 방출할 수 없음';save()},'danger'));own.append(row)}
   if(!open)return;const list=card('영입 후보');
   for(const q of C.players.filter(q=>q.club!==C.my).sort((a,b)=>ovr(b)-ovr(a)).slice(0,20)){const w=asked[q.pid]??wageAsk(q,C.my),fee=q.club==null?0:value(q);
-   list.append(B(`${esc(q.name)} ${ovr(q)}<small>${q.gk?'키퍼':q.tend}, ${q.age}세, ${q.club==null?'자유계약':nm(q.club)}, 이적료 ${fee}, 주급 ${w}</small>`,()=>{const r=offer(q.pid,w);if(r.ask)asked[q.pid]=r.ask;note=r.ok?`${q.name} 영입 완료`:`${q.name}: ${r.why}${r.ask?` (요구 ${r.ask}, 다시 누르면 수락)`:''}`;save()}))}},
+   list.append(B(`${esc(q.name)} ${ovr(q)}<small>${q.gk?'키퍼':q.tend}, ${q.age}세, ${q.club==null?'자유계약':nm(q.club)}, 이적료 ${fee}, 주급 ${w}</small>`,asking(`<b>${q.name}</b> 영입<br>이적료 ${fee} · 주급 ${w}`,()=>{const r=offer(q.pid,w);if(r.ask)asked[q.pid]=r.ask;note=r.ok?`${q.name} 영입 완료`:`${q.name}: ${r.why}${r.ask?` (요구 ${r.ask}, 다시 누르면 수락)`:''}`;save()})))}},
  club(){
   const c=C.clubs[C.my];C.fac??={};card('구단 시설',`<p>자금 ${Math.round(c.money)}</p>`);
   for(const f of CD.facility){const lv=C.fac[f.id]??0,cost=f.cost*(lv+1),s=card(`${f.name} ${lv}/${f.max}`,`<p>${f.desc}</p>`);
-   const b=B(lv<f.max?`투자 (${cost})`:'최고 단계',()=>{c.money-=cost;C.fac[f.id]=lv+1;save()});b.disabled=lv>=f.max||c.money<cost;s.append(b)}
+   const b=B(lv<f.max?`투자 (${cost})`:'최고 단계',asking(`시설 투자 ◆ ${cost}`,()=>{c.money-=cost;C.fac[f.id]=lv+1;save()}));b.disabled=lv>=f.max||c.money<cost;s.append(b)}
   card('역대 기록',C.history.map(h=>`<p>${h.season}시즌 ${h.rank}위, 리그 우승 ${nm(h.champion)}</p>`).join('')||'<p>첫 시즌을 마치면 기록됩니다</p>');
   const d=card('메뉴');d.append(B('첫 화면',toTitle),B(wipe?'한 번 더 누르면 새로 시작':'새 구단 (저장 덮어씀)',()=>{if(wipe){C=null;wipe=false}else wipe=true},'danger'))}
 };

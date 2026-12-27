@@ -50,11 +50,6 @@ function tidy(){
  if(list){const groups=[];for(const c of list.children){if(!c.querySelector('button')&&c.tagName!=='BUTTON')groups.push([c]);else groups.at(-1)?.push(c)}
   if(groups.length>1){const bar=el('<div class="ux-tabs"></div>'),show=i=>{sessionStorage.uxCat=i;groups.forEach((g,j)=>g.forEach((c,k)=>c.classList.toggle('ux-hide',j!==i||k===0)));$$('button',bar).forEach((b,j)=>b.classList.toggle('on',i===j))};
    groups.forEach((g,i)=>{const b=el(`<button>${g[0].textContent.trim()}</button>`);b.onclick=e=>{e.stopPropagation();show(i)};bar.append(b)});list.prepend(bar);show(Math.min(+sessionStorage.uxCat||0,groups.length-1))}}
- // 도감: 작은 격자, 누르면 상세
- for(const card of $$('.cx-grid>.cc',main)){card.tabIndex=0;card.setAttribute('role','button');card.onclick=e=>{if(e.target.closest('button'))return;
-   const c=CHARS.find(c=>c.name===card.querySelector('b')?.textContent);if(!c)return;
-   const info=el(`<div class="ux-detail g${c.grade}"><p>${EQ.grade[c.grade][0]} · ${c.sex} · ${c.gk?'골키퍼':c.tend}</p><h4>${c.trait}</h4><p>${c.note}</p><dl><dt>체격</dt><dd>${c.ht}cm ${c.wt}kg</dd><dt>강점</dt><dd>${c.up.join(', ')}</dd><dt>약점</dt><dd>${c.down}</dd></dl></div>`);
-   info.prepend(portrait(c,170,230));sheet(c.name,[info])}}
  // 홈 매치업: 그림 파일이 없으면 에이스 모델을 보여준다
  const vs=main.querySelector('.th-vs');
  if(vs&&appScreen==='manager'){const m=nextMatch?.(),ids=m?(m.h===C.my?[m.h,m.a]:[m.a,m.h]):null;

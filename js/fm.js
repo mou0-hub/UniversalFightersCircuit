@@ -32,7 +32,8 @@ choose=function(i){
  if(isMgr())for(const k in FM.mat)if(f[k])mats()[k]+=f[k];
  save();return true};
 // ── 강화소
-function forge(it,guard){
+function forge(it,guard){const s=FM.forge[it.up??0];if(s)ask(`<b>${eqName(it)}</b> 강화<br>비용 ${s[1]} · 파편 ${s[2]} · 코어 ${s[3]}${guard?' · 보호석 1':''}`,()=>forgeNow(it,guard))}
+function forgeNow(it,guard){
  const lv=it.up??0,step=FM.forge[lv],m=mats(),c=C.clubs[C.my];if(!step)return;
  const[rate,cost,shard,core,down]=step;
  if(c.money<cost||m.shard<shard||m.core<core||(guard&&!m.star))return toast('자금이나 재료가 부족합니다');
@@ -58,7 +59,7 @@ const GROW={
    for(const n in FM.train)r.append(B(n,()=>{q.plan=n;save()},(q.plan??'휴식')===n?'on':''));c.append(r)}},
  유스(){intake();save();card('유스 아카데미',`<p>${academy()}단계. 19세를 넘기면 팀을 떠납니다</p>`);
   for(const q of C.youth){const c=card(`${esc(q.name)} <em>${ovr(q)}</em>`,`<p>${q.age}세 · ${q.gk?'키퍼':q.tend} · 잠재 ${q.pot}</p>${bar('성장',ovr(q),q.pot)}`);
-   c.append(B('1군 승격',()=>{if(squad(C.my).length>=CD.squad.max)return toast('선수단이 가득 찼습니다');C.youth.splice(C.youth.indexOf(q),1);Object.assign(q,{club:C.my,years:3,wage:wageAsk(q,C.my)});C.players.push(q);news(`${q.name} 1군 승격`);save()},'hot'))}},
+   c.append(B('1군 승격',asking(`${q.name} 1군 승격`,()=>{if(squad(C.my).length>=CD.squad.max)return toast('선수단이 가득 찼습니다');C.youth.splice(C.youth.indexOf(q),1);Object.assign(q,{club:C.my,years:3,wage:wageAsk(q,C.my)});C.players.push(q);news(`${q.name} 1군 승격`);save()}),'hot'))}},
  강화:forgeView,
  '은퇴·전설'(){const l=C.legends??[];card('명예의 전당',l.map(p=>`<p><b>${esc(p.name)}</b> ${p.season}시즌 은퇴, ${p.age}세, 종합 ${p.ovr}, ${p.apps}경기 ${p.goals}골</p>`).join('')||'<p>아직 은퇴한 선수가 없습니다</p>')}
 };

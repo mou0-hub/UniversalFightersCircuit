@@ -11,7 +11,7 @@ function eqMod(it){
  let seed=((it.uid??it.shop??0)*7919+13)%2147483647;
  while(names.length<[2,3,4,5,7][g]){seed=seed*48271%2147483647;names.push(pool.splice(seed%pool.length,1)[0])}
  return Object.fromEntries(names.map((n,i)=>[n,(i<2?base:Math.max(1,Math.round(base*.6)))+(it.up??0)]))}
-const eqName=it=>(it.shop!=null?EQ.shop[it.shop][1]:`${typeOf(it)} ${EQ.grade[it.g][0]} ${EQ.slots[it.s][1]}`)+(it.up?` +${it.up}`:'');
+const eqName=it=>(it.shop!=null?EQ.shop[it.shop][1]:`${typeOf(it)} ${EQ.grade[it.g][0]} ${EQ.slots[it.s][1]}`)+(it.up?` +${it.up}`:'')+` ★${it.star??1}`;
 // 포지션, 자동 장착, 능력치 비교
 function roleOf(q){
  if(C.mode!=='manager'){const i=q.pos??0;return[CD.pos[i],['공격','미들','미들','수비'][i]]}
@@ -77,17 +77,18 @@ const money=()=>C.mode==='manager'?C.clubs[C.my].money:C.wallet??0;
 const price=v=>Math.round(C.mode==='manager'?v:v/5);
 const spend=v=>{if(money()<v){toast('재화가 부족합니다');return false}if(C.mode==='manager')C.clubs[C.my].money-=v;else C.wallet=money()-v;return true};
 const toast=t=>{const d=el(`<div class="eq-toast">${t}</div>`);root.append(d);setTimeout(()=>d.remove(),1600)};
-const gain=o=>{const it={uid:C.euid=(C.euid??0)+1,up:0,...o};(C.inv??=[]).push(it);return it};
-const card_=it=>`<img src="${iconOf(it)}" alt=""><b>${eqName(it)}</b>`;
+const gain=o=>{const d=starDust(o);if(d){addDust(d);return{uid:0,up:0,...o,dust:d}}const it={uid:C.euid=(C.euid??0)+1,up:0,...o};(C.inv??=[]).push(it);return it};
+const card_=it=>`<img src="${iconOf(it)}" alt=""><b>${eqName(it)}</b>${it.dust?`<small>→ 조각 +${it.dust}</small>`:''}`;
 function equip(q,it){const prev=owner_(it);if(prev)delete prev.eq[it.s];(q.eq??={})[it.s]=it.uid;buzz(30);save();render()}
 function pop(html,buttons){const m=el(`<div class="sheet eq-pop"><section>${html}</section></div>`);for(const[t,fn,cls]of[...buttons,['닫기',()=>{}]]){const b=el(`<button class="${cls??''}">${t}</button>`);b.onclick=()=>{m.remove();fn();render()};m.firstChild.append(b)}root.append(m)}
 function itemPop(q,it){const on=q.eq?.[it.s]===it.uid,who=owner_(it),cost=price(150*(it.g+1)*((it.up??0)+1)),rate=90-(it.up??0)*15;
  pop(`<div class="eq-big" style="--g:${EQ.grade[it.g][1]}">${card_(it)}</div><p>${EQ.grade[it.g][0]} · ${EQ.slots[it.s][0]}${who?' · '+esc(who.name)+' 착용':''}</p><p>${Object.entries(eqMod(it)).map(([n,v])=>`${n} +${v}`).join(' · ')}</p>`,
-  [[on?'해제':'장착',()=>{if(on){delete q.eq[it.s];save()}else equip(q,it)},'hot'],
-   ...(C.mode==='manager'?[['강화소로',()=>{pickUid=it.uid;fmTab.mgrow=2;mtab='mgrow'}]]:(it.up??0)<5?[[`강화 ${cost} (성공 ${rate}%)`,()=>{if(!spend(cost))return;const ok=Math.random()*100<rate;if(ok)it.up=(it.up??0)+1;toast(ok?'✨ 강화 성공':'강화 실패 (장비는 유지)');save();setTimeout(()=>itemPop(q,it))}]]:[]),
-   ...(who?[]:[[`분해 +${price(50*(it.g+1)**2)}`,()=>{const v=price(50*(it.g+1)**2);C.inv.splice(C.inv.indexOf(it),1);if(C.mode==='manager')C.clubs[C.my].money+=v;else C.wallet=money()+v;save()},'danger']])])}
+  [...starButtons(it),[on?'해제':'장착',()=>{if(on){delete q.eq[it.s];save()}else equip(q,it)},'hot'],
+   ...(C.mode==='manager'?[['강화소로',()=>{pickUid=it.uid;fmTab.mgrow=2;mtab='mgrow'}]]:(it.up??0)<5?[[`강화 ${cost} (성공 ${rate}%)`,asking(`강화 ◆ ${cost} (성공 ${rate}%)`,()=>{if(!spend(cost))return;const ok=Math.random()*100<rate;if(ok)it.up=(it.up??0)+1;toast(ok?'✨ 강화 성공':'강화 실패 (장비는 유지)');save();setTimeout(()=>itemPop(q,it))})]]:[]),
+   ...(who?[]:[[`분해 +${price(50*(it.g+1)**2)}`,asking(`<b>${eqName(it)}</b> 분해<br>장비가 사라집니다`,()=>{const v=price(50*(it.g+1)**2);C.inv.splice(C.inv.indexOf(it),1);if(C.mode==='manager')C.clubs[C.my].money+=v;else C.wallet=money()+v;save()}),'danger']])])}
 function roll(min=0){C.pity=(C.pity??0)+1;if(C.pity>=EQ.pity)min=Math.max(min,3);let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;g=Math.max(g,min);if(g>=3)C.pity=0;const s=Object.keys(EQ.slots);return gain({s:s[Math.random()*s.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0]})}
-function pulls(n){if(!spend(price(EQ.pull*(n>1?9:1))))return;const got=Array.from({length:n},(_,i)=>roll(n>1&&i===n-1?1:0));save();
+function pulls(n){ask(`장비 ${n}회 뽑기 ◆ ${price(EQ.pull*(n>1?9:1))}`,()=>pullsNow(n))}
+function pullsNow(n){if(!spend(price(EQ.pull*(n>1?9:1))))return;const got=Array.from({length:n},(_,i)=>roll(n>1&&i===n-1?1:0));save();
  pop(`<h3>획득 장비</h3><div class="eq-reveal">${got.map((it,i)=>`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]};--d:${i*.12}s">${card_(it)}</div>`).join('')}</div>`,[]);buzz(60)}
 function statsPop(q){const{b,set,rare}=bonus(q),after={...q,stat:boosted(q)};
  pop(`<h3>${esc(q.name)} 장비 능력치</h3><p>종합 ${ovr(q)} → <b>${ovr(after)}</b></p><p>희귀 이상 ${rare}개 · 세트 효과 ${set?'전 능력치 +'+set:'없음'} (4개 +2, 6개 +4)</p>${Object.keys(stat).filter(n=>b[n]).map(n=>`<p class="eq-row">${n}<span>${q.stat[n]??70}</span><b>+${b[n]}</b></p>`).join('')||'<p>장착한 장비가 없습니다</p>'}`,[])}
@@ -110,7 +111,7 @@ function eqView(){
  if(eqTab==='inv'){const f=el('<div class="eq-bar"></div>');for(const[k,t]of[['all','전체'],...Object.entries(EQ.slots).map(([k,v])=>[k,v[0]])])f.append(B(t,()=>eqFil=k,eqFil===k?'on':''));side.append(f);
   for(const it of C.inv.filter(i=>eqFil==='all'||i.s===eqFil).sort((a,b)=>b.g-a.g)){const n=el(`<div class="eq-item g${it.g}" style="--g:${EQ.grade[it.g][1]}">${card_(it)}<small>${owner_(it)?'착용 · '+esc(owner_(it).name):EQ.grade[it.g][0]}</small></div>`);eqDrag(n,q,it);grid.append(n)}
   if(!grid.children.length)grid.append(el('<p>장비가 없습니다. 상점이나 뽑기를 이용하세요</p>'))}
- else if(eqTab==='shop')EQ.shop.forEach(([s,name,cost],i)=>{const it={s,g:0,shop:i};grid.append(B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+'+'+v).join(' ')}</small><small>◆ ${price(cost)}</small>`,()=>{if(spend(price(cost))){gain(it);toast(name+' 구매');save()}},'eq-item'))});
+ else if(eqTab==='shop')EQ.shop.forEach(([s,name,cost],i)=>{const it={s,g:0,shop:i};grid.append(B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+'+'+v).join(' ')}</small><small>◆ ${price(cost)}</small>`,asking(`${name} 구매 ◆ ${price(cost)}`,()=>{if(spend(price(cost))){gain(it);toast(name+' 구매');save()}}),'eq-item'))});
  else if(eqTab==='skill')skillPanel(q,grid);
  else{grid.className='eq-gacha';grid.append(el(`<p>${EQ.grade.map(([n,c,r])=>`<i style="color:${c}">${n} ${r}%</i>`).join(' · ')}</p>`),el(`<p>전설 이상 확정까지 ${EQ.pity-(C.pity??0)}회 · 10회는 마지막 1개 고급 이상</p>`),B(`1회 ◆ ${price(EQ.pull)}`,()=>setTimeout(()=>pulls(1))),B(`10회 ◆ ${price(EQ.pull*9)}`,()=>setTimeout(()=>pulls(10)),'hot'))}
  side.append(grid);const wrap_=el('<div class="eq"></div>');wrap_.append(stage,statCol(q),side);main.append(bar,wrap_);look()}

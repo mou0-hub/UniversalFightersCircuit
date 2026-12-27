@@ -15,7 +15,7 @@ function playCareerMatch(){
   const put=(q,d)=>Object.assign(q,{pid:d.pid,name:d.name,tend:d.tend,ht:d.ht,wt:d.wt,g:d.g,stat:{...stat,...d.stat},sm:undefined});
   on.forEach((q,n)=>put(q,l.field[n]));put(players.find(q=>q.team===t&&q.gk),l.gk);
   if(t===1&&C.mode==='career'){const d=l.field[0],k=d.kit??{},m=CD.gear.find(i=>i.id===k.shoe)?.mod??{};
-   for(const n in m)me.stat[n]=Math.min(100,me.stat[n]+m[n]);Object.assign(me,{hd:d.hd??-1,claw:d.claw});Object.assign(me.skin,{shirt:k.shirt??me.skin.shirt,pants:k.pants??me.skin.pants,hair:k.hair??me.skin.hair,stick:k.stick??me.skin.stick})}
+   for(const n in m)me.stat[n]=Math.min(100,me.stat[n]+m[n]);Object.assign(me,{hd:d.hd??-1,claw:d.claw});Object.assign(me.skin,{hair:k.hair??me.skin.hair,stick:k.stick??me.skin.stick})}
   TUNE.bench[t]=l.bench.map(d=>[d.name,d.tend,d.ht,d.wt,d.g,d.stat,d.pid]);}
  live={m,home:m.h===C.my,goals:[],played:[1,-1].map(t=>new Set([...L[t].field,L[t].gk].map(q=>q.pid)))};
  half=sub?2:1;clock=HALF;score=sub?[rint(0,2),rint(0,2)]:[0,0];newGame();ctl=p=me;if(C.mode==='manager'){coach.form[0]=C.form;coach.tactic[0]=C.tactic}if(C.mode==='career'){used[1]=TUNE.sta.subs;coach.form[0]=C.form??'1-2-1'}kickoff(1);hud();

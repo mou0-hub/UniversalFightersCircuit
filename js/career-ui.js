@@ -55,10 +55,10 @@ const VIEW={
   bench.append(B(`키퍼 ${esc(L.gk.name)} ${ovr(L.gk)}`,()=>info(L.gk)))},
  gear(){const q=mine(),k=q.kit??={shoe:'base',own:['base']};k.shirt??='#d23b45';k.stick??='#ffb000';k.pants??='#24505e';k.hair??='#4a2f1d';
   const doll=el(`<div class="doll">${avatar(q,k)}</div>`);
-  for(const[id,t,pos]of[['hair','머리','l1'],['shirt','상의','l2'],['pants','하의','l3'],['stick','채','r1'],['hand','장갑 손','r2'],['shoe','신발','r3']])doll.append(B(`${ICON[id]}<small>${t}</small>`,()=>{slot=id},`slot ${pos}${slot===id?' on':''}`));
+  for(const[id,t,pos]of[['hair','머리','l1'],['stick','채','r1'],['hand','장갑 손','r2'],['shoe','신발','r3']])doll.append(B(`${ICON[id]}<small>${t}</small>`,()=>{slot=id},`slot ${pos}${slot===id?' on':''}`));
   doll.dataset.drop='doll';main.append(doll);
   const s=card({hair:'머리 색',shirt:'상의 색',pants:'하의 색',stick:'채',hand:'장갑 손',shoe:'신발 (끌어서 장착)'}[slot]),g=el('<div class="grid"></div>');s.append(g);
-  if(slot==='shoe')for(const i of CD.gear){const has=k.own.includes(i.id),wear=()=>{if(!has){if((C.wallet??0)<i.price||!confirmBuy(i))return;C.wallet-=i.price;k.own.push(i.id)}k.shoe=i.id;save();buzz(30)};
+  if(slot==='shoe')for(const i of CD.gear){const has=k.own.includes(i.id),wear=()=>has?wearNow():ask(`${i.name} 구매 ◆ ${i.price}`,wearNow),wearNow=()=>{if(!has){if((C.wallet??0)<i.price)return;C.wallet-=i.price;k.own.push(i.id)}k.shoe=i.id;save();buzz(30)};
     const n=el(`<div class="item${k.shoe===i.id?' on':''}">${ICON.shoe}<b>${i.name}</b><small>${Object.entries(i.mod).map(([n,v])=>n+'+'+v).join(' ')||'기본'}</small><small>${k.shoe===i.id?'✔ 장착 중':has?'보유':buying===i.id?'⚠ 한 번 더 눌러 구매':'◆ '+i.price}</small></div>`);drag(n,i.id,'item',()=>{wear();render()},wear);g.append(n)}
   else if(slot==='hand')for(const[v,t]of[[-1,'오른손'],[1,'왼손']])g.append(B(t,()=>{q.hd=v;save()},(q.hd??-1)===v?'on':''));
   else{if(slot==='stick'){for(const v of Object.keys(CLAWS))g.append(B(`${v}: ${BATS[v].desc}`,()=>{q.claw=v;save()},q.claw===v?'on':''))}

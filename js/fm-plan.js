@@ -53,8 +53,9 @@ GROW.강화=()=>{
  const c=card(eqName(it),`<div class="fm-hero" style="border-color:${gcol(it)}"><img src="${iconOf(it)}" alt=""><b>+${lv}</b></div><p>${EQ.slots[it.s][0]} · ${own?esc(own.name)+' 착용':'미착용'}</p><p>${Object.entries(eqMod(it)).map(([n,v])=>`${n} +${v}`).join(' · ')}</p>`);
  if(step){const rate=Math.min(100,step[0]+(it.fail??0));c.append(el(`<div>${bar(`+${lv+1} 성공률 %`,rate,100)}<p>비용 ${step[1]} · 파편 ${step[2]} · 코어 ${step[3]}${step[4]?' · 실패 시 하락':''}</p></div>`));
   c.append(B(guardOn?'🛡 보호석 사용':'보호석 미사용',()=>guardOn=!guardOn,guardOn?'on':''),B(`+${lv+1} 강화`,()=>forge(it,guardOn&&step[4]),'hot'))}
+ for(const[t,fn]of starButtons(it))c.append(B(t,fn));
  const list=card('보유 장비'),grid=el('<div class="fm-items"></div>');list.append(grid);
- for(const x of inv)grid.append(B(`<img src="${iconOf(x)}" alt=""><b>+${x.up??0}</b><small>${EQ.slots[x.s][1]}<br>${owner_(x)?esc(owner_(x).name):'미착용'}</small>`,()=>pickUid=x.uid,x===it?'on':''))};
+ for(const x of inv)grid.append(B(`<img src="${iconOf(x)}" alt=""><b>+${x.up??0} ★${x.star??1}</b><small>${EQ.slots[x.s][1]}<br>${owner_(x)?esc(owner_(x).name):'미착용'}</small>`,()=>pickUid=x.uid,x===it?'on':''))};
 // ── 캘린더: 3월 첫 주부터 라운드마다 1주
 const dayOf=r=>{const d=new Date(2027,2,6+r*7);return`${d.getMonth()+1}월 ${d.getDate()}일`};
 const myGame=r=>C.schedule[r].find(m=>m.h===C.my||m.a===C.my);
