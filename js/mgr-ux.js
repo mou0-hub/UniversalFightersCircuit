@@ -29,8 +29,10 @@ function contracts(){
 // 3) 홈 상황판
 function dashboard(){
  const list=squad(C.my),hurt=list.filter(q=>q.hurt),tired=list.filter(q=>!q.hurt&&q.fit<55),exp=expiring(),rank=standings().findIndex(r=>r.id===C.my)+1,fit=Math.round(list.reduce((a,q)=>a+q.fit,0)/list.length);
- const tile=(label,value,sub,warn)=>`<div class="${warn?'warn':''}"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
- const top=el(`<div class="mx-tiles">${tile('리그 순위',rank+'위',`목표 ${goalRank()}위 이내`,rank>goalRank())}${tile('자금',Math.round(C.clubs[C.my].money),'주급 '+wages()+' / 주',C.clubs[C.my].money<wages()*4)}${tile('선수단',list.length+'명',hurt.length?`부상 ${hurt.length}명`:'부상 없음',list.length<8||hurt.length)}${tile('평균 체력',fit,'팬 '+Math.round(C.clubs[C.my].fans),fit<60)}</div>`);
+ // 이적시장 바로가기. 열림은 시즌 첫 라운드와 하프타임 라운드
+ const open=transferOpen(),left=C.round<CD.halfSeason?`${CD.halfSeason-C.round}라운드 뒤 다시 열립니다`:'다음 시즌 시작 때 다시 열립니다';
+ const top=el(`<button class="mx-market" style="display:flex;width:100%;align-items:center;gap:12px;padding:16px;text-align:left;border-radius:18px;color:#fff;background:${open?'#12603f':'#2a3142'};border:2px solid ${open?'#4be08f':'#59627a'}"><i style="font-style:normal;font-size:28px">${open?'🟢':'🔒'}</i><span style="flex:1"><b style="display:block;font-size:17px">이적시장 ${open?'열림':'닫힘'}</b><small>${open?'지금 선수를 영입할 수 있습니다':left}</small></span><u style="text-decoration:none;font-size:24px">›</u></button>`);
+ top.onclick=()=>{mtab='market';render()};
  const box=el('<section class="mx-alerts"><h3>확인할 일</h3></section>');
  const alert=(icon,title,sub,go)=>{const b=el(`<button><i>${icon}</i><span><b>${title}</b><small>${sub}</small></span><u>›</u></button>`);b.onclick=()=>{go();render()};box.append(b)};
  const names=a=>a.slice(0,3).map(q=>esc(q.name)).join(', ')+(a.length>3?` 외 ${a.length-3}명`:'');

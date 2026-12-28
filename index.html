@@ -5,26 +5,10 @@
 <meta name="claude:search" content="가상 스포츠 쟤킹의 물리 샌드박스. 선수를 조작해 공을 드리블하고 커브, 무회전, 낙차 커브, 땅볼 커브를 시험한다. 중계 방송 같은 입체 시점의 링크 경기장이다.">
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
-<link rel="stylesheet" href="css/ui.css">
-<link rel="stylesheet" href="css/modes.css">
-<link rel="stylesheet" href="css/manager-plus.css">
-<link rel="stylesheet" href="css/equip.css">
-<link rel="stylesheet" href="css/controls.css">
-<link rel="stylesheet" href="css/fm.css">
-<link rel="stylesheet" href="css/mgr.css">
-<link rel="stylesheet" href="css/notice.css">
-<link rel="stylesheet" href="css/loop.css">
+<link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Teko:wght@600&display=swap">
 <link rel="stylesheet" href="css/theme.css">
-<link rel="stylesheet" href="css/chars.css">
-<link rel="stylesheet" href="css/preview.css">
-<link rel="stylesheet" href="css/flow.css">
-<link rel="stylesheet" href="css/ux.css">
-<link rel="stylesheet" href="css/daily-train.css">
-<link rel="stylesheet" href="css/p2.css">
-<link rel="stylesheet" href="css/event-ui.css">
-<link rel="stylesheet" href="css/records.css">
-<link rel="stylesheet" href="css/achieve-view.css">
+<link rel="stylesheet" href="css/screens.css">
 </head><body>
 <div id="loading">로딩 중...</div>
 <canvas id="c" aria-label="경기장"></canvas>
@@ -34,96 +18,14 @@
 <div id="menu" hidden></div>
 <div id="rotate">휴대폰을 가로로 돌려 주세요</div>
 <!-- 순서대로 불러옵니다. 순서를 바꾸지 마세요 -->
-<script src="js/layers.js"></script>
-<script src="js/config.js"></script>
-<script src="js/tune.js"></script>
-<script src="js/state.js"></script>
-<script src="js/match.js"></script>
-<script src="js/team.js"></script>
-<script src="js/game.js"></script>
-<script src="js/physics.js"></script>
-<script src="js/claws.js"></script>
+<script src="js/core.js"></script>
 <script src="js/render.js"></script>
-<script src="js/stadium.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/skills.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/brain.js"></script>
-<script src="js/dribble.js"></script>
-<script src="js/actions.js"></script>
-<script src="js/duel.js"></script>
-<script src="js/input.js"></script>
-<script src="js/arcade.js"></script>
-<script src="js/rig.js"></script>
-<script src="js/motion.js"></script>
-<script src="js/career-data.js"></script>
-<script src="js/league-data.js"></script>
-<script src="js/name-data.js"></script>
+<script src="js/match-play.js"></script>
 <script src="js/league.js"></script>
-<script src="js/season-end.js"></script>
-<script src="js/round.js"></script>
-<script src="js/link.js"></script>
-<script src="js/main.js"></script>
-<script src="js/career-ui.js"></script>
-<script src="js/screen.js"></script>
-<script src="js/mode-data.js"></script>
-<script src="js/modes.js"></script>
-<script src="js/week.js"></script>
-<script src="js/touchline.js"></script>
-<script src="js/manager-plus.js"></script>
-<script src="js/equip.js"></script>
-<script src="js/gear-shapes.js"></script>
-<script src="js/nation-gear.js"></script>
-<script src="js/gear-hd.js"></script>
-<script src="js/ai-gauge.js"></script>
-<script src="js/ai-shot.js"></script>
-<script src="js/aerial.js"></script>
-<script src="js/statfx.js"></script>
-<script src="js/hd-match.js"></script>
-<script src="js/bat.js"></script>
-<script src="js/controls.js"></script>
-<script src="js/contest.js"></script>
-<script src="js/moves.js"></script>
-<script src="js/fm-data.js"></script>
-<script src="js/fm.js"></script>
-<script src="js/fm-plan.js"></script>
-<script src="js/daily-train.js"></script>
-<script src="js/mgr-ux.js"></script>
-<script src="js/stove.js"></script>
-<script src="js/report.js"></script>
-<script src="js/calib.js"></script>
-<script src="js/economy.js"></script>
-<script src="js/club-style.js"></script>
-<script src="js/season-loop.js"></script>
-<script src="js/notice.js"></script>
-<script src="js/injury.js"></script>
-<script src="js/cupwatch.js"></script>
-<script src="js/backup.js"></script>
+<script src="js/career.js"></script>
+<script src="js/gear.js"></script>
+<script src="js/match-extra.js"></script>
+<script src="js/manager.js"></script>
 <script src="js/look.js"></script>
-<script src="js/theme.js"></script>
-<script src="js/shop.js"></script>
-<script src="js/gear-ux.js"></script>
-<script src="js/sd.js"></script>
-<script src="js/gen-data.js"></script>
-<script src="js/gen.js"></script>
-<script src="js/flow.js"></script>
-<script src="js/ux.js"></script>
-<script src="js/hair.js"></script>
-<script src="js/face.js"></script>
-<script src="js/face-data.js"></script>
-<script src="js/chibi.js"></script>
-<script src="js/p2.js"></script>
-<script src="js/deco-data.js"></script><script src="js/style-new.js"></script>
-<script src="js/confirm.js"></script>
-<script src="js/star.js"></script>
 <script src="js/deco.js"></script>
-<script src="js/event-ui.js"></script>
-<script src="js/records.js"></script>
-<link rel="stylesheet" href="css/tourney.css">
-<script src="js/tourney.js"></script>
-<script src="js/achieve.js"></script>
-<script src="js/nation-set.js"></script><script src="js/gear-new.js"></script>
-<script src="js/nation-art.js"></script>
-<script src="js/achieve-view.js"></script>
 </body></html>

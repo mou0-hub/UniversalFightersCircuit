@@ -13,7 +13,7 @@ renderStep('theme',()=>{
  nav.innerHTML='';
  for(const[t,icon,v,i]of TABS)nav.append(B(`<b>${icon}</b><br>${t}`,()=>{mtab=v;if(i!=null)fmTab.mhome=i;note=''},mtab===v&&(i==null||(fmTab.mhome??0)===i)?'on':''));
  if(mtab!=='mhome')return;
- const c=C.clubs[C.my],head=el(`<div class="th-head"><i>${initials(c.name)}</i><div><small>${esc(c.name)} 감독님</small><b>${C.season}시즌 ${C.round+1}라운드</b><small>◆ 자금 ${Math.round(c.money)} · ♥ 팬 ${Math.round(c.fans)} · ✦ 별가루 ${C.dust??0}</small></div></div>`);
+ const c=C.clubs[C.my],head=el(`<div class="th-head"><i>${initials(c.name)}</i><div><small>${esc(c.name)} 감독님</small><b>${C.season}시즌 ${C.round+1}라운드</b><small>◆ 자금 ${Math.round(c.money)} · ♥ 팬 ${Math.round(c.fans)} · ✦ 별가루 ${C.dust??0}</small><small>🏆 ${standings().findIndex(r=>r.id===C.my)+1}위 (목표 ${goalRank()}위) · 👥 ${squad(C.my).length}명 · 🚑 부상 ${squad(C.my).filter(q=>q.hurt).length} · 💪 체력 ${Math.round(squad(C.my).reduce((a,q)=>a+q.fit,0)/squad(C.my).length)} · 주급 ${wages()}</small></div></div>`);
  head.append(B('🔔',()=>fmTab.mhome=3));main.prepend(head);
  if((fmTab.mhome??0)!==0||C.pending.length)return;
  const m=nextMatch(),foe=C.clubs[m.h===C.my?m.a:m.h].name,vs=el(`<div class="th-vs">${[c.name,foe].map(n=>`<figure><img src="${aceImg(n)}" alt="" onerror="this.remove()"><figcaption>${esc(n)}</figcaption></figure>`).join(`<b>VS<br><small>${m.h===C.my?'홈':'원정'} 경기</small></b>`)}</div>`);

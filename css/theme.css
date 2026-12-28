@@ -1,3 +1,4 @@
+/* ===== theme ===== */
 /* 감독 모드 UI 리디자인: 색과 글꼴은 여기서 바꿉니다 */
 :root { color-scheme: dark; --bg: #0a0e14; --card: #141b26; --soft: #2a3347; --ink: #f4f7fc; --mute: #93a0b5; --line: #2a3347; --red: #ff5a5f; --blue: #4d8dff; --amber: #c8ff2e; --neon: #c8ff2e; --warn: #ff8a3d; --font: 'IBM Plex Sans KR', 'Pretendard', sans-serif; --head: 'Black Han Sans', 'IBM Plex Sans KR', sans-serif; --num: 'Teko', 'IBM Plex Sans KR', sans-serif; }
 #career, .sheet, .lp-back, .nt-back, #menu { font-family: var(--font); }
@@ -10,7 +11,7 @@
 #career .fm-squad button.hurt, .sheet .fm-injury { border-color: var(--warn); background: #3a2018; color: var(--ink); }
 #career .fm-flag { background: var(--warn); color: #0a0e14; }
 .lp-back p.mine { background: #2c3a12; }
-#career .mx-tiles b, #career .fm-sum b, #career strong { font-family: var(--num); }
+#career .fm-sum b, #career strong { font-family: var(--num); }
 /* 세로 화면 + 하단 탭 */
 body:not(.playing) #rotate { display: none !important; }
 #career:not(.title-on) main { position: absolute; inset: 0 0 76px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-content: start; width: auto; height: auto; max-width: 960px; margin: 0 auto; padding: 14px; gap: 12px; overflow-x: hidden; overflow-y: auto; }
@@ -26,19 +27,15 @@ body:not(.playing) #rotate { display: none !important; }
 .th-head div { flex: 1; }
 .th-head small { display: block; color: var(--mute); }
 #career.fm .th-head button { width: 48px; min-height: 48px; border-radius: 50%; }
-#career .mx-tiles { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
-#career .mx-tiles > div { flex: 0 0 140px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink); }
-#career .mx-tiles b { font-size: 36px; }
-#career .mx-tiles .warn b { color: var(--warn); }
 .th-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
 .th-vs figure { position: relative; display: grid; aspect-ratio: 8 / 9; max-height: 220px; margin: 0; overflow: hidden; place-items: end center; border-radius: 16px; background: var(--soft); font-size: 12px; }
 .th-vs img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .th-vs figcaption { position: relative; padding: 6px; text-shadow: 0 1px 4px #000; }
 .th-vs b { font: 700 36px var(--num); text-align: center; }
 .th-short { display: flex; gap: 8px; }
-#career.fm .th-short button { flex: 1; min-width: 0; border: 1px solid var(--line); background: none; }
+#career.fm .th-short button { flex: 1; border: 1px solid var(--line); background: none; }
 #career.fm main[data-v="mgrow"], #career.fm main[data-v="market"], #career.fm main[data-v="club"] { grid-auto-rows: max-content; }
-#career.fm main:is([data-v="mgrow"], [data-v="market"], [data-v="club"])::before { grid-column: 1 / -1; aspect-ratio: 3 / 1; border-radius: 20px; background: var(--card) url(../img/banner_train.jpg) right / cover; content: ''; }
+#career.fm main:is([data-v="mgrow"], [data-v="market"], [data-v="club"])::before { grid-column: 1 / -1; border-radius: 20px; background: var(--card) url(../img/banner_train.jpg) right / cover; content: ''; }
 #career.fm main[data-v="market"]::before { background-image: url(../img/banner_market.jpg); }
 #career.fm main[data-v="club"]::before { background-image: url(../img/banner_club.jpg); }
 /* 시작 화면 */
@@ -64,7 +61,7 @@ body.playing.spectate #top > #cam { display: none; }
 .th-log { bottom: 10px; left: 10px; width: min(260px, 30vw); padding: 10px 14px; color: var(--mute); font-size: 12px; }
 .th-log p:first-child { color: #f4f7fc; font-size: 14px; }
 .th-log p { margin: 2px 0; }
-.th-bar { bottom: 10px; left: 50%; display: flex; padding: 4px; gap: 4px; transform: translateX(-50%); pointer-events: auto; }
+.th-bar { bottom: 10px; left: 50%; display: flex; padding: 4px; gap: 4px; pointer-events: auto; transform: translateX(-50%); }
 .th-bar button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: #f4f7fc; white-space: nowrap; }
 .th-bar button:last-child { background: var(--soft); }
 #touchline .body { background: #141b26f2; color: #f4f7fc; }
@@ -93,12 +90,10 @@ body.playing.spectate #top > #cam { display: none; }
 #touchline .th-stas .th-sta { display: grid; grid-template-columns: 56px 1fr 28px; width: 100%; margin: 4px 0; padding: 0; background: none; }
 #career.fm:not(.title-on) main.mx-home { display: flex; flex-direction: column; }
 #career.fm:not(.title-on) main.mx-home > * { flex: 0 0 auto; width: auto; max-width: 100%; }
-#career.fm:not(.title-on) .mx-tiles > div { min-height: 0; height: auto; }
 #career.fm .fm-sum span { background: var(--card); color: var(--ink); }
 #career.fm main button.on small, #career.fm main button.hot small { color: #0a0e14; opacity: .8; }
 /* 스포츠 글꼴 */
 #career :is(h2, h3, .fm-tabs button, button.hot, .th-head b), .sheet h3, .lp-back h3, .nt-box h3, .th-result :is(h2, button) { font-family: var(--head); font-weight: 400; letter-spacing: .02em; }
-#career .mx-tiles b { font-size: 44px; line-height: 1; }
 .th-board b { font-size: 44px; line-height: 1; }
 /* 세로 포메이션: 위 경기장, 아래 명단 */
 #career:not(.title-on) main[data-v="msquad"] { grid-auto-rows: max-content; }
@@ -114,7 +109,7 @@ body.playing.spectate #top > #cam { display: none; }
 #career main.eq-on .eq { display: flex; flex: 0 0 auto; flex-direction: column; min-height: 0; gap: 12px; }
 #career main.eq-on .eq-stage { flex: 0 0 auto; width: 100%; height: clamp(340px, 52vh, 480px); }
 #career main.eq-on .eq-side { order: 1; flex: 0 0 auto; width: 100%; }
-#career main.eq-on .eq-stats { order: 2; width: 100%; padding: 14px; border-radius: 20px; background: var(--card); font-size: 13px; }
+#career main.eq-on .eq-stats { order: 2; width: 100%; border-radius: 20px; background: var(--card); font-size: 13px; }
 #career main.eq-on :is(.eq-list, .eq-grid) { flex: 0 0 auto; overflow: visible; }
 #career main.eq-on .eq-tabs button { min-height: 40px !important; font-size: 13px; }
 /* 상점 */
@@ -144,9 +139,9 @@ body.playing.spectate #top > #cam { display: none; }
 .gx-info small { color: var(--mute); }
 .gx-ovr { font: 600 40px/1 var(--num); color: var(--neon); }
 #career main.eq-on .eq-stage .gx-zoom { position: absolute; right: 10px; bottom: 10px; width: 52px; height: 52px; min-height: 0; padding: 0; border: 2px solid var(--neon); border-radius: 50%; background: #141b26; font-size: 22px; cursor: pointer; }
-#career main.eq-on :is(.p0, .p3) { top: 19%; }
-#career main.eq-on :is(.p1, .p4) { top: 40%; }
-#career main.eq-on :is(.p2, .p5) { top: 61%; }
+#career main.eq-on :is(.p0, .p3) { top: 22%; }
+#career main.eq-on :is(.p1, .p4) { top: 42%; }
+#career main.eq-on :is(.p2, .p5) { top: 62%; }
 .sheet .eq-stats { width: 100%; }
 .sheet .eq-list p { display: grid; grid-template-columns: 1fr 40px 60px; margin: 0; padding: 4px; border-bottom: 1px solid var(--line); }
 .sheet .eq-list p.up span:last-child { color: var(--neon); }

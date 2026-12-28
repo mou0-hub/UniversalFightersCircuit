@@ -6,6 +6,20 @@ const ACH=[['goals',[1,10,25,50,100,200,300],'골잡이','통산 {}골'],['apps'
  ['wc',[1,2,3],'세계 정상','월드컵 우승 {}회'],['visited',[2,3,5,8],'저니맨','{}개 리그 경험']]
  .flatMap(([k,ns,name,d])=>ns.map((n,i)=>({id:k+n,name:`${name} ${i+1}`,desc:d.replace('{}',n),test:s=>s[k]>=n})))
  .concat(Object.entries(LEAGUES).map(([id,l])=>({id:'champ_'+id,name:`${l.name} 정복`,desc:`${l.name} 리그 우승`,test:s=>s.won.includes(id)})));
+// 내 팀 경기 기록 (도전과제용, 이번 업데이트부터 셉니다)
+function countMatch(m,x,y){
+ if(m.h!==C.my&&m.a!==C.my)return;const home=m.h===C.my,f=home?x:y,a=home?y:x,n=C.cnt??={},add=(k,v=1)=>n[k]=(n[k]??0)+v;
+ add('goal',f);if(f>a){add('win');add('run');if(!a)add('shutout');if(f-a>=3)add('big');if(!home)add('away')}else n.run=0;
+ if(!a)add('clean');n.best=Math.max(n.best??0,n.run??0)}
+for(const[k,name,desc,ns,val]of[
+ ['w_win','승리','통산 {}승',[1,3,5,10,20,35,50,100]],['w_best','연승 행진','{}연승 달성',[2,3,5,7,10],'best'],
+ ['w_goal','화력 팀','팀 통산 {}득점',[5,15,30,60,120,250],'goal'],['w_clean','철벽','무실점 경기 {}회',[1,3,5,10,20],'clean'],
+ ['w_big','대승','3점 차 이상 승리 {}회',[1,3,5,10],'big'],['w_shut','완벽한 승리','무실점 승리 {}회',[1,3,5,10],'shutout'],
+ ['w_away','원정 강자','원정 승리 {}회',[1,3,5,10,20],'away'],
+ ['w_pstar','별을 향해','★{} 선수 만들기',[2,3,4,5],()=>Math.max(1,...squad(C.my).map(q=>q.star??1))],
+ ['w_gear','수집가','장비 {}개 보유',[5,10,20,40],()=>(C.inv??[]).length]]){
+ const get=typeof val==='function'?val:()=>C.cnt?.[val??'win']??0;
+ ns.forEach((n,i)=>ACH.push({id:k+'_'+n,name:`${name} ${i+1}`,desc:desc.replace('{}',n),goal:n,val:get,test:()=>get()>=n}))}
 function achStats(){
  const q=C.players.find(q=>q.pid===C.me),past=k=>C.history.reduce((a,h)=>a+(h.me?.[k]??0),0),cups=id=>(C.tourneys??[]).filter(t=>t.id===id&&t.mine).length;
  return{goals:q?past('goals')+q.goals:0,apps:q?past('apps')+q.apps:0,ovr:q?ovr(q):0,pop:q?.pop??0,wallet:C.wallet??0,season:C.season,
@@ -36,4 +50,4 @@ function showAbroad(){
 function homeExtras(){
  checkAch();showAbroad();
  const main_=document.querySelector('.banner')?.parentElement;
- if(C&&main_&&!main_.querySelector('.ach-open')){const b=document.createElement('button');b.className='ach-open';b.textContent=`🏅 도전과제 ${Object.keys(C.ach).length}/${ACH.length}`;b.onclick=showAch;main_.querySelector('.banner').after(b)}}
+ if(C&&main_&&!main_.querySelector('.ach-open')){const b=document.createElement('button');b.className='ach-open';b.textContent=`🏅 도전과제`;b.onclick=showAch;main_.querySelector('.banner').after(b)}}

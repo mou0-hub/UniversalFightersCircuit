@@ -37,3 +37,8 @@
 #career .cos-row button{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:10px;font-size:12px}.cos-row i{width:14px;height:14px;border:1px solid #fff8;border-radius:50%}
 .p4{top:30%}
 #career .eq-tabs{gap:3px}#career .eq .eq-tabs button{min-height:30px!important;padding:2px 4px;font-size:11px}
+
+/* 선수 관리: 장착 부위·장비 이름이 검게 나오지 않도록 */
+.eq-stage{background-color:#16213a}
+.eq-stage button,.eq-stage button *,#career .eq-item,#career .eq-item *,#career .eq-bar button:not(.on),#career .eq-tabs button:not(.on),#career .sp-item,#career .sp-item *{color:#fff!important}
+#career .eq-item,#career .sp-item,#career .eq-slot,#career .eq-bar button:not(.on),#career .eq-tabs button:not(.on){background-color:#26324d}

@@ -1,3 +1,20 @@
+// ===== claws =====
+// 채 데이터(크리켓 배트형). 항목을 추가하면 모양, 물리, 장착 목록에 자동 반영
+// len 길이, width 날 폭, fit 어울리는 성향
+const BATS={
+ '블레이드':{len:.9,width:.24,fit:['허슬러','커맨더'],desc:'균형형'},
+ '숏 블레이드':{len:.62,width:.2,fit:['드리블러'],desc:'컨트롤, 빠른 스윙 / 낮은 자세라 몸싸움에 불안'},
+ '롱 블레이드':{len:1.3,width:.22,fit:['슈터','스트라이커'],desc:'강한 슛, 긴 수비 범위 / 느린 스윙, 정확도와 체력 부담'},
+ '와이드 블레이드':{len:.92,width:.36,fit:['파이터'],desc:'넓은 타격면으로 안정적 / 무거움'}
+};
+const CLAWS={};
+for(const[n,d]of Object.entries(BATS)){
+ W[n]=d.len; const w=d.width;
+ CLAWS[n]=[[-.08,.14,0,0,.27,.27,'#3a3f4b'],[.14,.34,0,0,.08,.08,'#20242c'],[.34,.42,0,0,w*.65,.08,'#d9b37a'],
+  [.42,.96,0,0,w,.08,'#d9b37a'],[.96,1,0,0,w*.85,.08,'stick']];
+}
+;
+// ===== render =====
 // 카메라, 경기장, 상자 캐릭터
 // 카메라
 const cv=$('c'),g=cv.getContext('2d');let vw,vh,eye=[0,-20,13],look=[0,0,0],F,R,U,f;
@@ -33,65 +50,12 @@ function box(A,B,wa,wb,col,ref){
   const q=ids.map(n=>P[n]),fc=[0,1,2].map(i=>(q[0][i]+q[2][i])/2),n=sub(fc,mid);
   if(dot(n,sub(eye,fc))<=0)continue;fill(q,col);if(n[2]<=Math.hypot(n[0],n[1]))fill(q,`rgba(0,0,0,${shade+.05})`)}
 }
-function drawPlayer(){
- fill(ring(p.x,p.y,0,.45),'#0004');if(p==ctl&&!spectating)line(ring(p.x,p.y,0,.65),'#ffb000',2,true);
- const c=Math.cos(p.h),n=Math.sin(p.h),K=p.skin,left=[-n,c,0],parts=[];
- const hs=hr(p),gw=girth(p),P=(fw,lf,z)=>[p.x+c*fw-n*lf*gw,p.y+n*fw+c*lf*gw,z*hs];
- const add=(a,z,wa,wb,col)=>parts.push([a,z,wa*gw,wb*gw,col]);
- const slide=p.slide>time,bl=p.block&&time>p.block.at&&time<p.block.until?p.block:null;
- const H=hand(p.hd),other=-p.hd;
- const down=p.fall>time,J=p.jostle>time?.22:0,jx=J*(p.jx??0),jy=J*(p.jy??0);
- if(p.dive>time){ // 몸을 옆으로 눕혀 다이빙
-  const D=(d,z,s=0)=>[p.x+s,p.y+p.dir*d,z];
-  for(const s of[-.14,.14])add(D(-.6,.4,s),D(.05,.7,s),.22,.22,K.pants);
-  add(D(.05,.7),D(.75,.9),.56,.3,K.shirt);add(D(.8,.92),D(1.12,1),.38,.38,K.skin);
-  for(const s of[-.22,.22])add(D(.6,.9,s),D(1.55,1.05,s),.18,.18,K.stick);
- }else if(down){ // 넘어졌다가 무릎을 짚고 일어난다
-  const rise=Math.max(0,1-(p.fall-time)/(p.fallDur*.4)),D=(d,s,z)=>[p.x+p.fallX*d-p.fallY*s,p.y+p.fallY*d+p.fallX*s,z*hs];
-  for(const s of[1,-1])add(D(-.5+rise*.3,s*.18,.14),D(.1,s*.14,.2+rise*.3),.22,.22,K.pants);
-  add(D(.1,0,.22+rise*.35),D(.75,0,.22+rise*.9),.55,.3,K.shirt);add(D(.8,0,.25+rise*.95),D(1.1,0,.25+rise*1.3),.37,.37,K.skin);
-  for(const s of[1,-1])add(D(.6,s*.35,.25+rise*.7),D(.9,s*.75,.08),.16,.16,K.shirt);
- }else if(p.crab){ // 게다리: 넓고 낮게, 팔을 벌린다
-  for(const s of[1,-1]){add(P(0,s*.14,.55),P(.22,s*.45,.36),.22,.22,K.pants);add(P(.22,s*.45,.36),P(.02,s*.55,.1),.2,.2,K.pants);add(P(-.1,s*.56,.07),P(.26,s*.6,.07),.22,.13,K.shoe);
-   add(P(.08,s*.33,1),s==p.hd?[H.x,H.y,.55*hs]:P(.15,s*.85,.7),.16,.16,K.shirt)}
-  add(P(0,0,.55),P(.22,0,1.1),.58,.3,K.shirt);add(P(.24,0,1.12),P(.26,0,1.48),.38,.38,K.skin);
- }else if(slide){ // 누워서 미끄러지며 다리와 팔로 막는다
-  for(const s of[1,-1]){add(P(0,s*.15,.2),P(.95,s*.2+(s==p.hd?.15*s:0),.12),.22,.22,K.pants);add(P(.9,s*.2,.14),P(1.2,s*.22,.14),.24,.2,K.shoe)}
-  add(P(0,0,.22),P(-.65,0,.38),.55,.3,K.shirt);add(P(-.7,0,.45),P(-1,0,.55),.36,.36,K.skin);
-  add(P(-.55,other*.3,.3),P(-.2,other*.95,.12),.16,.16,K.shirt);
- }else if(p.lunge>time){ // 앞다리를 굽혀 내딛고 몸을 던져 팔을 뻗는다
-  add(P(0,p.hd*.16,.6),P(.65,p.hd*.2,.12),.22,.22,K.pants);add(P(.55,p.hd*.2,.08),P(.9,p.hd*.2,.08),.22,.13,K.shoe);
-  add(P(0,-p.hd*.16,.6),P(-.85,-p.hd*.25,.14),.22,.22,K.pants);add(P(-1.05,-p.hd*.26,.09),P(-.75,-p.hd*.25,.09),.22,.13,K.shoe);
-  add(P(0,0,.6),P(.6,0,.95),.55,.3,K.shirt);add(P(.68,0,.92),P(.78,0,1.3),.37,.37,K.skin);
-  add(P(.5,p.hd*.3,.95),[H.x,H.y,.45*hs],.17,.17,K.shirt);add(P(.35,other*.34,.88),P(-.35,other*.7,.95),.16,.16,K.shirt);
- }else{
-  const kick=bl&&bl.type=='leg'?bl.side:0,drop=kick?.2:0,up=bl&&bl.type=='jump'?.35:0;
-  for(const s of[1,-1]){const out=s==kick?s*.85:s*.17,fz=s==kick?.14:.1+up;
-   add(P(0,s*.15,.72-drop+up),P(.02,out,fz),.21,.21,K.pants);add(P(-.12,out,fz-.03),P(.26,out,fz-.03),.22,.13,K.shoe)}
-  const top=(fw,z)=>{const q=P(fw,0,z);q[0]+=jx;q[1]+=jy;return q};add(P(0,0,.72-drop+up),top(.06,1.35-drop+up),.56,.3,K.shirt);
-  add(top(.07,1.37-drop+up),top(.08,1.75-drop+up),.38,.38,K.skin);add(top(.06,1.72-drop+up),top(.07,1.82-drop+up),.41,.41,K.hair);
-  const reachOut=bl&&bl.type!='leg';
-  add(P(.04,other*.36,1.25+up),reachOut?P(.15,other*.95,bl.type=='jump'?1.9:1):P(.14,other*.44,.72),.16,.16,K.shirt);
-  const hz=bl&&bl.type=='jump'?1.8:.62-drop;
-  add(P(.04,p.hd*.36,1.25-drop+up),[H.x,H.y,hz*hs],.16,.16,K.shirt);
- }
- if(!down&&!(p.dive>time)){
- // 너클 연장식 채: 손등 블록에서 곧게 이어진다
- const hz=p.lunge>time?.45:slide?.18:bl&&bl.type=='jump'?1.8:.62,dx=H.ex-H.x,dy=H.ey-H.y,l=Math.hypot(dx,dy)||1;
- const k0=[H.x,H.y,hz*hs],k1=[H.x+dx/l*.16,H.y+dy/l*.16,hz*hs-.04];
- // 드리블·드래그 중에는 채 끝이 공에 붙어 따라간다
- const on=p==holder&&!p.wind&&!(p.follow>time),lift=on&&!p.drag&&p.touch-time<.08?.16:0;
- const tip=on?[b.x-(b.x-H.x)*.06,b.y-(b.y-H.y)*.06,b.z+(p.drag?.12:.04+lift)]:[H.ex,H.ey,slide?.12:bl&&bl.type=='jump'?2:.12],vx=tip[0]-k0[0],vy=tip[1]-k0[1],vl=Math.hypot(vx,vy)||1;
- const at=(a,side,up)=>[k0[0]+vx*a-vy/vl*side,k0[1]+vy*a+vx/vl*side,k0[2]+(tip[2]-k0[2])*a+up];
- for(const [a0,a1,side,up,w,h,col] of CLAWS[p.claw]??CLAWS['블레이드'])add(at(a0,side,up),at(a1,side,up),w,h,K[col]??col);
- }
- const far=q=>{const m=sub(q[0].map((x,i)=>(x+q[1][i])/2),eye);return dot(m,m)};
- parts.sort((a,z)=>far(z)-far(a)).forEach(q=>box(...q,left));
-}
+var drawPlayer;
 function goal(x){const d=Math.sign(x)*1.2,w=W.goalW,h=W.goalH;
  for(let y=-w;y<=w;y+=w/4)line([[x,y,h],[x+d,y,h],[x+d,y,0]],'#1d444088',1);
  line([[x,-w,0],[x,-w,h],[x,w,h],[x,w,0]],'#d23b45',4)}
-function draw(){
+function draw(){drawScene();drawFx();drawCtlCharge();drawAiCharge()}
+function drawScene(){
  const lg=curLeague(),T=lg.stadium;g.fillStyle=T.sky;g.fillRect(0,0,vw,vh);
  const {L,S}=W,R_=W.corner,edge=x=>Math.abs(x)>L-R_?S-R_+Math.sqrt(Math.max(0,R_*R_-(Math.abs(x)-L+R_)**2)):S;
  const band=(a,c)=>{const xs=Array.from({length:33},(_,i)=>a+(c-a)*i/32);return[...xs.map(x=>[x,-edge(x),0]),...xs.reverse().map(x=>[x,edge(x),0])]};
@@ -114,3 +78,55 @@ function draw(){
  g.fillStyle='#10272f';g.fillText(ballState+(holder==ctl?' · '+mode:''),sx,sy-6);
  g.fillStyle='#10272f';g.fillRect(sx-22,sy+6,44,3);g.fillStyle='#5ee07a';g.fillRect(sx-22,sy+6,44*(ctl.sta??1),3);}
 }
+;
+// ===== stadium =====
+// 경기장 주변(관중석·광고판·조명탑)과 공. 색과 규모는 league-data.js에서 정합니다
+function drawStands(T){
+ const {L,S}=W,quad=(a,c,d,e,col)=>fill([a,c,d,e],col);
+ // [시작점, 끝점, 바깥 방향]
+ for(const[a,c,n]of[[[-L,S],[L,S],[0,1]],[[-L,-S],[L,-S],[0,-1]],[[-L,-S],[-L,S],[-1,0]],[[L,-S],[L,S],[1,0]]]){
+  const at=(t,out,z)=>[a[0]+(c[0]-a[0])*t+n[0]*out,a[1]+(c[1]-a[1])*t+n[1]*out,z];
+  // 카메라 쪽 관중석은 화면을 가리므로 낮게
+  const near=n[1]===-flip,tiers=near?2:T.tiers,count=Math.round(Math.hypot(c[0]-a[0],c[1]-a[1])*1.1);
+  for(let r=tiers-1;r>=0;r--){const o=2+r*.9,z=.5+r*.55;
+   quad(at(-.05,o,z),at(1.05,o,z),at(1.05,o+.9,z+.55),at(-.05,o+.9,z+.55),r%2?'#2b3038':'#363c46');
+   for(let i=0;i<count;i++){const h=(i*7+r*13)%11;if(h<2)continue;
+    const q=cam(at((i+.5)/count,o+.45,z+.55+(h>8?Math.abs(Math.sin(time*5+i))*.15:0)));
+    if(q[2]<1)continue;const[x,y]=scr(q),s=.42*f/q[2];g.fillStyle=T.crowd[h%T.crowd.length];g.fillRect(x-s/2,y-s,s,s*1.3)}}
+  if(T.roof&&!near){const o=2+tiers*.9,z=.5+tiers*.55+1.4;quad(at(-.05,o+.6,z),at(1.05,o+.6,z),at(1.05,o-2,z+.3),at(-.05,o-2,z+.3),'#c9d1dccc')}
+  // 광고판
+  if(!near)for(let i=0;i<10;i++)quad(at(i/10,1.2,0),at((i+1)/10,1.2,0),at((i+1)/10,1.2,.7),at(i/10,1.2,.7),i%2?T.rim:T.crowd[0]);
+ }
+ for(const x of[-L-9,L+9]){const y=(S+9)*flip;line([[x,y,0],[x,y,11]],'#667',4);for(let i=-2;i<=2;i++)dotAt([x+i*.6,y,11],.28,'#fffbe0')}
+}
+function drawBallSkin([base,mark]){
+ const r=W.r*1.6,pos=[b.x,b.y,b.z];dotAt(pos,r,base);
+ const c=cam(pos);if(c[2]<.5)return;const[x,y]=scr(c),R2=r*f/c[2],spin=(b.x+b.y)*3;
+ g.fillStyle=mark;for(let i=0;i<3;i++){const a=spin+i*2.09;g.beginPath();g.arc(x+Math.cos(a)*R2*.55,y+Math.sin(a)*R2*.55,R2*.28,0,7);g.fill()}
+}
+;
+// ===== ui =====
+// 버튼, 터치 조작, 선수 설정
+// 조작
+const btn=(t,fn)=>{const e=document.createElement('button');e.textContent=t;e.onclick=fn;$('acts').append(e)};
+Object.keys(HITS).forEach(n=>btn(n,()=>hit(n)));
+btn('공 가져오기',()=>{wait=0;dead=null;trail=[];ball(p.x+Math.cos(p.h)*1.2,p.y+Math.sin(p.h)*1.2)});
+btn('골대 조준',()=>{p.h=Math.atan2(-p.y,W.L-p.x);p.vx=p.vy=0;say('오른쪽 골대를 향해 섰습니다')});
+$('cam').onclick=e=>{camMode=(camMode+1)%3;e.target.textContent=['중계','근접','전술'][camMode]};
+
+for(const [label,key] of [['선수 미끄러짐','pSlip'],['공 미끄러짐','bSlip']]){const l=document.createElement('label');l.innerHTML=`${label}<input type="range" min="0" max="100" value="${W[key]*100}">`;l.lastChild.oninput=e=>W[key]=e.target.value/100;$('panel').prepend(l)}
+for(const [label,change] of [['장갑 종류 바꾸기',()=>{const n=Object.keys(BATS);ctl.claw=n[(n.indexOf(ctl.claw)+1)%n.length]}],['끼는 손 바꾸기',()=>ctl.hd=-ctl.hd]]){const e=document.createElement('button');e.textContent=label;e.onclick=()=>{change();say(`조작 선수: ${ctl.hd>0?'왼손':'오른손'} ${ctl.g=='short'?'짧은':'긴'} 장갑`)};$('panel').append(e)}
+let from=null;
+cv.onpointerdown=e=>{if(document.body.classList.contains('left')?e.clientX>vw*.35:e.clientX<vw*.65){from=[e.clientX,e.clientY,e.pointerId];cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(from&&e.pointerId==from[2])stick={x:Math.max(-1,Math.min(1,(e.clientX-from[0])/50)),y:Math.max(-1,Math.min(1,(from[1]-e.clientY)/50))}};
+cv.onpointerup=cv.onpointercancel=e=>{if(from&&e.pointerId==from[2]){from=null;stick={x:0,y:0}}};
+// 선수별 능력치: 공통값에서 출발해 개성만 덮어쓴다
+let sel=me;
+{const pick=document.createElement('select'),who=Object.fromEntries(players.filter(q=>!q.gk).map(q=>[q.name,q])),inputs={};
+for(const n in who){const o=document.createElement('option');o.textContent=o.value=n;pick.append(o)}
+pick.setAttribute('aria-label','능력치를 바꿀 선수');$('panel').append(pick);
+for(const k in stat){const l=document.createElement('label');l.innerHTML=`${k} <b></b><input type="range" min="1" max="100">`;const r=l.lastChild,num=r.previousSibling;r.oninput=()=>{sel.stat[k]=+r.value;num.textContent=r.value};inputs[k]=()=>{r.value=sel.stat[k];num.textContent=sel.stat[k]};$('panel').append(l)}
+for(const [label,key,min,max] of[['키(cm)','ht',160,200],['몸무게(kg)','wt',55,110]]){const l=document.createElement('label');l.innerHTML=`${label} <b></b><input type="range" min="${min}" max="${max}">`;const r=l.lastChild,num=r.previousSibling;r.oninput=()=>{sel[key]=+r.value;num.textContent=r.value};inputs[key]=()=>{r.value=sel[key];num.textContent=sel[key]};$('panel').append(l)}
+{const l=document.createElement('label'),c=document.createElement('select');for(const n in CLAWS){const o=document.createElement('option');o.textContent=o.value=n;c.append(o)}c.onchange=()=>sel.claw=c.value;inputs.claw=()=>c.value=sel.claw??'블레이드';l.textContent='클로 모양';l.append(c);$('panel').append(l)}
+pick.onchange=()=>{sel=who[pick.value];for(const k in inputs)inputs[k]()};for(const k in inputs)inputs[k]()}
+for(const [label,key] of[['채','stick']]){const l=document.createElement('label');l.innerHTML=`${label} 색<input type="color" value="${me.skin[key]}">`;l.lastChild.oninput=e=>sel.skin[key]=e.target.value;$('panel').append(l)}

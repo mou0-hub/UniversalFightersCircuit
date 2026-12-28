@@ -4,3 +4,8 @@
 .av-tabs{display:flex;gap:8px}#career main .av-tabs button{flex:1;min-height:44px}#career main .av-tabs button.on{background:#d9b45a;color:#17202f}
 .av article{display:flex;gap:12px;align-items:center}.av article i{font-style:normal;font-size:26px}.av article span{flex:1}.av small{display:block;opacity:.75}
 .av article.done{border-color:#d9b45a;background:#2b2718}
+
+.av button{color:#fff;background:#2a3650;border:0;border-radius:10px;padding:8px 12px}
+.av button.on,.av article button{color:#10192b;background:#d9b45a}
+.av article{margin-top:8px}
+.av .av-tabs button:not(.on){color:#fff!important;background:#2a3650!important}

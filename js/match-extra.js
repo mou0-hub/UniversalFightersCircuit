@@ -1,0 +1,475 @@
+// ===== ai-gauge =====
+// AI도 게이지를 모은다(바디태클, 슛). gear-hd.js 다음에 불러옵니다
+const isAI=q=>q!==ctl||spectating;
+// 바디태클: 바로 나가지 않고, 정한 세기까지 모은 뒤 발동
+function launch(q,kind,pow){
+ if(kind!=='tackle'||pow!==undefined||!isAI(q))return gaugeLaunch(q,kind,pow);
+ if(q.chg!=null||q.stun>time||q.fall>time||q.cool>time||q.dash)return false;
+ q.chg=time;q.aiPow=aiPower(q);return true}
+function botCharge(q){
+ 
+ if(q.chg==null)return;
+ // 넘어지거나 밀려 굳으면 취소
+ if(q.fall>time||q.stun>time||time-q.chg>2||time<q.chg){q.chg=null;return}
+ if(gaugeOf(q)>=q.aiPow){q.chg=null;gaugeLaunch(q,'tackle',q.aiPow)}
+ else{input.boost*=.6;const o=nearestFoe(q),d=dist(q,o)||1;input.x=(o.x-q.x)/d;input.y=(o.y-q.y)/d}
+}
+// 슛: 거리로 필요한 세기를 정하고, 판단이 낮거나 압박받으면 빗나간다.
+// 85%를 넘기면 사용자와 똑같이 부정확해진다(strike의 over 규칙)
+function chargeShot(q,to,name){
+ 
+ if(!q.wind||!name.includes('슛'))return;
+ const need=.35+.65*Math.min(1,dist(q,to)/W.L),miss=(rnd()-.5)*(1-st(q,'판단'))*(.8+pressure(q));
+ const pw=unit01(need+miss);
+ q.wind.power=pw;q.wind.o.v=val('슛파워',q)*.85;q.wind.dur*=1+pw*1.2;
+}
+// 태클 게이지를 AI 머리 위에도 표시(슛 게이지는 기존 표시를 그대로 씀)
+function drawAiCharge(){HUD?.();for(const q of players){if(q.chg==null||!isAI(q))continue;
+ const c=cam([q.x,q.y,2.7]);if(c[2]<.5)continue;const[x,y]=scr(c),k=gaugeOf(q);
+ g.fillStyle='#0f1b33';g.fillRect(x-24,y-5,48,8);g.fillStyle=k>.85?'#ff4d4d':'#ffb100';g.fillRect(x-22,y-3,44*k,4)}}
+
+// 경기 HUD: 좌상단 로그 두 줄, 양쪽 아래 선수 정보(위에 게이지), 공 잡은·경합 선수 머리 표식
+var HUD=(()=>{const css=document.createElement('style');css.textContent=`
+.hud2{position:fixed;z-index:4;pointer-events:none;color:#fff;background:#0f1b33cc;border-radius:10px;padding:6px 10px;font-size:12px;display:none}
+body.playing .hud2{display:block}body.playing #info{display:none!important}
+#hlog{left:max(8px,env(safe-area-inset-left));top:8px;max-width:32%;line-height:1.5;white-space:nowrap;overflow:hidden}
+#hlog p{margin:0;overflow:hidden;text-overflow:ellipsis}
+.hp{bottom:max(8px,env(safe-area-inset-bottom));min-width:130px;border-bottom:3px solid}
+#hp0{left:max(8px,env(safe-area-inset-left));border-color:#ffd23f}#hp1{right:max(8px,env(safe-area-inset-right));border-color:#ff4d4d;text-align:right}
+body.playing:not(.spectate) #hp1{right:calc(206px + env(safe-area-inset-right,0px))}
+.hp i{display:block;height:5px;background:#ffffff30;margin-bottom:3px}.hp i s{display:block;height:100%}`;document.head.append(css);
+ const make=(id,cls)=>{const d=document.createElement('div');d.id=id;d.className='hud2 '+cls;document.body.append(d);return d};
+ const log=make('hlog',''),box=[make('hp0','hp'),make('hp1','hp')],last=[null,null];
+ new MutationObserver(()=>{const t=$('info').textContent;if(!t)return;const p=document.createElement('p');p.textContent=t;log.append(p);while(log.children.length>2)log.firstChild.remove();if(typeof logBox!=='undefined')logBox.style.display='none'}).observe($('info'),{childList:true,characterData:true,subtree:true});
+ const bar=(v,c)=>`<i><s style="width:${Math.round(Math.max(0,Math.min(1,v??1))*100)}%;background:${c}"></s></i>`;
+ return()=>{
+  const near=holder?[holder]:players.filter(q=>b.z<2.2&&dist(q,b)<reach(q)+.8);
+  for(const q of near){const c=cam([q.x,q.y,3.3+(q.z??0)]);if(c[2]<.5)continue;const[x,y]=scr(c);
+   g.save();g.beginPath();g.moveTo(x-9,y-14);g.lineTo(x+9,y-14);g.lineTo(x,y);g.closePath();g.fillStyle=q.team===ctl.team?'#ffd23f':'#ff4d4d';g.strokeStyle='#0f1b33';g.lineWidth=2;g.stroke();g.fill();g.restore()}
+  [ctl.team,-ctl.team].forEach((t,i)=>{
+   const p=near.filter(q=>q.team===t).sort((a,c)=>dist(a,b)-dist(c,b))[0]??(i===0&&!spectating?ctl:last[i]?.team===t&&players.includes(last[i])?last[i]:players.find(q=>q.team===t&&!q.gk));
+   if(!p)return;last[i]=p;const info=lookPlayer(p),html=bar(p.bal,'#ffb000')+bar(p.sta,'#5ee07a')+`<b>${esc(info?.name??p.name??'선수')}</b> · ${p.gk?'키퍼':p.tend??''}`;
+   if(box[i].dataset.h!==html)box[i].innerHTML=box[i].dataset.h=html})}})();
+;
+// ===== ai-shot =====
+// AI 슛 코스 선택: 키퍼 위치·이동, 수비 길, 내 능력치로 계산. ai-gauge.js 다음에 불러옵니다
+// 슛 종류 추가: 항목을 넣으면 후보에 포함. spin 감기 방향, high 골대 위쪽을 노리는 정도, need 필요한 능력치
+const SHOTS={
+ '직선 슛':{spin:0,high:0,need:'골결정력'},
+ '왼쪽 감아차기':{spin:1,high:0,need:'커브'},
+ '오른쪽 감아차기':{spin:-1,high:0,need:'커브'},
+ '띄우는 슛':{spin:0,high:1,need:'터치'}
+};
+function planShot(q){
+ const o=q.wind.o,gx=q.team*W.L,k=players.find(p_=>p_.gk&&p_.team!==q.team),judge=st(q,'판단');
+ const vel=(TUNE.hit.chargeMin+TUNE.hit.chargeGain*(q.wind.power??st(q,'판단')))*o.v,press=pressure(q),w=val('커브',q);
+ // 키퍼의 타격 순간 예상 위치
+ const kx=k?k.x+k.vx*q.wind.dur:gx,ky=k?k.y+k.vy*q.wind.dur:0;
+ let best=null;
+ for(const[name,S]of Object.entries(SHOTS)){
+  const skill=st(q,S.need),side=S.spin*skill;
+  // 익숙하지 않은 기술일수록, 압박받을수록 흔들린다
+  const err=val('골결정력',q)*(1+(S.spin||S.high?1-skill:0))*(1+press);
+  for(const dir of[-1,1]){
+   const d0=Math.hypot(gx-b.x,b.y),spread=err*d0;
+   const ty=dir*Math.max(0,W.goalW-W.r-spread*judge),dx=gx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1;
+   const bend=.5*W.magnus*side*w*d*d/vel; // 회전으로 휘는 거리
+   const f=Math.max(0,Math.min(1,((kx-b.x)*dx+(ky-b.y)*dy)/(d*d)));
+   const lateral=((kx-b.x)*-dy+(ky-b.y)*dx)/d+bend*f*(1-f); // 키퍼에서 공 길까지
+   const zt=S.high?Math.max(W.r,(W.goalH-W.r)*skill):W.r;
+   const reach=k?(val('민첩',k)*Math.max(0,f*d/vel-val('반응속도',k)*.6)+girth(k)*W.r*4)*(1-zt/W.goalH/2):0;
+   const beat=unit01(.5+(Math.abs(lateral)-reach)/(2*spread*f+W.r));
+   const inside_=unit01(.5+(W.goalW-Math.abs(ty))/(2*spread+W.r));
+   const open=lane(q,{x:gx,y:ty},q.team);
+   const score=beat*inside_*(S.high?skill:open)*(1+(rnd()-.5)*(1-judge));
+   // 포물선 공식으로 목표 높이에 맞는 발사각을 구한다
+   const g_=W.g*d*d/(2*vel*vel),disc=d*d-4*g_*(g_+zt),el=S.high&&disc>0?Math.atan((d-Math.sqrt(disc))/(2*g_)):0;
+   if(!best||score>best.score)best={score,name,ty,side,el,a:Math.atan2(dy,dx)-Math.atan(bend/d),err}}}
+ return best}
+function aimShot(q,to,name){
+ 
+ if(!q.wind||!name.includes('슛')||!isAI(q))return;
+ const s=planShot(q),o=q.wind.o;
+ o.s=[o.s[0],s.el,s.side,o.s[3],o.s[4],o.s[5]];o.a=s.a;q.to=[q.team*W.L,s.ty];q.shotKind=s.name;
+}
+;
+// ===== aerial =====
+// 팔 장착 클로 자세, 공 띄우기(R), 크로스(측면에서 A / AA / QA / ZA), 공중 발리(D)
+TUNE.cross={ // T: 체공 시간(길수록 높음), hz: 도착 높이, spin: 휘는 회전, post: 가까운 골대(+) 먼 골대(-)
+ A:{name:'크로스',T:1.1,hz:1.3,spin:14,post:-.4},
+ AA:{name:'낮은 크로스',T:.55,hz:.35,spin:6,post:.5},
+ QA:{name:'얼리 크로스',T:.85,hz:1.1,spin:28,post:0},
+ ZA:{name:'높은 크로스',T:1.6,hz:1.8,spin:9,post:-.7}
+};
+TUNE.air={wide:.4,deep:2,lift:[4.6,6.6],volleyZ:[.55,2.7],volleyReach:.7,jumpAt:1.4,queue:.9};
+const AR=TUNE.air;
+const wideZone=q=>Math.abs(q.y)>W.S*AR.wide&&q.x*q.team>AR.deep;
+function crossBall(q,key,pw=.5){
+ const C_=TUNE.cross[key],t=q.team,side=Math.sign(q.y)||1;
+ if(q.stun>time||q.wind||dist(q,b)>reach(q)+.3||b.z>1.2)return say('크로스: 공이 클로에 닿지 않습니다');
+ const spot={x:t*(W.L-4),y:side*C_.post*W.goalW*2};
+ // 판단이 높을수록 마크가 없는 동료를 고른다
+ const free=o=>Math.min(6,...field(-t).map(r=>dist(r,o)));
+ const mate_=field(t).filter(o=>o!=q).sort((a,c)=>(dist(a,spot)-free(a)*st(q,'판단')*1.5)-(dist(c,spot)-free(c)*st(q,'판단')*1.5))[0];
+ // 받을 선수가 있는 쪽으로 반쯤 당긴다
+ const tx=spot.x*.6+(mate_.x+mate_.vx*C_.T*.5)*.4,ty=spot.y*.6+(mate_.y+mate_.vy*C_.T*.5)*.4;
+ const T=C_.T*(1.1-.2*pw),dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy);
+ const bad=hardness(q,Math.atan2(dy,dx)),miss=(rnd()-.5)*2*val('긴패스',q)*bad;
+ // 거리 오차와 힘의 한계: 슛파워가 낮으면 먼 크로스가 짧게 떨어진다
+ const v=Math.min(d/T*(1+W.drag*d*.55)*(1+(rnd()-.5)*val('긴패스',q)*bad),val('슛파워',q)*.95);
+ const turn=side*t>0?C_.spin:-C_.spin; // 골문 안쪽으로 감긴다
+ const spin=-turn*(.3+1.5*st(q,'커브')**1.5),bend=W.magnus*spin*T*.5;
+ const a=Math.atan2(dy,dx)-bend+miss;
+ b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;b.vz=(C_.hz-b.z+W.g*T*T/2)/T*(1+W.drag*d*.3);
+ b.wx=b.wy=0;b.wz=spin;b.knuckle=0;b.ghost=time+.35;last=q;holder=null;trail=[];
+ q.swing=.3;q.follow=time+.3;q.h=a;q.kickAt=time+.3;snd(150,.16,.45);
+ mate_.cross={x:tx,y:ty,until:time+T+.5};say(C_.name+'!');
+}
+function liftBall(q){
+ if(q.stun>time||q.wind||q.liftCd>time||dist(q,b)>reach(q)||b.z>.6)return;
+ const e=val('터치',q),u=st(q,'터치');
+ b.vx=q.vx+Math.cos(q.h)*.7+(rnd()-.5)*e;b.vy=q.vy+Math.sin(q.h)*.7+(rnd()-.5)*e;b.vz=lerp(AR.lift,u);
+ b.wx=b.wy=b.wz=0;b.ghost=time+.3;last=q;holder=null;q.liftCd=time+.8;q.touch=time+.6;q.swing=.35;q.kickAt=time+.25;snd(420,.1,.35);say('띄우기!');
+}
+const volleyable=q=>b.z>AR.volleyZ[0]&&b.z<AR.volleyZ[1]*hr(q)&&dist(q,b)<reach(q)+AR.volleyReach*(.5+st(q,'반응속도'));
+function volley(q){
+ const t=q.team,gy=(q.y>0?-1:1)*W.goalW*.65,d=Math.hypot(t*W.L-b.x,gy-b.y),hard=Math.max(0,b.z-1)*.5+speedOf(q)*.04;
+ const v=val('슛파워',q)*(.95+.15*st(q,'적극성')),err=(rnd()-.5)*2*val(d>10?'중거리슛':'골결정력',q)*(1.2+hard)*(1.4-st(q,'터치'));
+  const duel=airDuel(q);if(!duel){q.volley=0;q.liftCd=time+.6;return}
+ const a=Math.atan2(gy-b.y,t*W.L-b.x)+err*duel*(1.5-st(q,'반응속도')*.5-st(q,'밸런스')*.5),T=d/v;
+ if(b.z>AR.jumpAt){q.z=.01;q.vz=2.6+st(q,'가속도')}
+ q.h=a;b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;b.vz=(.55-b.z+W.g*T*T/2)/T+err*4;b.wx=-Math.sin(a)*20;b.wy=Math.cos(a)*20;b.wz=0;b.knuckle=0;
+ last=q;holder=null;trail=[];q.volley=0;q.cross=null;q.volleyT=time+.4;q.swing=.4;q.liftCd=time+.5;
+ burst(b.x,b.y,b.z,'발리!',.75);react(q);
+}
+function aerialStep(){
+ for(const q of players){
+  if(q.gk||q.stun>time||q.fall>time||q.liftCd>time)continue;
+  const human=q==ctl&&!spectating,shoot=human?q.volley>time:b.x*q.team>W.L*.3&&b.vz<2&&(q.cross?.until>time||last?.team==q.team);
+  if(shoot&&volleyable(q)&&!(b.ghost>time&&last!=q))volley(q);
+ }
+}
+{
+ function botCross(q){
+  if(q.cross?.until>time&&holder!=q)q.to=[q.cross.x,q.cross.y];
+  else if(holder==q&&wideZone(q)&&!(q.liftCd>time)&&field(q.team).some(o=>o!=q&&o.x*q.team>W.L*.45&&Math.abs(o.y)<W.S*.4)){q.liftCd=time+2;crossBall(q,rnd()<st(q,'커브')*.5?'QA':'A')}}
+ const act0=act;act=(k,z,q)=>{
+  if((k=='a'||k=='aa')&&!paused&&wideZone(ctl)&&owner()?.team!==-1)return crossBall(ctl,z||keys.z?'ZA':q||keys.q?'QA':k=='aa'?'AA':'A',power??.5);
+  return act0(k=='aa'?'a':k,z,q)};
+ const down=onkeydown;onkeydown=e=>{const k=code(e);
+  if(!paused&&!spectating&&!e.repeat){
+   if(k=='r'){keys[k]=1;return liftBall(ctl)}
+   if(k=='d'&&b.z>AR.volleyZ[0]&&dist(ctl,b)<8){keys[k]=1;ctl.volley=time+AR.queue;return}}
+  down(e)};
+ function poseAim(q,P0){const P=P0,s=q.hd;
+  if(q.volleyT>time){P['ft'+-s]=[.75,-s*.1,1.05];P['kn'+-s]=[.45,-s*.15,.85];P.chest[0]-=.3;P.head[0]-=.45}
+  // 클로를 찬 팔: 어깨에서 클로 끝이 갈 곳을 향해 곧게 겨눈다
+  if(!(q.fall>time)&&!(q.slide>time)){
+   const c=Math.cos(q.h),n=Math.sin(q.h),sh=P['sh'+s],hs=hr(q);
+   let aim=null;
+   if(q.volleyT>time||q.kickAt>time)aim=[.9,s*.2,q.volleyT>time?1.5:1.2];
+   else if(q==holder&&!q.wind&&!q.dash){
+    // 터치 순간에는 손목을 튕겨 공을 밀고, 그 사이에는 살짝 뒤로 거둔다
+    const k=(time-(q.tapT??-1))/.16,flick=k>=0&&k<1?Math.sin(k*Math.PI):0,dx=b.x-q.x,dy=b.y-q.y;
+    aim=[dx*c+dy*n+flick*.4-.12,-dx*n+dy*c-s*.18*(1-flick),(b.z+.05)/hs+flick*.12];P.chest[0]+=flick*.06;P.head[0]+=flick*.08}
+   if(aim){const v=aim.map((a,i)=>a-sh[i]),l=Math.hypot(...v)||1,u=v.map(a=>a/l),r=Math.min(.68,l);
+    P['ha'+s]=sh.map((a,i)=>a+u[i]*r);P['el'+s]=sh.map((a,i)=>a+u[i]*r*.5-(i==2?.06:0))}
+  }
+  return P}}
+;
+// ===== statfx =====
+// 상황별 능력치 영향. 마지막에 불러옵니다. 숫자는 여기서 조정
+TUNE.fx={
+ near:2.6,            // 압박으로 치는 거리
+ press:1.4,           // 압박 속 오차 (밸런스가 줄여 줌)
+ hurry:1.1,           // 달리면서 찰 때 (터치)
+ twist:1.0,           // 몸을 틀어 찰 때 (민첩)
+ tired:.8,            // 지쳤을 때
+ angle:.05,           // 슛·패스 추가 각도 오차(라디안)
+ trap:{from:6,keep:[.65,.12],side:.3}, // 첫 터치: 터치가 낮을수록 공이 튄다
+ air:{range:1.7,lose:.36}
+};
+const FX=TUNE.fx;
+const heat=q=>Math.min(1,field(-q.team).reduce((s,o)=>s+Math.max(0,1-dist(o,q)/FX.near),0));
+// 상황이 나쁠수록 커지는 오차 배수. a: 차려는 방향
+function hardness(q,a){
+ const run=Math.min(1,speedOf(q)/val('속도',q)),twist=Math.abs(wrap(a-q.h))/Math.PI;
+ return 1+heat(q)*FX.press*(1.15-st(q,'밸런스'))+run*FX.hurry*(1.15-st(q,'터치'))+twist*FX.twist*(1.15-st(q,'민첩'))+(1-(q.sta??1))*FX.tired;
+}
+// 슛·패스: 타격 직후 상황 오차를 더한다
+{function spreadHit(q,face){
+ 
+ if(last!==q||trail.length)return;
+ const sp=Math.hypot(b.vx,b.vy);if(sp<.5)return;
+ const a0=Math.atan2(b.vy,b.vx),h=q.h;q.h=face;
+ const bad=hardness(q,a0)-1;q.h=h;
+ const a=a0+(rnd()-.5)*2*FX.angle*bad,v=sp*(1-bad*.04*rnd());
+ b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;
+}}
+// 첫 터치
+let touched=null;
+function trapStep(){
+ const q=holder;
+ if(q&&q!==touched&&!q.gk&&!(q.swing>0)){
+  const rx=b.vx-q.vx,ry=b.vy-q.vy,rel=Math.hypot(rx,ry);
+  if(rel>FX.trap.from&&b.z<1){
+   const t=st(q,'터치'),keep=lerp(FX.trap.keep,t)*(1+heat(q)*(1-st(q,'반응속도'))),side=(rnd()-.5)*rel*FX.trap.side*(1-t);
+   b.vx=q.vx+rx*keep-ry/rel*side;b.vy=q.vy+ry*keep+rx/rel*side;q.touch=time+.12;b.knuckle=0;last=q;
+  }
+ }
+ touched=q;
+}
+// 공중볼 경합: 몸무게, 키, 몸싸움, 가속도(점프)
+const airPower=q=>mass(q)*hr(q)**3*(.4+st(q,'몸싸움'))*(.7+.6*st(q,'가속도'))*(.6+.4*(q.bal??1));
+function airDuel(q){
+ const o=field(-q.team).filter(o=>!(o.fall>time)&&dist(o,q)<FX.air.range).sort((a,c)=>airPower(c)-airPower(a))[0];
+ if(!o)return 1;
+ const r=airPower(q)/(airPower(q)+airPower(o)),l=dist(q,o)||1,nx=(o.x-q.x)/l,ny=(o.y-q.y)/l;
+ o.z||=.01;o.vz=2.4;
+ if(r<FX.air.lose){knock(q,-nx,-ny,.4);q.stun=time+.4;b.vx=nx*-4+(rnd()-.5)*5;b.vy=ny*-4+(rnd()-.5)*5;b.vz=3;last=o;burst(b.x,b.y,b.z,'공중볼 차단!',.6);return 0}
+ knock(o,nx,ny,(r-FX.air.lose)*.8);return 1+(1-r)*2.5;
+}
+;
+// ===== hd-match =====
+// 경기 화면도 선수 화면과 같은 디테일(둥근 팔다리, 얼굴, 장비 장식)로 그리고, 머리 위에 이름을 띄운다.
+// 관절 위치(rig.js)를 따라가므로 모든 동작이 그대로 움직인다. 마지막에 불러옵니다
+;
+// ===== bat =====
+// 채 길이·폭에 따른 물리와 장착. 마지막에 불러옵니다
+const B0=BATS['블레이드'];
+const batOf=q=>BATS[q.claw]??B0;
+const massOf=d=>d.len*(.3+d.width*2);
+const ratio=q=>{const d=batOf(q);return{len:d.len/B0.len,wide:d.width/B0.width,mass:massOf(d)/massOf(B0),power:((W.arm+d.len)/(W.arm+B0.len))**.5*(massOf(d)/massOf(B0))**.15}};
+// 힘이 좋으면 무거운 채의 부담이 줄어든다
+const burden=q=>(ratio(q).mass-1)/(.5+st(q,'몸싸움'));
+const ctrlOf=q=>{const r=ratio(q);return r.len**-.6*r.wide**.2};
+const pickBat=q=>Object.keys(BATS).find(n=>BATS[n].fit.includes(q.tend))??'블레이드';
+function syncBats(){for(const q of players){
+ if(q.batPid!==(q.pid??0)){q.batPid=q.pid??0;const d=C?.players?.find(x=>x.pid===q.pid);if(d)q.claw=d.claw}
+ if(!BATS[q.claw])q.claw=pickBat(q);
+ q.g=q.claw}}
+function clearBats(t){for(const q of players)q.batPid=null;}
+function burdenStep(dt){
+ for(const q of players){const b_=burden(q);if(b_>0&&Math.hypot(q.vx,q.vy)>val('속도',q)*.6)q.sta=Math.max(0,(q.sta??1)-b_*dt*.02*(1-st(q,'지구력')*.5))}}
+// 스윙 시간: 무거울수록 오래 걸린다
+const slow=q=>{if(q.wind&&!q.wind.bat){q.wind.bat=true;q.wind.dur*=Math.max(.6,1+burden(q))}};
+function slowSwing(q,to,name){slow(q)}
+const batUser=shot;shot=(...a)=>{batUser(...a);slow(ctl)};
+// 타격: 길면 강하지만 흔들리고, 넓으면 덜 빗나간다
+function batHit(q,d,o){
+ 
+ if(last!==q||trail.length)return;
+ const r=ratio(q),sp=Math.hypot(b.vx,b.vy);let a=Math.atan2(b.vy,b.vx),k=r.power;
+ // 기본 타격식의 길이 보정은 상쇄하고 위의 힘 계산을 적용
+ if(!o?.v){const f=L=>(W.arm+L)/(1+W.inertia*L*L);k*=f(B0.len)/f(d.len)}
+ if(o)a=o.a+wrap(a-o.a)*Math.sqrt(r.len/r.wide);
+ b.vx=Math.cos(a)*sp*k;b.vy=Math.sin(a)*sp*k}
+// 짧은 채로 공을 몰면 낮은 자세라 충돌에 약하다
+const batJolt=jolt;jolt=(q,o,nx,ny,force)=>batJolt(q,o,nx,ny,force*(o==holder?Math.max(.8,ratio(o).len**-.6):1)*ratio(q).mass**.25);
+function poseLow(q,P0){const P=P0,low=q==holder?Math.max(0,1-ratio(q).len):0;
+ if(low){P.hip[2]-=low*.4;P.chest[2]-=low*.55;P.head[2]-=low*.65;P.chest[0]+=low*.5;P.head[0]+=low*.7}return P}
+// 감독 모드: 스쿼드 화면에서 선수별 장착
+function squadBats(){
+ const c=card('채 장착',Object.entries(BATS).map(([n,d])=>`<p><b>${n}</b> ${d.desc}</p>`).join(''));
+ for(const q of squad(C.my))dropdown(c,`${esc(q.name)} · ${q.tend}`,Object.keys(BATS).map(n=>[n,n+(n===pickBat(q)?' (추천)':'')]),BATS[q.claw]?q.claw:pickBat(q),v=>{q.claw=v;save()})}
+;
+// ===== controls =====
+// 직접 플레이: 공 밀착, Shift 바디체크·돌진, 모바일 컨트롤러. bat.js 다음에 불러옵니다
+// ── 2) Shift: 짧게 누르면 돌진, 꾹 누르면 게이지를 모아 바디태클 (V, G는 사용 안 함)
+{const down=onkeydown,up=onkeyup,G={code:'KeyG',preventDefault(){}};
+ onkeydown=e=>{const k=code(e);if(k==='v'||k==='g')return;if(k.startsWith('shift'))return down({...G,repeat:e.repeat});down(e)};
+ onkeyup=e=>{const k=code(e);if(k==='v'||k==='g')return;if(!k.startsWith('shift'))return up(e);
+  if(ctl.chg!=null&&gaugeOf(ctl)<.25){ctl.chg=null;launch(ctl,'dash')}else up(G)}}
+$('panel').insertAdjacentHTML('afterbegin','<p>Shift 짧게: 돌진 · Shift 꾹: 바디태클</p>');
+// ── 3) 모바일 컨트롤러
+const touchDevice=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+const mc=document.createElement('div');mc.id='mc';mc.hidden=true;
+mc.innerHTML='<div class="zone"><div class="base"><i></i></div></div>';document.body.append(mc);
+const zone=mc.firstChild,base=zone.firstChild,knob=base.firstChild;
+const key=(k,down)=>(down?onkeydown:onkeyup)({code:k==='space'?'Space':k==='shift'?'ShiftLeft':'Key'+k.toUpperCase(),repeat:false,preventDefault(){}});
+let joy=null;
+const steer=(x,y)=>{stick={x,y};const m=Math.hypot(x,y);keys.e=m>.95?1:0;keys.arrowup=y>.6?1:0;keys.arrowdown=y<-.6?1:0;
+ knob.style.translate=`${x*40}px ${-y*40}px`;base.classList.toggle('sprint',m>.95)};
+const drop=()=>{joy=null;steer(0,0);base.style.left=base.style.top=''};
+zone.onpointerdown=e=>{if(joy)return;joy={id:e.pointerId,x:e.clientX,y:e.clientY};zone.setPointerCapture(e.pointerId);const r=zone.getBoundingClientRect();base.style.left=e.clientX-r.left+'px';base.style.top=e.clientY-r.top+'px'};
+zone.onpointermove=e=>{if(joy?.id!==e.pointerId)return;let x=(e.clientX-joy.x)/48,y=(joy.y-e.clientY)/48;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}steer(x,y)};
+zone.onpointerup=zone.onpointercancel=e=>{if(joy?.id===e.pointerId)drop()};
+// [키, 공격 이름, 수비 이름, 위치 클래스]
+const BTNS=[['d','슛','태클','main'],['s','패스','전환','a'],['w','스루','—','b_'],['a','롱패스','슬라이딩','c_'],['shift','돌진','돌진','body'],['space','—','강태클','d_'],['r','띄우기','—','d_'],['f','개인기','개인기','e_'],['c','몸싸움','게다리','f_'],['b','블록','블록','g_']];
+const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.className=cls;mc.append(n);let y0,held=false;
+ n.onpointerdown=e=>{e.preventDefault();n.setPointerCapture(e.pointerId);y0=e.clientY;held=true;n.classList.add('on');buzz();key(k,true)};
+ // 누른 채 위로 밀면 띄우기(칩·공중), 아래로 밀면 감아차기·드라이브
+ n.onpointermove=e=>{if(!held||!charge||charge.key!==k)return;const dy=e.clientY-y0;charge.q=dy<-28;charge.z=dy>28;n.dataset.mod=dy<-28?'▲ 띄움':dy>28?'▼ 감아':''};
+ n.onpointerup=n.onpointercancel=()=>{if(!held)return;held=false;n.classList.remove('on');n.dataset.mod='';key(k,false)};
+ return n});
+setInterval(()=>{const show=touchDevice&&!pad.hidden&&!paused&&!spectating;
+ if(touchDevice&&!pad.hidden)pad.style.display='none';
+ if(mc.hidden===show){mc.hidden=!show;if(!show){drop();for(const n of btns)n.onpointercancel()}}
+ if(!show)return;const o=owner(),def=o&&o.team<0;
+ BTNS.forEach(([k,a,d],i)=>{const t=def?d:a,n=btns[i];if(n.textContent!==t)n.textContent=t;n.hidden=t==='—';
+  // 게이지 링
+  const v=k==='shift'?(ctl.chg!=null?gaugeOf(ctl):0):charge?.key===k?gauge():0;n.style.setProperty('--v',v*360+'deg');n.classList.toggle('over',v>.85)})},50);
+;
+// ===== contest =====
+// 몸싸움 공용 판정. 새 기술은 규칙(rule)만 적으면 발동 조건, 체력, 판정이 그대로 적용된다. moves.js 앞에 불러옵니다
+// rule: { need:'run'|'clinch', range, cost, cd, diff(높을수록 어려움), w:{요소:가중치} }
+const clamp1=v=>Math.max(-1,Math.min(1,v));
+const toward=(a,d)=>{const l=dist(a,d)||1;return((a.vx+(a.kx??0))*(d.x-a.x)+(a.vy+(a.ky??0))*(d.y-a.y))/l};
+const nearCount=(team,x,skip)=>field(team).filter(o=>o!==skip&&!(o.fall>time)&&dist(o,x)<2).length;
+// 요소: 공격 쪽이 유리하면 +, 불리하면 -. 요소를 추가하면 모든 기술에 반영된다
+const FACTORS={
+ 힘:(a,d)=>(st(a,'몸싸움')-st(d,'몸싸움'))*2,
+ 체중:(a,d)=>Math.log(mass(a)/mass(d))*3,
+ 키:(a,d)=>(hr(a)-hr(d))*6,
+ 균형:(a,d)=>(a.bal??1)-(d.bal??1)+st(a,'밸런스')-st(d,'밸런스'),
+ 체력:(a,d)=>((a.sta??1)-(d.sta??1))*1.5,
+ 기세:(a,d)=>(toward(a,d)-toward(d,a))/8,
+ // 뒤를 잡으면 유리, 정면은 불리
+ 위치:(a,d)=>-Math.cos(wrap(ang(d,a.x,a.y)-d.h))*.6,
+ 대비:(a,d)=>bracing(d)?-1:d.stun>time||d.wind||d.chg!=null?.7:0,
+ 읽기:(a,d)=>st(a,'판단')-st(d,'반응속도'),
+ 수적:(a,d)=>(nearCount(a.team,d,a)-nearCount(d.team,d,d))*.4
+};
+// 발동할 수 없는 이유. 가능하면 null
+function blocked(a,d,r){
+ if(a.wr||a.gk||a.stun>time||a.fall>time)return'지금은 움직일 수 없습니다';
+ if(a.wrCd>time)return'숨을 고르는 중';
+ if((a.sta??1)<r.cost+.1)return'체력 부족';
+ if(!d||d.wr||d.gk||d.fall>time||dist(a,d)>r.range)return'상대가 너무 멉니다';
+ if(r.need==='run'&&(toward(a,d)<val('속도',a)*.55||Math.abs(wrap(ang(a,d.x,d.y)-a.h))>.7))return'상대를 향해 달려가며 써야 합니다';
+ if(r.need==='clinch'&&!(dist(a,d)<1||(dist(a,d)<1.4&&(a.jostle>time||d.jostle>time))))return'붙어서 경합할 때 써야 합니다';
+ return null}
+// 결과: success 성공, clash 뒤엉킴, resist 버팀(취소), counter 되치기. 아무리 불리해도 확률은 남는다
+function contest(a,d,r){
+ const parts=Object.entries(FACTORS).map(([n,f])=>[n,clamp1(f(a,d))*(r.w?.[n]??1)*.35]);
+ const score=parts.reduce((s,[,v])=>s+v,0)-(r.diff??0),p=Math.max(.08,Math.min(.9,1/(1+Math.exp(-2.2*score))));
+ const weak=parts.sort((x,y)=>x[1]-y[1])[0][0],roll=rnd();
+ const result=roll<p?'success':roll<p+(1-p)*.3?'clash':p<.4&&rnd()<st(d,'밸런스')*.6?'counter':'resist';
+ return{result,p,weak}}
+;
+// ===== moves =====
+// 개인기(드리블·레슬링), 전용 동작, F+방향 설정. controls.js 다음에 불러옵니다
+TUNE.moves.push(
+ {name:'스텝 오버',g:1,side:1,ball:[0,1.2,0],body:[.8,2],feint:.3},
+ {name:'시저스',g:2,side:1,ball:[-.3,2,0],body:[1.1,2.8],feint:.5},
+ {name:'라 크로케타',g:3,side:1,ball:[1.57,5,0],body:[1.3,3.5],feint:.35},
+ {name:'크루이프 턴',g:3,side:1,ball:[2.7,4,0],body:[2.4,2.5],feint:.5},
+ {name:'팬텀 드리블',g:4,side:1,ball:[.7,4.5,0],body:[.6,4],feint:.45,then:[.14,-.7,7]},
+ {name:'사포',g:4,ball:[0,4.5,5.2],body:[0,3.5],feint:.5},
+ {name:'360 드래그',g:5,side:1,ball:[2.6,3,0],body:[.5,3],feint:.55,spin:.5,then:[.3,0,6]},
+ {name:'리버스 엘라스티코',g:5,side:1,ball:[1,3.5,0],body:[-1,1.5],feint:.65,then:[.16,-1.3,6]});
+// 레슬링: 키프레임 [진행, 앞 거리(상대와의 처음 거리 d 기준), 높이, 앞으로 숙인 각도]
+const WRESTLE={
+ 클로스라인:{g:2,range:2.6,dur:.9,hit:.4,a:d=>[[0,0,0,0],[.4,d-.3,0,.2],[1,d+1.2,0,0]],v:d=>[[0,d,0,0],[.4,d,0,0],[.6,d+.4,.8,-1.2],[1,d+.7,0,-1.57]]},
+ 스피어:{g:3,range:3.5,dur:1,hit:.45,a:d=>[[0,0,0,0],[.2,-.2,0,.6],[.45,d-.3,.35,1.5],[1,d+.8,0,1.5]],v:d=>[[0,d,0,0],[.45,d,0,0],[.65,d+1,.6,-.9],[1,d+1.7,0,-1.57]]},
+ 수플렉스:{g:3,range:1.7,dur:1.3,hit:.75,a:d=>[[0,0,0,0],[.25,0,0,.35],[.55,0,0,-.6],[.75,0,0,-1.3],[1,0,0,0]],v:d=>[[0,.7,0,0],[.25,.4,.1,.2],[.55,0,1.6,3.14],[.75,-1,0,4.71],[1,-1.1,0,4.71]]},
+ RKO:{g:4,range:2,dur:1.1,hit:.65,a:d=>[[0,0,0,0],[.35,.3,1,-.4],[.65,.2,0,-1.45],[.85,.2,0,-1.45],[1,.2,0,0]],v:d=>[[0,.7,0,0],[.35,.6,0,.2],[.65,.8,0,1.57],[1,.8,0,1.57]]},
+ 초크슬램:{g:5,range:1.7,dur:1.3,hit:.75,a:d=>[[0,0,0,0],[.55,0,0,-.2],[.75,0,0,.7],[1,0,0,0]],v:d=>[[0,.8,0,0],[.2,.7,.1,0],[.55,.6,1.4,-.3],[.75,.9,0,-1.57],[1,.9,0,-1.57]]}};
+const MOVE_DESC={'옆으로 빼기':'수비를 피해 옆으로','바디 페인트':'몸을 크게 기울여 속이기','뒤로 당기기':'압박을 피해 뒤로','마르세유 턴':'팔 벌려 한 바퀴','띄워 넘기기':'점프하며 공 넘기기','엘라스티코':'클로를 휘둘러 꺾기','스텝 오버':'헛다리','시저스':'연속 헛다리','라 크로케타':'좌우로 빠르게','크루이프 턴':'차는 척 뒤로','팬텀 드리블':'두 번 터치 급가속','사포':'머리 위로 넘기기','360 드래그':'끌고 돌기','리버스 엘라스티코':'반대로 꺾기',
+ 클로스라인:'[달리며] 팔로 걸어 넘기기',스피어:'[달리며] 허리 들이받기',수플렉스:'[붙어서] 뒤로 넘겨 꽂기',RKO:'[붙어서] 목 잡고 내리꽂기',초크슬램:'[붙어서] 들어올려 찍기'};
+TUNE.slots={'↑':'옆으로 빼기','↓':'뒤로 당기기','←':'바디 페인트','→':'스텝 오버'};
+const SLOT_NAME={'↑':'위 ↑','↓':'아래 ↓','→':'앞 →','←':'뒤 ←'};
+const gradeOfMove=n=>WRESTLE[n]?.g??TUNE.moves.find(m=>m.name===n)?.g??9;
+const smOf=q=>q.sm??Math.max(1,Math.min(5,Math.round((((q.stat.터치??70)+(q.stat.민첩??70))/2-70)/8)+3));
+const moveBanner=t=>{const d=el(`<div style="position:fixed;z-index:6;left:50%;top:22%;translate:-50%;pointer-events:none;font:40px 'Do Hyeon',sans-serif;color:#ffd400;white-space:nowrap;text-shadow:0 0 12px #000,3px 3px 0 #e5383b">${t}</div>`);document.body.append(d);d.animate([{scale:2,opacity:0},{scale:1,opacity:1,offset:.2},{opacity:1,offset:.75},{opacity:0}],900).onfinish=()=>d.remove()};
+const shout=(q,name)=>{fx.push({x:q.x,y:q.y,z:2.4,word:name,t:time,life:1},{x:q.x,y:q.y,z:.05,ring:1,t:time,life:.5});if(q===ctl&&!spectating||WRESTLE[name])moveBanner(name+'!')};
+// 드리블 개인기: 성공하면 전용 동작 시작
+const basePerform=perform;
+perform=(q,m,side)=>{if(!basePerform(q,m,side))return false;q.anim={name:m.name,t0:time,s:m.side?side:q.hd};shout(q,m.name);return true};
+// 레슬링 규칙: 판정은 contest.js 공용 모듈. 새 기술은 여기 규칙과 WRESTLE 동작만 추가
+const RULES={
+ 클로스라인:{need:'run',range:2.6,cost:.22,cd:8,diff:0,w:{기세:2,키:1.5},back:1,power:.6},
+ 스피어:{need:'run',range:3.5,cost:.28,cd:9,diff:.1,w:{기세:2,체중:1.5,키:-.5},back:1,power:.9},
+ 수플렉스:{need:'clinch',range:1.4,cost:.32,cd:9,diff:.15,w:{힘:2,체중:2,균형:1.5,기세:.3},back:-1,power:.6},
+ RKO:{need:'clinch',range:1.4,cost:.36,cd:11,diff:.25,w:{읽기:2,위치:1.5,힘:.5,체중:.3},back:1,power:.4},
+ 초크슬램:{need:'clinch',range:1.4,cost:.42,cd:13,diff:.35,w:{힘:2.5,체중:2,키:2},back:1,power:.5}};
+for(const n in WRESTLE)WRESTLE[n].range=RULES[n].range;
+const targetOf=(q,r)=>field(-q.team).filter(o=>!o.wr&&!(o.fall>time)&&dist(q,o)<r.range).sort((a,c)=>dist(q,a)-dist(q,c))[0];
+function grapple(q,name){
+ const M_=WRESTLE[name],r=RULES[name],o=targetOf(q,r),why=blocked(q,o,r);
+ if(why){if(q===ctl&&!spectating)say(`${name}: ${why}`);return false}
+ const c=contest(q,o,r),d=dist(q,o),h=ang(q,o.x,o.y),dx=Math.cos(h),dy=Math.sin(h),run=r.need==='run';
+ q.wrCd=time+r.cd;q.sta=Math.max(0,(q.sta??1)-r.cost);q.h=h;
+ if(c.result!=='success'){
+  // 실패도 상황에 따라 다르게: 뒤엉켜 함께 넘어지거나, 버티거나, 되치기 당한다
+  o.sta=Math.max(0,(o.sta??1)-r.cost*.3);
+  if(c.result==='clash'){fall(q,dx,dy);fall(o,dx,dy);burst(o.x,o.y,1,'뒤엉켰다!',.7)}
+  else if(c.result==='counter'){knock(q,-dx,-dy,.6,true);fall(q,-dx,-dy);burst(q.x,q.y,1,'되치기!',.9)}
+  else{if(run)fall(q,dx,dy);else{q.stun=time+.9;q.bal=Math.max(0,(q.bal??1)-.35)}burst(o.x,o.y,1,`버텼다! (${c.weak} 열세)`,.4)}
+  return true}
+ shout(q,name);
+ const w={name,t0:time,dur:M_.dur,hit:M_.hit,h,x:q.x,y:q.y,done:false,checked:run,p:c.p,
+  power:r.power*(.7+.6*c.p)*(run?.7+Math.min(1,toward(q,o)/10):1)};
+ q.wr={...w,o,key:M_.a(d),att:true};o.wr={...w,o:q,key:M_.v(d)};
+ for(const p_ of[q,o]){p_.stun=time+M_.dur+.1;p_.dash=p_.wind=null;p_.chg=null;p_.kx=p_.ky=p_.vx=p_.vy=0}
+ if(holder===o){b.vx=(rnd()-.5)*5;b.vy=(rnd()-.5)*5;b.vz=2.5;holder=null;last=q}
+ return true}
+// 기술 도중 중단: 둘 다 풀려난다
+function breakGrapple(q,word){
+ const o=q.wr.o;for(const p_ of[q,o]){p_.wr=null;p_.z=0;p_.rig=null;p_.stun=time+.4}
+ burst(q.x,q.y,1,word,.5)}
+const frame=(keys_,k)=>{let i=1;while(i<keys_.length-1&&keys_[i][0]<k)i++;const a=keys_[i-1],c=keys_[i],u=unit01((k-a[0])/(c[0]-a[0]||1));return a.map((v,j)=>v+(c[j]-v)*u)};
+function wrestleStep(){
+ for(const q of players){const w=q.wr;if(!w)continue;const k=(time-w.t0)/w.dur;
+  // 제3자의 돌진·충돌에 맞으면 기술이 끊긴다
+  if(k<w.hit&&(q.fall>time||Math.hypot(q.kx??0,q.ky??0)>1.5)){breakGrapple(q,'끊겼다!');continue}
+  // 들어올리는 순간 한 번 더 버티기: 판정이 낮았고 상대 체력이 남았을수록 잘 빠져나간다
+  if(w.att&&!w.checked&&k>w.hit*.4){w.checked=true;if(rnd()<(1-w.p)*(w.o.sta??1)*.4){breakGrapple(q,'빠져나갔다!');continue}}
+  if(k>=1||time<w.t0){q.wr=null;q.z=0;q.rig=null;
+   if(!w.att){const s=RULES[w.name].back,dx=Math.cos(w.h)*s,dy=Math.sin(w.h)*s;
+    // 던져진 힘만큼 미끄러져 벽이나 다른 선수와 부딪힌다(arcade.js 충돌 처리)
+    knock(q,dx,dy,w.power);fall(q,dx,dy);q.fall=q.stun=Math.max(q.fall??0,time+.6+w.power*.6)}
+   continue}
+  const[,f,z,pitch]=frame(w.key,k);q.x=w.x+Math.cos(w.h)*f;q.y=w.y+Math.sin(w.h)*f;inside(q,.4);
+  q.z=z;q.vz=0;q.vx=q.vy=q.kx=q.ky=0;q.h=w.att?w.h:w.h+Math.PI;q.pitch=pitch;q.rig=null;
+  if(w.att&&!w.done&&k>=w.hit){w.done=true;burst(w.o.x,w.o.y,.6,'쾅!',1);shake=12+w.power*10;w.o.sta=Math.max(0,(w.o.sta??1)-w.power*.15)}
+ }
+}
+// 동작: 전신을 숙이고 젖히고, 팔다리를 기술마다 다르게
+function poseMove(q,P0){
+ const P=P0,w=q.wr,A_=q.anim;
+ if(w){const k=(time-w.t0)/w.dur,arm=(s,v)=>{P['ha'+s]=v;P['el'+s]=v.map((x,i)=>(x+P['sh'+s][i])/2)};
+  for(const s of[1,-1]){
+   if(!w.att){arm(s,[.15,s*.75,1.45+.25*Math.sin(time*18+s)]);P['ft'+s]=[.15*s*Math.sin(time*14),s*.25,.1]}
+   else if(w.name==='클로스라인')arm(s,s>0?[.15,.9,1.45]:[-.3,-.4,1]);
+   else if(w.name==='스피어')arm(s,[.8,s*.4,1.1]);
+   else if(w.name==='수플렉스')arm(s,k<.45?[.65,s*.2,1]:[.1,s*.25,2]);
+   else if(w.name==='RKO')arm(s,[.55,s*.12,k<.65?1.75:1.35]);
+   else arm(s,s>0?[.55,.1,k<.65?2:.7]:[.2,-.5,1.1])}
+  const c=Math.cos(q.pitch),n=Math.sin(q.pitch),low=Math.min(1,Math.abs(n))*(Math.abs(q.pitch)>1?.6:0);
+  for(const key in P){const[x,y,z]=P[key];if(!Array.isArray(P[key]))continue;P[key]=[x*c+(z-.9)*n,y,Math.max(.08-(q.z??0),.9-x*n+(z-.9)*c-low)]}
+  return P}
+ if(!A_||time-A_.t0>.65||time<A_.t0)return P;
+ const k=(time-A_.t0)/.65,up=Math.sin(k*Math.PI),s=A_.s,N=A_.name;
+ const lean=(x,y)=>{for(const key of['chest','head','sh1','sh-1']){P[key][0]+=x*up;P[key][1]+=y*up}};
+ if(N==='스텝 오버'||N==='시저스'){const t=k*Math.PI*(N==='시저스'?6:3);for(const n of[1,-1]){const a=t+(n>0?0:Math.PI),lift=Math.max(0,Math.sin(a));P['ft'+n]=[.3+.45*Math.cos(a)*lift,n*.2+.35*Math.sin(a*2)*lift,.1+.4*lift];P['kn'+n]=[.3*lift+.1,n*.22,.55+.2*lift]}lean(0,.25*Math.sin(t))}
+ else if(N==='마르세유 턴'||N==='360 드래그'){for(const n of[1,-1]){P['ha'+n]=[0,n*.95,1.45];P['el'+n]=[0,n*.6,1.45]}P['ft'+-s]=[-.3*up,-s*.45*up,.5*up]}
+ else if(N==='띄워 넘기기'||N==='사포'){for(const key in P)if(Array.isArray(P[key]))P[key][2]+=.55*up;P['ft'+s]=[-.6*up,s*.15,.2+1.1*up];for(const n of[1,-1])P['ha'+n]=[.1,n*.8,1.5+.5*up]}
+ else if(N==='바디 페인트'){lean(0,s*.75);P['ft'+s]=[0,s*(.25+.6*up),.1];P['ha'+-s]=[0,-s*.9,1.3]}
+ else if(N==='뒤로 당기기'||N==='크루이프 턴'){lean(-.5,0);P['ft'+s]=[.8*up-.2,-s*.25,.15+.5*up];P['ha'+-s]=[-.3,-s*.8,1.4]}
+ else{const sw=Math.sin(k*Math.PI*3);lean(.3,.45*sw);P['ha'+q.hd]=[.75,.7*sw,.45];P['el'+q.hd]=[.45,.4*sw+q.hd*.2,.9]}
+ return P}
+// 조작: F + 방향 (앞 →, 뒤 ←, 위 ↑, 아래 ↓). 방향 없이 누르면 앞
+const dirKey=()=>Math.hypot(stick.x,stick.y)>.4?(Math.abs(stick.x)>=Math.abs(stick.y)?(stick.x>0?'→':'←'):(stick.y>0?'↑':'↓')):keys.arrowup?'↑':keys.arrowdown?'↓':keys.arrowleft?'←':'→';
+skill=q=>{const name=(q.moveSet??TUNE.slots)[dirKey()],m=TUNE.moves.find(m=>m.name===name);
+ if(WRESTLE[name])return grapple(q,name);
+ if(m)perform(q,m,stick.y<0||keys.arrowdown?-q.hd:q.hd)};
+{const down=onkeydown;onkeydown=e=>{if(code(e)!=='f')return down(e);if(!e.repeat&&!paused&&!spectating){keys.f=1;skill(ctl)}}}
+// AI: 조건이 맞는 기술만, 성공 가능성을 판단해 가끔 쓴다. 판단이 낮으면 무리하게 시도
+{function botWrestle(q){const h=holder;if(!h||h.team===q.team||q.wrCd>time||rnd()>W.dt*1.2*st(q,'적극성'))return;
+ const list=Object.keys(WRESTLE).filter(n=>(q.moveSet?Object.values(q.moveSet).includes(n):WRESTLE[n].g<=(q.sm??3))&&!blocked(q,h,RULES[n])&&targetOf(q,RULES[n])===h&&(q.sta??1)>RULES[n].cost+.25*st(q,'판단'));
+ if(list.length)grapple(q,list[Math.floor(rnd()*list.length)])}}
+// 등급과 설정을 경기 선수에게 적용
+function syncMoves(){if(!C)return;for(const q of players){if(q.movePid===q.pid)continue;q.movePid=q.pid;const d=C.players?.find(x=>x.pid===q.pid);if(!d)continue;
+ q.sm=smOf(d);q.moveSet=d.moves?Object.fromEntries(Object.keys(TUNE.slots).map(k=>{const n=d.moves[k]??TUNE.slots[k];return[k,gradeOfMove(n)<=q.sm?n:'스텝 오버']})):null}}
+{function clearMoves(t){for(const q of players)Object.assign(q,{movePid:null,moveSet:null,wr:null,anim:null,wrCd:0});}
+ }
+function skillPanel(q,box){
+ box.classList.add('eq-skill');const sm=smOf(q),mine_=q.moves??TUNE.slots,all=[...TUNE.moves.map(m=>m.name),...Object.keys(WRESTLE)];
+ box.append(el(`<p>개인기 등급 <b class="stars">${'★'.repeat(sm)}${'☆'.repeat(5-sm)}</b></p>`));
+ for(const[k,label]of Object.entries(SLOT_NAME)){const l=el(`<label><span>${label}</span><select></select></label>`),s=l.lastChild;
+  for(const[title,names]of[['드리블',TUNE.moves.map(m=>m.name)],['레슬링',Object.keys(WRESTLE)]]){const gr=document.createElement('optgroup');gr.label=title;for(const n of names)if(gradeOfMove(n)<=sm)gr.append(new Option(`${n} ★${gradeOfMove(n)}`,n));if(gr.children.length)s.append(gr)}
+  s.value=gradeOfMove(mine_[k])<=sm?mine_[k]:'스텝 오버';
+  s.onchange=()=>{q.moves={...TUNE.slots,...q.moves,[k]:s.value};save();render()};box.append(l,el(`<small>${MOVE_DESC[s.value]}</small>`))}
+ box.append(el(`<details><summary>전체 개인기 ${all.length}종</summary>${all.sort((a,c)=>gradeOfMove(a)-gradeOfMove(c)).map(n=>`<p class="${gradeOfMove(n)>sm?'lock':''}">${gradeOfMove(n)>sm?'🔒 ':''}${WRESTLE[n]?'🤼 ':''}${n} ★${gradeOfMove(n)}<small>${MOVE_DESC[n]}</small></p>`).join('')}</details>`));
+}
