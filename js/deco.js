@@ -95,16 +95,13 @@ const asking=(msg,fn)=>()=>ask(msg,fn);
 const starOf=it=>it.star??1,starText=n=>`<span style="color:#ffb020">${'★'.repeat(n)}${'☆'.repeat(STAR.max-n)}</span>`;
 const eqKey=it=>it.shop!=null?'shop'+it.shop:[it.s,it.g,it.type].join()+(it.v?',v':'');
 const addDust=n=>{C.dust=(C.dust??0)+n;return n};
-// 같은 장비가 이미 최대 성급이면 지급 대신 바꿔 줄 별가루 수
-const starDust=o=>(C.inv??[]).some(i=>eqKey(i)===eqKey(o)&&starOf(i)>=STAR.max)?STAR.dust[o.g??0]:0;
 {const base=eqMod;eqMod=it=>{const m=base(it),n=starOf(it)-1;Object.keys(m).slice(0,2).forEach(k=>m[k]+=n);return m}}
 function starButtons(it){
  const lv=starOf(it);if(lv>=STAR.max)return[];
  const need=STAR.need[lv-1],mats_=C.inv.filter(i=>i!==it&&i.uid!==it.uid&&eqKey(i)===eqKey(it)&&!owner_(i)).sort((a,b)=>starOf(a)-starOf(b)||(a.up??0)-(b.up??0));
  return[[`★ 성급 올리기 (${mats_.length}/${need})`,()=>{if(mats_.length<need)return toast('같은 장비가 부족합니다');
-  ask(`<b>${eqName(it)}</b> → ★${lv+1}<br>소모: ${mats_.slice(0,need).map(eqName).join(', ')}${lv+1>=STAR.max?'<br>남는 같은 장비는 별가루로 바뀝니다':''}`,()=>{
+  ask(`<b>${eqName(it)}</b> → ★${lv+1}<br>소모: ${mats_.slice(0,need).map(eqName).join(', ')}`,()=>{
   for(const m of mats_.slice(0,need))C.inv.splice(C.inv.indexOf(m),1);it.star=lv+1;
-  if(it.star>=STAR.max)for(const m of C.inv.filter(i=>i!==it&&eqKey(i)===eqKey(it)&&!owner_(i))){addDust(STAR.dust[m.g??0]);C.inv.splice(C.inv.indexOf(m),1)}
   save();toast(`★${it.star} 달성`)})}]]}
 // 고글·목걸이: C.star는 성급, C.dup은 모아 둔 중복분
 const decoLv=id=>C?.star?.[id]??1,canStar=it=>['goggle','neck','acc','wear'].includes(it[1]);
@@ -112,8 +109,7 @@ const decoFull=id=>{const it=decoItem(id);return!!C.deco?.includes(id)&&(!canSta
 // 지급하고 결과 문구를 돌려준다
 function decoGive(id){C.deco??=[];
  if(!C.deco.includes(id)){C.deco.push(id);return null}
- if(decoFull(id))return`별가루 +${addDust(STAR.dust[decoItem(id)[3]])}`;
- (C.dup??={})[id]=(C.dup[id]??0)+1;return`성급 재료 ${C.dup[id]}개`}
+ (C.dup??={})[id]=(C.dup[id]??0)+1;return`보유 ×${1+C.dup[id]}`}
 function decoStarUp(id){const lv=decoLv(id),need=STAR.need[lv-1];
  if((C.dup?.[id]??0)<need)return toast('같은 상품이 부족합니다');
  ask(`${decoItem(id)[2]} → ★${lv+1}<br>중복분 ${need}개를 사용합니다`,()=>{C.dup[id]-=need;(C.star??={})[id]=lv+1;save();toast(`★${lv+1} 달성`)})}
@@ -152,7 +148,9 @@ function decoInit(){if(!C)return;let n=0;const basic=Object.keys(HAIR).filter(k=
  if(n){C.deco??=[];save()}}
 // 능력치: 장비 보너스에 꾸미기를 더한다
 {const base=bonus;bonus=q=>{const r=base(q);for(const id of[q.look?.hair,q.deco?.goggle,q.deco?.neck,q.deco?.acc,q.deco?.wear]){const it=decoItem(id);if(it)for(const[n,v]of Object.entries(decoStat(it)))r.b[n]=(r.b[n]??0)+v}return r}}
-withGear=fn=>{const keep=squad(C.my).filter(q=>(q.eq||q.deco)&&(C.mode==='manager'||q.pid===C.me)).map(q=>[q,q.stat]);for(const[q]of keep)q.stat=boosted(q);try{return fn()}finally{for(const[q,s]of keep)q.stat=s}};
+withGear=fn=>{const keep=squad(C.my).filter(q=>(q.eq||q.deco)&&(C.mode==='manager'||q.pid===C.me)).map(q=>[q,q.stat]);for(const[q]of keep)q.stat=boosted(q);
+ if(homeStadiumLv()>=10)for(const q of squad(C.my)){if(!keep.some(k=>k[0]===q))keep.push([q,q.stat]);q.stat=Object.fromEntries(Object.entries(q.stat).map(([n,v])=>[n,Math.min(110,v+3)]))}
+ gearOn=true;try{return fn()}finally{gearOn=false;for(const[q,s]of keep)q.stat=s}};
 function decoWear(q,id){const[,kind,,,col]=decoItem(id);q.look??={};
  if(kind==='hair')q.look.hair=id;else if(kind==='dye')q.look.haircolorId='dye'+col;else q.deco[kind]=q.deco[kind]===id?null:id;save()}
 // 썸네일: 캐릭터에 해당 상품만 입혀 머리(목걸이는 목)를 확대해 그린다. [배율, 중심 높이]
@@ -210,8 +208,8 @@ SHOP['로테이션']=()=>{
   C.rot.gear=[...[...fixed].map(i=>({s:EQ.shop[i][0],g:0,shop:i})),...Array.from({length:DECO.show.rareGear}).map(()=>{let r=Math.random()*100,g=0;while(g<4&&(r-=EQ.grade[g][2])>=0)g++;return{s:slot[Math.random()*slot.length|0],g,type:Object.keys(TYPES)[Math.random()*3|0],v:Math.random()<.5?1:0}})];save()}
  const c=card('로테이션 상점',`<p>${DECO.every-C.round%DECO.every}경기 뒤 상품이 바뀝니다</p>`),box=el('<div class="sp-grid"></div>');c.append(box);main.append(c);
  const add=(id,html,cost,have,buy)=>{const sold=have||C.rot.sold.includes(id);box.append(B(`${html}<em class="sp-price">${sold?'보유':'◆ '+cost}</em>`,()=>{if(!sold)ask(`${html}<br>구매 ◆ ${cost}`,()=>{if(!spend(cost))return;C.rot.sold.push(id);buy();save();toast('구매했습니다')})},sold||money()<cost?'sp-item poor':'sp-item'))};
- for(const id of C.rot.deco){const it=decoItem(id);add(id,decoChip(it),price(DECO.price[it[3]]),decoFull(id),()=>decoGive(id))}
- C.rot.gear.forEach((o,i)=>add('gear'+i,`${card_(o)}<small>${EQ.grade[o.g][0]} · ${Object.entries(eqMod(o)).map(([n,v])=>n+' +'+v).join(' · ')}</small>`,price(o.shop!=null?EQ.shop[o.shop][2]:DECO.price[o.g]+200),starDust(o)>0,()=>gain({...o})))};
+ for(const id of C.rot.deco){const it=decoItem(id);add(id,decoChip(it),price(DECO.price[it[3]]),false,()=>decoGive(id))}
+ C.rot.gear.forEach((o,i)=>add('gear'+i,`${card_(o)}<small>${EQ.grade[o.g][0]} · ${Object.entries(eqMod(o)).map(([n,v])=>n+' +'+v).join(' · ')}</small>`,price(o.shop!=null?EQ.shop[o.shop][2]:DECO.price[o.g]+200),false,()=>gain({...o})))};
 // 상점 탭: 로테이션, 뽑기
 {const rotation=SHOP['로테이션'],gacha=SHOP['뽑기'];for(const k of Object.keys(SHOP))delete SHOP[k];
  Object.assign(SHOP,{'로테이션':rotation,'뽑기':()=>{gacha();decoGacha()},'별가루 상점':dustCard})}
@@ -265,9 +263,13 @@ render();
 // ===== tourney =====
 // 국제 대회. TOURNEYS에 항목을 더 쓰면 개최·대진·화면에 자동 적용됩니다
 // every: 몇 시즌마다, teams(top): 참가 8팀 [{name,power,mine}], prize: 우승 상금, ui: [배경, 글자, 강조]
+// 챔피언스리그는 내 리그가 속한 대륙에서 열린다
+const REGIONS=[['아시아',['kr','cn','jp','au','sa']],['유럽',['en','es','de','it','nl','pt','tr']],['아메리카',['us','br']]];
+const myRegion=()=>REGIONS.find(r=>r[1].includes(C?.league))??REGIONS[0];
 const TOURNEYS={
- cl:{name:'챔피언스리그',every:1,prize:5000,ui:['radial-gradient(circle at 50% -20%,#2b3fa8,#050a24 70%)','#eef1ff','#aebcff'],
-  teams:top=>[...top.slice(0,3),...Object.entries(LEAGUES).filter(([k])=>k!==C.league).sort((a,b)=>b[1].ovr+lrnd()*10-a[1].ovr-lrnd()*10).slice(0,5).map(([,l])=>({name:l.clubs[rint(0,2)],power:l.ovr+rint(-2,4)}))]},
+ cl:{get name(){return myRegion()[0]+' 챔피언스리그'},every:1,prize:5000,ui:['radial-gradient(circle at 50% -20%,#2b3fa8,#050a24 70%)','#eef1ff','#aebcff'],
+  teams:top=>{const others=myRegion()[1].filter(k=>k!==C.league).map(k=>[lrnd(),LEAGUES[k]]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+   return[...top.slice(0,3),...Array.from({length:5},(_,i)=>{const l=others[i%others.length];return{name:l.clubs[i/others.length|0],power:l.ovr+rint(-2,4)}})]}},
  wc:{name:'월드컵',every:4,prize:3000,ui:['repeating-linear-gradient(115deg,#0b5d3b 0 48px,#0a5435 48px 96px)','#fffbe8','#ffd24a'],
   teams:()=>[...Object.entries(LEAGUES).sort((a,b)=>(b[0]===C.league)-(a[0]===C.league)||b[1].ovr+lrnd()*16-a[1].ovr-lrnd()*16).slice(0,7).map(([k,l])=>({name:l.name,power:l.ovr+rint(-3,3),mine:k===C.league&&C.mode==='career'&&ovr(C.players.find(q=>q.pid===C.me))>=l.ovr-3})),{name:'아르헨티나',power:80+rint(-3,3)}]}
 };
@@ -280,15 +282,15 @@ function runTourney(id,season,top){
  const t=TOURNEYS[id];let alive=t.teams(top).map(v=>[lrnd(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);const rounds=[];
  while(alive.length>1){const games=[];for(let i=0;i<alive.length;i+=2)games.push(tourneyGame(alive[i],alive[i+1]));alive=games.map(m=>m.w);rounds.push(games.map(({w,...m})=>({...m,w:w.name})))}
  const champ=alive[0];if(champ.mine)C.clubs[C.my].money+=t.prize;
- news(`${t.name} 우승: ${champ.name}`);(C.tourneys??=[]).push({id,season,rounds,champ:champ.name,mine:!!champ.mine});(C.tShow??=[]).push(C.tourneys.length-1)}
+ news(`${t.name} 우승: ${champ.name}`);(C.tourneys??=[]).push({id,name:t.name,season,rounds,champ:champ.name,mine:!!champ.mine});(C.tShow??=[]).push(C.tourneys.length-1)}
 seasonStep('world',kept=>{if(kept.title)C.won=[...new Set([...(C.won??[]),C.league])];for(const[id,t]of Object.entries(TOURNEYS))if(kept.season%t.every===0)runTourney(id,kept.season,kept.top);abroadOffers()},
- ()=>(logLeague(),{season:C.season,title:standings()[0].id===C.my,top:standings().map(r=>({name:C.clubs[r.id].name,mine:r.id===C.my,power:Math.round(lineup(r.id).field.reduce((s,q)=>s+ovr(q),0)/4)}))}));
+ ()=>(logLeague(),{season:C.season,title:standings()[0].id===C.my,top:standings().map(r=>({name:C.clubs[r.id].name,mine:r.id===C.my,power:Math.round(lineup(r.id).field.reduce((s,q)=>s+tovr(q),0)/4)}))}));
 function showTourney(){
  if(!C?.tShow?.length||document.querySelector('.tourney'))return;
  const r=C.tourneys[C.tShow[0]],t=TOURNEYS[r.id],box=document.createElement('div');box.className='tourney '+r.id;
  ['bg','ink','hi'].forEach((k,i)=>box.style.setProperty('--t-'+k,t.ui[i]));
  const team=(m,n,s,p)=>`<p class="${m.w===n?'win':''}"><span>${esc(n)}</span><b>${s}${p!=null?` (${p})`:''}</b></p>`;
- box.innerHTML=`<h2>${r.season}시즌 ${t.name}</h2>`+r.rounds.map((g,i)=>`<h4>${['8강','4강','결승'][i]}</h4>`+g.map(m=>`<section class="${m.mine?'mine':''}">${team(m,m.h,m.x,m.pk?.[0])}${team(m,m.a,m.y,m.pk?.[1])}</section>`).join('')).join('')+`<h3>🏆 ${esc(r.champ)}${r.mine?' (우리 팀 우승)':''}</h3><button>확인</button>`;
+ box.innerHTML=`<h2>${r.season}시즌 ${r.name??t.name}</h2>`+r.rounds.map((g,i)=>`<h4>${['8강','4강','결승'][i]}</h4>`+g.map(m=>`<section class="${m.mine?'mine':''}">${team(m,m.h,m.x,m.pk?.[0])}${team(m,m.a,m.y,m.pk?.[1])}</section>`).join('')).join('')+`<h3>🏆 ${esc(r.champ)}${r.mine?' (우리 팀 우승)':''}</h3><button>확인</button>`;
  box.querySelector('button').onclick=()=>{if(!C?.tShow)return box.remove();C.tShow.shift();save();box.remove();showTourney();homeExtras()};
  document.body.append(box)}
 ;
@@ -336,7 +338,7 @@ function moveLeague({id,club}){
  C.visited=[...new Set([...(C.visited??[C.league]),C.league,id])];C.league=id;
  for(const p of C.players)if(p.pid!==C.me){Object.assign(p,nameFor(id));const n=natFace(p);if(p.face)p.face={...p.face,skin:n.skin,hair:n.hair}}
  C.clubs.forEach((c,i)=>{c.name=names[i];c.rival={}});
- C.my=q.club=club;q.years=2;C.offers=[];levelAI();q.wage=wageAsk(q,club);C.schedule=makeSchedule();
+ C.my=club;if(q){q.club=club;q.years=2}C.offers=[];levelAI(true);if(q)q.wage=wageAsk(q,club);C.schedule=makeSchedule();
  news(`✈ ${names[club]} 이적`)}
 function showAbroad(){
  if(!C?.abroad?.length||document.querySelector('.tourney'))return;
@@ -599,3 +601,5 @@ const page=['도전과제','ach'],more=MVIEW.more;GROUPS[4][2].push(page);
 MVIEW.more=()=>{more();const b=B('',()=>goPage(page),'fl-link');b.innerHTML='<i>🏅</i><span><b>도전과제</b><small>달성 현황과 진행도를 확인합니다</small></span>';main.querySelector('.fl-more').append(b)};
 render();
 })();
+// 전술 장비: 저장된 상점 번호가 밀리지 않게 맨 끝에 추가
+EQ.shop.push(['head','와이드뷰 헤드기어',600,'#0f5c6e'],['top','라인 리더 숄더 가드',650,'#5a2d82'],['bottom','포지셔닝 니 가드',550,'#14532d'],['claw','플레이메이커 건틀릿',650,'#1e40af'],['claw','골 헌터 건틀릿',700,'#991b1b'],['shoe','공간 침투 부츠',700,'#f5b301'],['shoe','커버 수비 부츠',600,'#334155']);

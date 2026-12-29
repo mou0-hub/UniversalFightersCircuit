@@ -5,10 +5,9 @@ const FM={
  // +1~+10 단계: [성공률%, 비용, 파편, 코어, 실패 시 하락]
  forge:[[95,100,2,0,0],[90,150,3,0,0],[80,220,4,0,0],[70,300,5,1,0],[60,400,6,1,0],[50,550,8,2,1],[40,750,10,2,1],[30,1000,12,3,1],[20,1400,15,4,1],[12,2000,20,5,1]],
  // 개인 훈련: stats 오르는 능력치, load 주당 체력 소모
- train:{휴식:{stats:[],load:-8},공격:{stats:['슛파워','골결정력','중거리슛','커브'],load:4},패스:{stats:['짧은패스','긴패스','판단','터치'],load:3},
-  피지컬:{stats:['속도','가속도','민첩','밸런스','몸싸움','지구력'],load:6},수비:{stats:['태클','슬라이딩','블로킹','적극성','반응속도'],load:4}}
+ train:{휴식:{stats:[],load:-8},공격:{stats:['슛파워','골결정력','중거리슛','커브','위치선정'],load:4},패스:{stats:['짧은패스','긴패스','판단','터치','시야'],load:3},
+  피지컬:{stats:['속도','가속도','민첩','밸런스','몸싸움','지구력'],load:6},수비:{stats:['태클','슬라이딩','블로킹','적극성','반응속도','위치선정'],load:4}}
 };
-CD.facility.push({id:'academy',name:'유스 아카데미',desc:'유망주의 수준과 인원 증가',max:5,cost:1400,week:()=>{}});
 const mgr=c=>c.C.mode==='manager';
 CD.events.push(
  {id:'sponsor',text:'지역 기업의 후원 제안',when:mgr,pick:[['받는다',{money:700,morale:-2}],['팬 행사로 대신',{fans:300}]]},
@@ -25,8 +24,8 @@ const mats=()=>C.mat??={shard:10,core:1,star:0};
 const academy=()=>C.fac?.academy??0;
 function intake(){
  C.youth??=[];
- for(let i=C.youth.length;i<3+academy();i++){
-  const q=makePlayer(null,{level:40+academy()*3+rint(0,6),age:rint(15,17),gk:lrnd()<.12});
+ for(let i=C.youth.length;i<3+(academy()>>1);i++){
+  const q=makePlayer(null,{level:40+academy()*2+rint(0,6),age:rint(15,17),gk:lrnd()<.12});
   C.players.splice(C.players.indexOf(q),1);q.pot=lim(q.pot+rint(0,8+academy()*2));C.youth.push(q)}}
 // 나이가 어리고 잠재력 여유와 체력이 있을수록 잘 오른다
 function grow(q,stats,boost){
@@ -34,8 +33,8 @@ function grow(q,stats,boost){
  const p=(q.pot-ovr(q))/40*(q.age<22?1.4:q.age<28?1:.4)*(q.fit??100)/100*boost;
  if(lrnd()<p){const n=one(stats);q.stat[n]=lim(q.stat[n]+1);q.up=(q.up??0)+1}}
 weekStep('fm',()=>{intake();
- for(const q of squad(C.my)){const t=FM.train[q.plan??'휴식']??FM.train.휴식;q.fit=lim(q.fit-t.load,30,100);grow(q,t.stats,.8+(C.fac?.training??0)*.1)}
- for(const q of C.youth)grow(q,Object.keys(q.stat),1+academy()*.15);
+ for(const q of squad(C.my)){const t=FM.train[q.plan??'휴식']??FM.train.휴식;q.fit=lim(q.fit-t.load,30,100);grow(q,t.stats,(.8+facLv('training')*.06)*youthBoost(q))}
+ for(const q of C.youth)grow(q,Object.keys(q.stat),1+academy()*.12);
  const g=C.schedule[C.round].find(m=>m.h===C.my||m.a===C.my),s=g?.score,win=s&&(g.h===C.my?s[0]>s[1]:s[1]>s[0]),m=mats();
  const shard=rint(2,4)+(win?3:0);m.shard+=shard;if(lrnd()<(win?.45:.2))m.core++;if(win&&lrnd()<.15)m.star++});
 seasonStep('fm',kept=>{
@@ -76,7 +75,7 @@ function forgeView(){
 // ── 육성 화면
 const bar=(t,v,max=99)=>`<div class="fm-bar"><i style="width:${Math.min(100,v/max*100)}%"></i><b>${t} ${Math.round(v)}</b></div>`;
 const GROW={
- 훈련(){for(const q of squad(C.my)){const c=card(`${esc(q.name)} · ${ovr(q)}`,`<p>${q.age}세 · 잠재 ${q.pot} · 훈련 성장 +${q.up??0}${q.age>=33?' · 은퇴 임박':''}</p>${bar('체력',q.fit,100)}`),r=el('<div class="fm-chips"></div>');
+ 훈련(){for(const q of squad(C.my)){const c=card(`${esc(q.name)} · ${tovr(q)}`,`<p>${q.age}세 · 잠재 ${q.pot} · 훈련 성장 +${q.up??0}${q.age>=33?' · 은퇴 임박':''}</p>${bar('체력',q.fit,100)}`),r=el('<div class="fm-chips"></div>');
    for(const n in FM.train)r.append(B(n,()=>{q.plan=n;save()},(q.plan??'휴식')===n?'on':''));c.append(r)}},
  유스(){intake();save();card('유스 아카데미',`<p>${academy()}단계. 19세를 넘기면 팀을 떠납니다</p>`);
   for(const q of C.youth){const c=card(`${esc(q.name)} <em>${ovr(q)}</em>`,`<p>${q.age}세 · ${q.gk?'키퍼':q.tend} · 잠재 ${q.pot}</p>${bar('성장',ovr(q),q.pot)}`);
@@ -107,11 +106,11 @@ const DAYS=['월','화','수','목','금'];
 // 훈련 추가: 항목을 넣으면 자동 적용. load 피로(음수는 회복)
 const LESSON={
  '휴식':{icon:'🛌',load:-4,stats:[]},
- '슛 연습':{icon:'🎯',load:3,stats:['슛파워','골결정력','중거리슛','커브']},
- '패스 게임':{icon:'🔁',load:2,stats:['짧은패스','긴패스','판단','터치']},
+ '슛 연습':{icon:'🎯',load:3,stats:['슛파워','골결정력','중거리슛','커브','위치선정']},
+ '패스 게임':{icon:'🔁',load:2,stats:['짧은패스','긴패스','판단','터치','시야']},
  '스프린트':{icon:'⚡',load:4,stats:['속도','가속도','민첩']},
  '웨이트':{icon:'🏋️',load:4,stats:['몸싸움','밸런스','지구력']},
- '수비 전술':{icon:'🛡️',load:3,stats:['태클','슬라이딩','블로킹','적극성','반응속도']}
+ '수비 전술':{icon:'🛡️',load:3,stats:['태클','슬라이딩','블로킹','적극성','반응속도','위치선정']}
 };
 // 특성: lesson 훈련을 n번 성공하면 획득
 const TRAIT=[['감아차기 장인','슛 연습',20,'커브'],['조율사','패스 게임',20,'판단'],['번개발','스프린트',20,'가속도'],['철벽 체구','웨이트',20,'몸싸움'],['읽는 수비','수비 전술',20,'반응속도']];
@@ -140,8 +139,8 @@ function homePrep(){if(!C.prep)return;
 let trainPid=null,brush='슛 연습';
 GROW.훈련=()=>{
  const list=squad(C.my),q=list.find(x=>x.pid===trainPid)??list[0],days=weekPlan(q);
- const who=el('<div class="fm-row"></div>');for(const x of list)who.append(B(`<b>${esc(x.name)}</b><small><em>${ovr(x)}</em> · 체력 ${Math.round(x.fit)}${x.hurt?' 🚑':''}${x.point?' ⭐':''}</small>`,()=>trainPid=x.pid,x===q?'on':''));main.append(who);
- const c=card(`${esc(q.name)} 주간 일정`,`<p>${q.age}세 · ${q.tend} · 종합 <em>${ovr(q)}</em> / 잠재 ${q.pot}${q.hurt?` · 부상 ${q.hurt}주`:''}</p>${bar('체력',q.fit,100)}`),wk=el('<div class="fm-week"></div>');
+ const who=el('<div class="fm-row"></div>');for(const x of list)who.append(B(`<b>${esc(x.name)}</b><small><em>${tovr(x)}</em> · 체력 ${Math.round(x.fit)}${x.hurt?' 🚑':''}${x.point?' ⭐':''}</small>`,()=>trainPid=x.pid,x===q?'on':''));main.append(who);
+ const c=card(`${esc(q.name)} 주간 일정`,`<p>${q.age}세 · ${q.tend} · 종합 <em>${tovr(q)}</em> / 잠재 ${q.pot}${q.hurt?` · 부상 ${q.hurt}주`:''}</p>${bar('체력',q.fit,100)}`),wk=el('<div class="fm-week"></div>');
  // 남은 요일을 팀 훈련으로 가정해 체력을 이어서 계산 (개인 지도를 하면 더 지칩니다)
  let fit=q.fit;const from=C.week?.day??0,risky=days.map((n,i)=>{if(i<from||q.hurt)return false;fit=dtFit(fit,LESSON[n],1);return dtRisk(q,LESSON[n],fit)});
  days.forEach((n,i)=>wk.append(B(`<small>${DAYS[i]}</small><i>${LESSON[n].icon}</i><b>${n}</b><em>${q.log?.[i]??''}</em>${risky[i]?'<small class="risk">⚠위험</small>':''}`,()=>{days[i]=brush;save()})));c.append(wk);
@@ -161,7 +160,8 @@ GROW.강화=()=>{
   c.append(B(guardOn?'🛡 보호석 사용':'보호석 미사용',()=>guardOn=!guardOn,guardOn?'on':''),B(`+${lv+1} 강화`,()=>forge(it,guardOn&&step[4]),'hot'))}
  for(const[t,fn]of starButtons(it))c.append(B(t,fn));
  const list=card('보유 장비'),grid=el('<div class="fm-items"></div>');list.append(grid);
- for(const x of inv)grid.append(B(`<img src="${iconOf(x)}" alt=""><b>+${x.up??0} ★${x.star??1}</b><small>${EQ.slots[x.s][1]}<br>${owner_(x)?esc(owner_(x).name):'미착용'}</small>`,()=>pickUid=x.uid,x===it?'on':''))};
+ const groups=stacks(inv),sel=groups.find(([x])=>x===it);if(!sel){const g=groups.find(([x])=>!owner_(x)&&!owner_(it)&&idOf(x)===idOf(it)&&(x.up??0)===(it.up??0)&&(x.star??1)===(it.star??1)&&(x.fail??0)===(it.fail??0));if(g)g[0]=it}
+ for(const[x,cnt]of groups){const b=B(`<img src="${iconOf(x)}" alt=""><b>+${x.up??0} ★${x.star??1}</b><small>${EQ.slots[x.s][1]}<br>${owner_(x)?esc(owner_(x).name):'미착용'}</small>${cnt>1?`<em class="cnt">×${cnt}</em>`:''}`,()=>pickUid=x.uid,x===it?'on':'');b.dataset.uid=x.uid;grid.append(b)}};
 // ── 캘린더: 3월 첫 주부터 라운드마다 1주
 const dayOf=r=>{const d=new Date(2027,2,6+r*7);return`${d.getMonth()+1}월 ${d.getDate()}일`};
 const myGame=r=>C.schedule[r].find(m=>m.h===C.my||m.a===C.my);
@@ -173,9 +173,9 @@ const calBase=()=>{
   card(`${C.season}시즌 · 오늘 ${dayOf(C.round)}`,`<p>${transferOpen()?'🟢 이적시장 열림':next!=null?`🔒 이적시장: ${dayOf(next)} 개장 (${next-C.round}주 뒤)`:'🔒 이적시장: 다음 시즌 개막 때'}</p>`);
   const c=card('전체 일정');C.schedule.forEach((_,r)=>{const m=myGame(r),home=m.h===C.my,s=m.score,d=s?(home?s[0]-s[1]:s[1]-s[0]):null;
    c.append(el(`<div class="fm-fix${r===C.round?' now':''}"><time>${dayOf(r)}<small>${r+1}R</small></time><b>${home?'홈':'원정'} · ${nm(home?m.a:m.h)}<small>${[CD.cup.rounds[r]&&'🏆 컵 '+CD.cup.rounds[r],isWindow(r)&&'💱 이적시장'].filter(Boolean).join(' · ')}</small></b><span class="${d==null?'':d>0?'w':d<0?'l':'d'}">${s?`${home?s[0]:s[1]}:${home?s[1]:s[0]} ${d>0?'승':d<0?'패':'무'}`:r===C.round?'다음':'예정'}</span></div>`))})}
- else if(fmTab.cal===1){const m=myGame(C.round),id=m.h===C.my?m.a:m.h,t=standings(),i=t.findIndex(x=>x.id===id),r=t[i],foe=squad(id).sort((a,b)=>ovr(b)-ovr(a)),avg=l=>Math.round(l.reduce((s,q)=>s+ovr(q),0)/(l.length||1));
+ else if(fmTab.cal===1){const m=myGame(C.round),id=m.h===C.my?m.a:m.h,t=standings(),i=t.findIndex(x=>x.id===id),r=t[i],foe=squad(id).sort((a,b)=>tovr(b)-tovr(a)),avg=l=>Math.round(l.reduce((s,q)=>s+tovr(q),0)/(l.length||1));
   card(`${dayOf(C.round)} ${m.h===C.my?'홈':'원정'} vs ${nm(id)}`,`<p>${i+1}위 · ${r.w}승 ${r.d}무 ${r.l}패 · 득실 ${r.gf}:${r.ga}</p>${bar('우리 전력',avg(squad(C.my)))}${bar('상대 전력',avg(foe))}`);
-  card('경계 선수',foe.slice(0,3).map(q=>`<p><b>${esc(q.name)}</b> ${ovr(q)} · ${q.gk?'키퍼':q.tend} · ${q.goals}골</p>`).join(''))}
+  card('경계 선수',foe.slice(0,3).map(q=>`<p><b>${esc(q.name)}</b> ${tovr(q)} · ${q.gk?'키퍼':q.tend} · ${q.goals}골</p>`).join(''))}
  else{const rank=standings().findIndex(x=>x.id===C.my)+1;card('구단주 목표',`<p>리그 4위 이내. 현재 ${rank}위</p><p>달성하면 지원금 1500, 실패하면 팬 500 감소</p>`)}
  fmTabs('cal',names)};
 seasonStep('fm-plan',kept=>{
@@ -193,18 +193,18 @@ const moodOf=v=>v>=80?'😄 좋음':v>=55?'🙂 보통':'😟 불만';
 const badge=q=>{const[,n,col]=condOf(q);return`<span class="fm-badge" style="background:${col}">${n}</span>`};
 function statusPop(q){
  const m=el('<div class="sheet"><section></section></div>'),s=m.firstChild,back=C.round+(q.hurt??0),n=r=>(q.log??[]).filter(x=>x===r).length;
- s.innerHTML=`<h3>${esc(q.name)} <em>${ovr(q)}</em> ${badge(q)}</h3><p class="sq-role">포지션 <b>${roleOf(q)[0]}</b> · 성향 <b>${q.tend}</b></p><p>${q.age}세 · ${q.ht}cm ${q.wt}kg</p>
+ s.innerHTML=`<h3>${esc(q.name)} <em>${tovr(q)}</em> ${badge(q)}</h3><p class="sq-role">포지션 <b>${roleOf(q)[0]}</b> · 성향 <b>${q.tend}</b></p><p>${q.age}세 · ${q.ht}cm ${q.wt}kg</p>
  ${q.hurt?`<div class="fm-injury"><b>🚑 부상: ${q.hurt}주 남음</b><br>${back<C.schedule.length?`${dayOf(back)}쯤 복귀 예정`:'다음 시즌 복귀 예정'} · 회복 중에는 훈련 불가</div>`:''}
  ${bar('체력',q.fit,100)}${bar('사기',q.morale??70,100)}<p>${moodOf(q.morale??70)} · 시즌 ${q.apps}경기 ${q.goals}골</p><p>주급 ${q.wage} · 계약 ${q.years}년 · 잠재 ${q.pot}</p>
  <p>지난 훈련: ${q.log?.length?`대성공 ${n('대')} · 성공 ${n('성')} · 실패 ${n('실')}`:'없음'}</p><p>특성: ${q.traits?.join(', ')||'없음'}</p>
- ${legend()}<div class="fm-stats">${Object.keys(stat).map(k=>`<span>${k}<i>${q.delta?.[k]?'▲'+q.delta[k]:''}</i><b>${q.stat[k]??70}</b></span>`).join('')}</div>`;
+ ${legend()}<div class="fm-stats">${Object.keys(stat).map(k=>`<span>${k}<i>${q.delta?.[k]?'▲'+q.delta[k]:''}</i><b>${gstat(q)[k]??70}${gstat(q)[k]>(q.stat[k]??70)?`<small>+${gstat(q)[k]-(q.stat[k]??70)}</small>`:''}</b></span>`).join('')}</div>`;
  const btn=(t,fn,cls='')=>{const b=el(`<button class="${cls}">${t}</button>`);b.onclick=()=>{m.remove();fn();render()};s.append(b)};
  btn('훈련 일정',()=>{trainPid=q.pid;mtab='mgrow';fmTab.mgrow=0});btn('계약 · 이적 관리',()=>setTimeout(()=>detail(q)));btn('닫기',()=>{},'hot');root.append(m)}
 function statusView(){
- const xi=slots(lineup(C.my)),gk=lineup(C.my).gk,starts=q=>q===gk||xi.includes(q),list=squad(C.my).sort((a,b)=>starts(b)-starts(a)||ovr(b)-ovr(a));
+ const xi=slots(lineup(C.my)),gk=lineup(C.my).gk,starts=q=>q===gk||xi.includes(q),list=squad(C.my).sort((a,b)=>starts(b)-starts(a)||tovr(b)-tovr(a));
  main.append(el(`<div class="fm-sum"><span>평균 체력 <b>${Math.round(list.reduce((a,q)=>a+q.fit,0)/list.length)}</b></span><span>부상 <b>${list.filter(q=>q.hurt).length}</b></span><span>지침 <b>${list.filter(q=>!q.hurt&&q.fit<55).length}</b></span></div>`));
  const g=el('<div class="fm-squad"></div>');main.append(g);
- for(const q of list)g.append(B(`${q.hurt?`<span class="fm-flag">🚑 ${q.hurt}주</span>`:''}<b>${esc(q.name)} <em>${ovr(q)}</em></b><small>${roleOf(q)[0]} · ${q.tend} · ${q.age}세</small>${bar('체력',q.fit,100)}<span>${badge(q)} ${moodOf(q.morale??70)}</span>`,()=>statusPop(q),q.hurt?'hurt':''))}
+ for(const q of list)g.append(B(`${q.hurt?`<span class="fm-flag">🚑 ${q.hurt}주</span>`:''}<b>${esc(q.name)} <em>${tovr(q)}</em></b><small>${roleOf(q)[0]} · ${q.tend} · ${q.age}세</small>${bar('체력',q.fit,100)}<span>${badge(q)} ${moodOf(q.morale??70)}</span>`,()=>statusPop(q),q.hurt?'hurt':''))}
 function squadTabs(){
  const t=fmTab.msquad??=0;
  const bats=[...main.querySelectorAll(':scope>section')].find(s=>s.querySelector('h3')?.textContent==='채 장착');
@@ -237,21 +237,21 @@ const dtRisk=(q,l,fit)=>l.stats.length>0&&fit<80&&squad(q.club).filter(x=>x.hurt
 function dtTrain(q,name,factor,load){
  const l=LESSON[name]??LESSON.휴식,d=dtBefore(q);
  if(d.hurt||q.hurt>0)return{res:'부상',gain:[]};
- q.fit=dtFit(q.fit,l,load);
+ q.fit=dtFit(q.fit,l,load*(l.load>0?1-facLv('training')*.03:1));
  if(!l.stats.length){q.log.push('휴');return{res:'휴',gain:[]}}
- if(dtRisk(q,l,q.fit)&&lrnd()<l.load*load*(100-q.fit)/14000){q.hurt=rint(1,2);q.log.push('부상');news(`${q.name} 훈련 중 부상 (${q.hurt}주)`);return{res:'부상',gain:[]}}
- const good=q.fit/100*(.5+(q.morale??70)/200),roll=lrnd(),res=roll<good*.2?'대':roll<good?'성':'실';q.log.push(res);
+ if(dtRisk(q,l,q.fit)&&lrnd()<l.load*load*(100-q.fit)/14000*(1-facLv('medical')*.06)){q.hurt=lrnd()<facLv('medical')*.08?1:rint(1,2);q.log.push('부상');news(`${q.name} 훈련 중 부상 (${q.hurt}주)`);return{res:'부상',gain:[]}}
+ const good=q.fit/100*(.5+(q.morale??70)/200)+facLv('training')*.02,roll=lrnd(),res=roll<good*.2?'대':roll<good?'성':'실';q.log.push(res);
  if(res==='실')return{res,gain:[]};
  q.done[name]=(q.done[name]??0)+1;
  const s=one(l.stats),gain=[];
- q.prog[s]=(q.prog[s]??0)+(res==='대'?2:1)*factor*Math.min(1,Math.max(0,q.pot-ovr(q))/15)*(q.age<22?.3:q.age<28?.2:.08)*(1+(C.fac?.training??0)*.1);
+ q.prog[s]=(q.prog[s]??0)+(res==='대'?2:1)*factor*Math.min(1,Math.max(0,q.pot-ovr(q))/15)*(q.age<22?.3:q.age<28?.2:.08)*(1+facLv('training')*.06)*youthBoost(q);
  while(q.prog[s]>=1){q.prog[s]--;q.stat[s]=lim(q.stat[s]+1);q.up=(q.up??0)+1;if(q.up%5===0)q.point=(q.point??0)+1;gain.push(s)}
  return{res,gain,stat:s}}
 // 하루 진행: 지도 선수 + 나머지 팀 훈련
 function dtDay(pid,name,auto){
  const w=dtWeek(),list=squad(C.my),q=list.find(x=>x.pid===pid),again=q&&w.picks.at(-1)===pid;
  let solo=null;
- if(q){if(again)q.fit=lim(q.fit-DT.repeatLoad,30,100);solo=dtTrain(q,name,DT.solo*(again?DT.repeat:1)*(auto?DT.auto:1),DT.soloLoad)}
+ if(q){if(again)q.fit=lim(q.fit-DT.repeatLoad*(facLv('training')>=10?.5:1),30,100);solo=dtTrain(q,name,DT.solo*(again?(facLv('training')>=10?(1+DT.repeat)/2:DT.repeat):1)*(auto?DT.auto:1),DT.soloLoad)}
  for(const x of list)if(x!==q)w.team+=dtTrain(x,weekPlan(x)[w.day]??'휴식',DT.team,1).gain.length;
  w.picks.push(q?pid:null);w.day++;save();
  return{q,solo,again,name}}
@@ -278,7 +278,7 @@ function openDay(){
  const rest=()=>{while(dtWeek().day<DAYS.length){const q=dtAutoPick();dtDay(q?.pid,q?weekPlan(q)[dtWeek().day]:'휴식',true)}finish()};
  const pickPlayer=()=>{const w=dtWeek();head(`${DAYS[w.day]}요일 · 누구를 지도할까요?`);
   const g=add(s,'<div class="dt-grid"></div>');
-  for(const q of squad(C.my)){const b=add(g,`<button><b>${esc(q.name)}</b> <em>${ovr(q)}</em><small>${q.age}세 · ${q.pot<=ovr(q)?'성장 완료':'잠재 '+q.pot} · 체력 ${Math.round(q.fit)}</small><small>${q.hurt?'🚑 부상':w.picks.at(-1)===q.pid?'어제 지도함 · 효과 감소':''}</small></button>`,()=>pickLesson(q));b.disabled=q.hurt>0}
+  for(const q of squad(C.my)){const b=add(g,`<button><b>${esc(q.name)}</b> <em>${tovr(q)}</em><small>${q.age}세 · ${q.pot<=tovr(q)?'성장 완료':'잠재 '+q.pot} · 체력 ${Math.round(q.fit)}</small><small>${q.hurt?'🚑 부상':w.picks.at(-1)===q.pid?'어제 지도함 · 효과 감소':''}</small></button>`,()=>pickLesson(q));b.disabled=q.hurt>0}
   add(s,'<button>남은 요일 자동 진행</button>',rest);add(s,'<button>나중에 이어서</button>',close)};
  const pickLesson=q=>{const w=dtWeek();head(`${esc(q.name)} · 훈련 선택`);
   const tired=w.picks.at(-1)===q.pid?DT.repeatLoad:0;
@@ -315,8 +315,8 @@ const wages=()=>squad(C.my).reduce((s,q)=>s+q.wage,0);
 function contracts(){
  const m=el('<div class="sheet"><section class="mx-sheet"></section></div>'),s=m.firstChild;root.append(m);
  const draw_=()=>{s.innerHTML=`<h3>계약 관리</h3><p>주급 합계 <b>${wages()}</b> · 자금 <b>${Math.round(C.clubs[C.my].money)}</b></p>`;
-  const list=squad(C.my).sort((a,b)=>a.years-b.years||ovr(b)-ovr(a));
-  for(const q of list){const w=wageAsk(q,C.my),row=el(`<div class="mx-row${q.years<=1?' warn':''}"><div><b>${esc(q.name)}</b> <em>${ovr(q)}</em><small>${q.age}세 · ${q.gk?'키퍼':q.tend} · 남은 ${q.years}년 · 현재 주급 ${q.wage}</small></div></div>`);
+  const list=squad(C.my).sort((a,b)=>a.years-b.years||tovr(b)-tovr(a));
+  for(const q of list){const w=wageAsk(q,C.my),row=el(`<div class="mx-row${q.years<=1?' warn':''}"><div><b>${esc(q.name)}</b> <em>${tovr(q)}</em><small>${q.age}세 · ${q.gk?'키퍼':q.tend} · 남은 ${q.years}년 · 현재 주급 ${q.wage}</small></div></div>`);
    const b=el(`<button class="${q.years<=1?'hot':''}">2년 재계약<small>주급 ${w}</small></button>`);b.onclick=()=>{renew(q.pid,w);save();draw_()};row.append(b);s.append(row)}
   const foot=el('<div class="mx-foot"></div>');
   if(expiring().length){const all=el(`<button class="hot">만료 예정 ${expiring().length}명 모두 재계약</button>`);all.onclick=()=>{for(const q of expiring())renew(q.pid,wageAsk(q,C.my));save();draw_()};foot.append(all)}
@@ -390,6 +390,7 @@ const head=()=>{const s=C.stove,list=squad(C.my);return el(`<div class="st-head"
 const btn_=(t,fn,cls='')=>{const b=el(`<button class="${cls}">${t}</button>`);b.onclick=fn;return b};
 function stoveHome(){
  const s=C.stove,r=s.report;main.innerHTML='';main.classList.remove('mx-home');main.classList.add('st-main');main.append(head());
+  if(s.step===0&&!s.moved)main.append(btn_('🧳 거취 결정: 남거나 다른 팀으로',()=>modal('<h3>프리시즌 거취</h3><p>팀을 옮기면 시설과 유스는 새로 시작합니다. 장비·별가루·기록은 유지됩니다.</p>',[['현재 팀에 남기',()=>{}],...jobOffers()]),'hot'));
  const body=el('<div class="st-body"></div>'),foot=el('<div class="st-foot"></div>');main.append(body,foot);
  const box=(t,h)=>body.appendChild(el(`<section><h3>${t}</h3>${h}</section>`));
  const rows=(a,f)=>a.length?a.map(f).join(''):'<p>없음</p>';
@@ -400,20 +401,20 @@ function stoveHome(){
   foot.append(btn_(`재계약 시작 (만료 ${pending().length}명)`,nextStep,'hot'))}
  else if(s.step===1){
   const list=pending(),wrap_=box(`만료 선수 ${list.length}명`,list.length?'':'<p>모든 결정을 마쳤습니다</p>');wrap_.className='st-wide';
-  for(const q of list){const d=demand(q),low=Math.ceil(d.wage*STOVE.discount),row=el(`<div class="mx-row"><div><b>${esc(q.name)}</b> <em>${ovr(q)}</em><small>${q.age}세 · ${q.gk?'키퍼':q.tend} · 지난 시즌 ${s.apps[q.pid]??0}경기</small><small>${d.why}</small></div></div>`);
+  for(const q of list){const d=demand(q),low=Math.ceil(d.wage*STOVE.discount),row=el(`<div class="mx-row"><div><b>${esc(q.name)}</b> <em>${tovr(q)}</em><small>${q.age}세 · ${q.gk?'키퍼':q.tend} · 지난 시즌 ${s.apps[q.pid]??0}경기</small><small>${d.why}</small></div></div>`);
    if(!d.no){row.append(btn_(`요구 수락<small>주급 ${d.wage}</small>`,()=>sign(q,d.wage),'hot'),
      btn_(`낮춰 제안<small>주급 ${low}</small>`,()=>{if((q.morale??70)>=STOVE.loyal)sign(q,low);else{q.morale=lim((q.morale??70)-12,0,100);toast(`${q.name} 거절: 사기 하락`);save();render()}}))}
    row.append(btn_('보내기',()=>{q.club=null;news(`${q.name} 계약 만료로 이탈`);save();render()}));wrap_.append(row)}
   foot.append(btn_(list.length?`남은 ${list.length}명 내보내고 이적시장으로`:'이적시장으로',nextStep,list.length?'':'hot'))}
  else if(s.step===2){
   const free=squad(null).sort((a,b)=>ovr(b)-ovr(a)).slice(0,5);
-  box('자유계약 주요 선수',rows(free,q=>`<p><b>${esc(q.name)}</b> ${ovr(q)} · ${q.gk?'키퍼':q.tend} · ${q.age}세</p>`));
+  box('자유계약 주요 선수',rows(free,q=>`<p><b>${esc(q.name)}</b> ${tovr(q)} · ${q.gk?'키퍼':q.tend} · ${q.age}세</p>`));
   box('다른 구단 소식',s.log.length?rows(s.log,t=>`<p>${esc(t)}</p>`):'<p>주를 넘기면 AI 구단의 영입 소식이 나옵니다</p>');
   foot.append(btn_('선수 영입하러 가기',()=>{mtab='market';render()},'hot'),btn_(s.week<STOVE.weeks?'다음 주로':'이적시장 마감',nextStep))}
  else{
   const list=squad(C.my),gk=list.some(q=>q.gk);
   box('선수단 점검',`<p>${list.length>=8?'✔':'⚠'} 인원 ${list.length}명 (권장 8명)</p><p>${gk?'✔ 키퍼 있음':'⚠ 키퍼 없음'}</p>${list.length<CD.squad.min||!gk?'<p>부족한 자리는 18세 신인이 자동으로 채웁니다</p>':''}`);
-  box('주전 후보',rows([...list].sort((a,b)=>ovr(b)-ovr(a)).slice(0,5),q=>`<p><b>${esc(q.name)}</b> ${ovr(q)} · 계약 ${q.years}년</p>`));
+  box('주전 후보',rows([...list].sort((a,b)=>tovr(b)-tovr(a)).slice(0,5),q=>`<p><b>${esc(q.name)}</b> ${tovr(q)} · 계약 ${q.years}년</p>`));
   foot.append(btn_('영입 더 하기',()=>{mtab='market';render()}),btn_(`${C.season}시즌 시작`,nextStep,'hot'))}
 }
 renderStep('stove',()=>{main.classList.remove('st-main');if(!(appScreen==='manager'&&C?.stove))return;
@@ -467,7 +468,7 @@ function buildReport(m,mine){
   let v=6+g+r_*.4-(q.gk?score_[1-i]*.25:0)+(q.gk&&!score_[1-i]?.6:0);
   v+=e?e.ok*.08-(e.pass-e.ok)*.08+e.on*.15+e.steal*.15+e.save*.3:(ovr(q)-avg(played[i]))*.04+rint(-4,4)/10;
   const rating=Math.round(lim(v,4,10)*10)/10;q.ratings=[...(q.ratings??[]),rating].slice(-5);
-  return{name:q.name,pos:q.gk?'키퍼':q.tend,age:q.age,ht:q.ht,wt:q.wt,ovr:ovr(q),season:[q.apps??0,q.goals??0],form:q.ratings,g,rating,e}}).sort((a,z)=>z.rating-a.rating);
+  return{name:q.name,pos:q.gk?'키퍼':q.tend,age:q.age,ht:q.ht,wt:q.wt,ovr:tovr(q),season:[q.apps??0,q.goals??0],form:q.ratings,g,rating,e}}).sort((a,z)=>z.rating-a.rating);
  const t=C.tac??{};
  C.report={v:2,opp,score:score_,team,players:list(played[0],0),rivals:list(played[1],1),tac:[t.mind,t.def,t.build,t.chance].filter(Boolean),est:!(mine&&mrec),seen:false};mrec=null;
 }
@@ -500,7 +501,7 @@ render();
 // ===== calib =====
 // 관전 경기와 모의 결과의 균형값. 마지막에 불러옵니다
 // 키퍼: 다이빙 속도·길이와 닿는 범위를 줄여 골이 더 나게 한다
-Object.assign(TUNE.ai,{gDive:['민첩',3.5,5.6],gDiveLen:['블로킹',.8,1.15],kReach:['블로킹',.45,.7],kSpeed:['민첩',.2,.32]});
+Object.assign(TUNE.ai,{gDive:['민첩',3.5,5.8],gDiveLen:['블로킹',.75,1.2],kReach:['블로킹',.45,.9],kSpeed:['민첩',.34,.65],gReact:['반응속도',1.9,1.05],gStretch:['블로킹',.18,.3],kRush:['판단',.6,.4]});
 // 첫 터치: 빠른 패스도 덜 튕기게
 TUNE.fx.trap={from:8,keep:[.35,.06],side:.15};
 // 패스를 받을 선수는 공이 올 자리로 마중 나간다
@@ -510,7 +511,7 @@ TUNE.fx.trap={from:8,keep:[.35,.06],side:.15};
  if(o&&dist(o,to)<5)o.cross={x:to.x,y:to.y,until:time+1.3}}}
 // 물리 충돌 범위(키퍼 판정과 겹치던 부분)와 골대 반폭
 // react: 슛을 보고 뛰기까지의 지연 배수, diveReach: 다이빙 중 닿는 범위
-Object.assign(TUNE.gk,{react:1.5,diveReach:.22,body:0,thick:.1});W.goalW=2.7;
+Object.assign(TUNE.gk,{body:0,thick:.1});W.goalW=2.7;
 // 모의 경기 득점률 (1이면 이전과 같음)
 CD.simGoal=.72;
 ;
@@ -598,10 +599,22 @@ function modal(html,buttons){
  document.body.append(m)}
 function showAwards(){const a=C.awards?.[0];if(!a)return;
  modal(`<h3>${a.season}시즌 시상식</h3>${a.list.map(w=>`<p class="${w.mine?'mine':''}">${w.icon} ${w.name}<b>${esc(w.who)}</b><small>${esc(w.club)}${w.mine?` · 상금 +${w.prize}`:''}</small></p>`).join('')}`,[['확인',()=>{C.awardSeen=a.season;save()}]])}
+// 프리시즌 감독 제안: 리그 목표를 달성하면 상위 리그에서, 아니면 비슷하거나 낮은 리그에서 온다
+function jobOffers(){
+ const lg=LEAGUES[C.league],r=C.stove?.report,good=r&&r.rank<=r.goal;
+ const home=C.clubs.filter(c=>c.id!==C.my).sort((a,b)=>b.level-a.level).slice(0,3).map(c=>({lg:C.league,club:c.id}));
+ const away=Object.entries(LEAGUES).filter(([k,l])=>k!==C.league&&(good?l.ovr>lg.ovr:l.ovr<=lg.ovr+2)).sort((a,b)=>Math.abs(a[1].ovr-lg.ovr)-Math.abs(b[1].ovr-lg.ovr)).slice(0,3).map(([k],i)=>({lg:k,club:(C.season*3+i)%8}));
+ return[...home,...away].map(o=>[`${LEAGUES[o.lg].name} · ${o.lg===C.league?C.clubs[o.club].name:LEAGUES[o.lg].clubs[o.club]} 부임`,()=>takeJob(o)])}
+// 감독만 옮긴다. 장비·꾸미기·별가루·기록은 유지, 시설과 유스는 새 구단에서 다시 시작
+function takeJob({lg,club}){
+ for(const q of squad(C.my))delete q.eq;
+ if(lg!==C.league)moveLeague({id:lg,club});else C.my=club;
+ Object.assign(C,{lineup:null,youth:[],fac:{},trust:OWNER.start,goal:null,prep:false});C.pending=[];
+ if(C.stove){C.stove.moved=true;C.stove.apps={}}
+ news(`${C.clubs[C.my].name} 감독 부임`);mtab='mhome';save()}
+// 경질은 게임 오버: 감독 모드 저장을 지우고 첫 화면으로
 function showFired(){
- const offers=C.clubs.filter(c=>c.id!==C.my).sort((a,b)=>standings().length&&a.level-b.level).slice(0,OWNER.offers);
- modal('<h3>📰 감독 해임</h3><p>구단주의 신뢰를 잃었습니다. 다음 구단을 고르세요.</p>',
-  offers.map(c=>[`${c.name} 부임`,()=>{Object.assign(C,{my:c.id,lineup:null,youth:[],fac:{},trust:OWNER.start,goal:null,fired:false,prep:false});C.pending=[];news(`${c.name} 감독 부임`);mtab='mhome';save()}]).concat([['첫 화면',toTitle]]))}
+ modal('<h3>📰 게임 오버</h3><p>구단주의 신뢰를 잃어 해임됐습니다. 처음부터 다시 시작해야 합니다.</p>',[['초기화하고 다시 시작',()=>{try{localStorage.removeItem(MKEY)}catch{}toTitle()}]])}
 weekStep('season-loop',()=>{const g=C.schedule[C.round].find(m=>m.h===C.my||m.a===C.my),s=g.score;if(!s)return;
  const d=g.h===C.my?s[0]-s[1]:s[1]-s[0],before=trust();C.trust=lim(before+(d>0?OWNER.win:d<0?OWNER.loss:0),0,100);
  if(before>=OWNER.warn&&C.trust<OWNER.warn)news('구단주 경고: 성적이 나아지지 않으면 해임될 수 있음')});
@@ -728,12 +741,12 @@ let saveWarned=0;
 function exportSave(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C)],{type:'application/json'}));
  a.download=`jaeking-manager-${C.season}s-${C.round+1}r.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-const validSave=d=>d?.v===SAVE_VERSION&&d.mode==='manager'&&[d.clubs,d.players,d.schedule,d.table,d.news,d.pending].every(Array.isArray)&&!!d.clubs[d.my]&&d.players.every(q=>q&&typeof q.stat==='object');
+const validSave=d=>d?.v>=1&&d.v<=SAVE_VERSION&&d.mode==='manager'&&[d.clubs,d.players,d.schedule,d.table,d.news,d.pending].every(Array.isArray)&&!!d.clubs[d.my]&&d.players.every(q=>q&&typeof q.stat==='object');
 function importSave(){
  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
  i.onchange=async()=>{let d=null;try{d=JSON.parse(await i.files[0].text())}catch{}
   if(!validSave(d))return toast('감독 모드 저장 파일이 아닙니다');
-  delete d.cupLive;appScreen='manager';C=d;mtab='mhome';note='저장 파일을 불러왔습니다';save();render()};
+  delete d.cupLive;upgrade(d);appScreen='manager';C=d;mtab='mhome';note='저장 파일을 불러왔습니다';save();render()};
  i.click()}
 renderStep('backup',()=>{
  const v=main.dataset.v;

@@ -24,10 +24,10 @@ const TUNE={
  bump:{speed:3.2,impact:.09,press:.3,push:2.4,cd:.7,reach:1.2},
  fall:{bal:.3,time:1.3,getUp:.6},
  crab:{speed:.55,accel:7,power:1.7},
- nut:{push:5,burst:2.5,cd:1.2,ghost:.5,stun:.35},
  drag:{turn:5,brake:6,reach:.85,grip:14,fwdBoost:.5},
  // 드리블: 툭 치고 따라붙기. 범위는 [최소, 최대]
  drib:{
+  blade:{speed:20,range:1,cushion:.45}, // 채: 이동 속도, 뻗는 범위(사거리 배수), 받을 때 남는 속도
   near:[.68,.82],     // 터치하는 거리 (정지, 전력)
   push:[.14,.6],      // 밀어내는 거리 (정지, 전력)
   beat:[.28,.54],     // 터치 간격 초 (정지, 전력)
@@ -52,14 +52,17 @@ const TUNE={
   goalGain:['적극성',1.8,2.5],passBase:['판단',.2,.1],advance:['판단',.006,.018],dribBase:['터치',.04,.14],
   caution:['판단',.01,.09],pressPass:['판단',0,.35],temp:['판단',.5,.12],fan:['민첩',.45,.75],dribDist:['터치',2.5,5],sense:['판단',2,5],
   kickTime:['반응속도',.22,.11],holdThink:['판단',2,1.3],
-  pokeMargin:['태클',0,.45],pokeArc:['민첩',.7,1.2],pokeCd:['적극성',2.6,1.9],pokePower:['태클',.55,.8],expose:['판단',0,.85],
+  pokeArc:['민첩',.7,1.2],pokeCd:['적극성',2.6,1.9],
   double:['판단',1.6,1.1],anchor:['판단',.8,.55],follow:['판단',.3,.65],wide:['판단',.95,.7],shade:['판단',.05,.3],mark:['판단',.25,.5],goalSide:['판단',.3,1.6],
-  scan:['판단',2,3.5],space:['판단',2.5,6],arrive:['민첩',3,1.4],jog:['적극성',.55,.75],sprintAt:['판단',7,3],
+  arrive:['민첩',3,1.4],jog:['적극성',.55,.75],sprintAt:['판단',7,3],
   kThink:['판단',.9,.5],kDepth:['판단',1,2.4],kOut:['판단',.1,.22],kComing:['반응속도',8,4],kSpeed:['민첩',.45,.7],
   kReach:['블로킹',1,1.5],kHigh:['블로킹',1,1.4],kCatch:['터치',5,9],kThrow:['슛파워',.5,.7],kLoft:['판단',.15,.35]
  },
  press:{margin:.2,arc:1}
 };
+TUNE.off={aware:['vision',2,4.5],fov:['vision',1.4,2.5],blind:['vision',.2,.6],
+ lead:['through',1,4],bonus:['through',0,.25],runTime:['runner',1.4,2.6],runSpace:['runner',4,2],
+ scan:['position',2,3.5],space:['position',2.5,6],drift:['position',3,0],cover:['mark',.2,.4],markPull:['mark',.13,.03],cut:['mark',0,.3]};
 const ai=(q,k)=>{const [n,lo,hi]=TUNE.ai[k];return lo+(hi-lo)*(q.stat??stat)[n]/100};
 // 동작 수치
 Object.assign(TUNE,{
@@ -73,33 +76,57 @@ Object.assign(TUNE,{
 });
 // 시야·예측·팀 역할 판단값
 Object.assign(TUNE.ai,{
- fov:['판단',1.4,2.5],aware:['판단',2,4.5],blind:['판단',.2,.6],foresee:['판단',0,1],ahead:['판단',1,4],through:['판단',0,.25],
- runSpace:['판단',4,2],runTime:['적극성',1.4,2.6],cover:['판단',.2,.4],nutRange:['터치',1.2,2.4],bumpArm:['몸싸움',.7,1.2],bumpCd:['적극성',2.8,1.6]
+ foresee:['판단',0,1],
+ nutPush:['터치',6,4],nutFar:['가속도',10,15],nutBurst:['가속도',1.5,3.5],nutCd:['민첩',1.6,.8],nutGhost:['터치',.35,.65], // 치고 달리기: 치는 세기, 폭발력, 재사용, 다리 사이 통과 시간
+ nutRange:['터치',1.2,2.4],bumpArm:['몸싸움',.7,1.2],bumpCd:['적극성',2.8,1.6]
 });
 // 예전에 코드에 박혀 있던 판단값. 능력치 70이면 이전과 같은 값이 됩니다
 Object.assign(TUNE.ai,{
- markPull:['판단',.13,.03],zonePull:['판단',.22,.12],zoneTuck:['판단',.97,.87],freeTuck:['판단',.99,.89],zoneArea:['판단',.31,.51],
+ zonePull:['판단',.22,.12],zoneTuck:['판단',.97,.87],freeTuck:['판단',.99,.89],zoneArea:['판단',.31,.51],
  winBase:['판단',.63,.73],winStep:['판단',.08,.18],winFloor:['판단',.27,.17],
  passSpeed:['짧은패스',.76,.96],passAdd:['짧은패스',4.6,6.6],shotMinPow:['슛파워',.56,.76],
  dribRisk:['터치',.44,.24],dribPress:['밸런스',.44,.24],nutAngle:['민첩',.21,.41],
- pokeReach:['적극성',1.19,1.49],pokeBrave:['적극성',.29,.59],
  readBall:['판단',.4,1.9] // 흐르는 공을 몇 초 앞까지 읽는가
 });
-// 성향별 움직임. high 전진, come 공에 다가감, wide 벌림, run 침투, press 압박, nut 돌파, bump 몸싸움
+// 성향별 움직임의 타고난 출발점. high 전진, come 공에 다가감, wide 벌림, run 침투, press 압박, nut 돌파, bump 몸싸움
+// 실제 선수 값은 persona(q)가 스탯·체형·플레이스타일을 섞어 만듭니다
 TUNE.role={
- 스트라이커:{high:.3,come:0,wide:.7,run:1,press:.3,nut:.3,bump:0},
- 슈터:{high:.1,come:0,wide:1.3,run:.3,press:.2,nut:0,bump:0},
- 드리블러:{high:0,come:.35,wide:1,run:.4,press:.5,nut:1,bump:0},
- 커맨더:{high:-.25,come:.2,wide:.6,run:0,press:.4,nut:0,bump:0},
- 파이터:{high:-.1,come:.1,wide:.8,run:0,press:1,nut:0,bump:1},
- 허슬러:{high:-.15,come:.15,wide:1,run:.6,press:.8,nut:0,bump:.4}
+ 스트라이커:{high:.3,come:0,wide:.7,run:1,press:.3,nut:.3,bump:.1},
+ 슈터:{high:.1,come:0,wide:1.3,run:.3,press:.2,nut:.1,bump:.1},
+ 드리블러:{high:0,come:.35,wide:1,run:.4,press:.5,nut:1,bump:.1},
+ 커맨더:{high:-.25,come:.2,wide:.6,run:.2,press:.4,nut:.1,bump:.1},
+ 파이터:{high:-.1,come:.1,wide:.8,run:.2,press:1,nut:.1,bump:1},
+ 허슬러:{high:-.15,come:.15,wide:1,run:.6,press:.8,nut:.1,bump:.4}
 };
+// 선수별 가중치 = 성향 기본값 × 스탯 × 체형 × 플레이스타일. 각 보정은 ±cap 안에서만 움직인다
+TUNE.persona={cap:.25,
+ // 배수: 내 평균보다 강한 분야일수록 더 하려 한다. 이름은 TUNE.mix, 객체는 직접 비중
+ mix:{shoot:{골결정력:.5,중거리슛:.5},pass:{짧은패스:.5,긴패스:.5},drib:'dribble',run:{위치선정:.3,적극성:.3,지구력:.25,가속도:.15},
+  press:{적극성:.45,지구력:.35,판단:.2},nut:'burst',bump:{몸싸움:1},wide:{속도:1}},
+ body:{run:{wt:-.5,ht:.3},nut:{ht:-1.5},bump:{wt:.8}}, // 키비율·몸무게비율의 지수
+ // 더하기: 두 분야의 강점 차이만큼 전진(high), 공에 다가감(come)
+ add:{high:{up:'finish',down:'contain',k:.5,cap:.12},come:{up:'link',down:'runner',k:.5,cap:.12}},
+ // 플레이스타일 두 축(-1~1): risk 모험↔안정, link 연계↔개인
+ style:{caution:.3,through:.3,risk:{shoot:.1,run:.1,nut:.15},link:{pass:.15,drib:-.15,shoot:-.1,nut:-.15},come:.1}
+};
+// 압박에서 벗어나는 것의 가치
+Object.assign(TUNE.ai,{escape:['터치',.2,.6]});
+// 드리블 탈압박(방향 꺾어 제치기): [능력치 0, 능력치 1]
+TUNE.cut={push:[1,3.2],  // 가속·민첩: 치고 나가는 속도
+ time:[.35,.8],          // 가속·민첩: 전력으로 달아나는 시간(초)
+ cd:[1.8,.8],            // 민첩: 다시 꺾기까지(초)
+ carry:[.3,.18]};        // 터치: 공을 감아 옮기는 시간(초)
+// 공 없는 자리: [능력치 0, 능력치 1]
+TUNE.spot={horizon:[.8,2],  // 침투 의지: 이 시간(초)이면 늦음 감점이 절반
+ keep:[.15,.6],             // 침착함: 직전 목표를 유지하는 가산
+ memory:1.5};               // 직전 목표를 기억하는 시간(초)
 // 키퍼
 Object.assign(TUNE.ai,{gDive:['민첩',4.5,7],gDiveLen:['블로킹',1,1.5],gRest:['밸런스',.9,.4],gTrap:['터치',8,14],gParry:['블로킹',.6,.4],gClear:['슛파워',.55,.8],gLoft:['판단',.3,.6]});
 TUNE.gk={diveTime:.45,stand:.6,high:1.55,side:5};
 TUNE.level={쉬움:-18,보통:0,어려움:15};
 // 체력: 능력치 지구력(높을수록 덜 지침)
 stat.지구력=70;CURVE.지구력=[.04,.016];
+stat.위치선정=70;stat.시야=70; // 오프더볼 자리 잡기, 동료와 패스길 보기
 TUNE.sta={floor:.65,rest:.012,half:.35,aiSub:.65,subs:3};
 // 교체 선수: 한 줄 추가하면 벤치에 들어갑니다
 TUNE.bench={
@@ -117,6 +144,31 @@ TUNE.moves=[
  {name:'엘라스티코',g:5,side:1,ball:[-1,3.5,0],body:[1,1.5],feint:.6,then:[.16,1.3,6]}
 ];
 TUNE.skill={cd:.9,range:2.6,arc:1.3,loose:.5};
+// 복합 능력치: 동작마다 함께 보는 스탯과 비중(합 1). 판단과 성공률은 모두 여기를 거친다
+TUNE.mix={
+ dribble:{터치:.4,민첩:.25,밸런스:.15,판단:.1,가속도:.1}, // 개인기·드리블
+ contain:{태클:.35,반응속도:.25,판단:.2,민첩:.1,몸싸움:.1}, // 막는 수비
+ burst:{가속도:.5,민첩:.3,속도:.2}, // 개인기 뒤 치고 나가기
+ composure:{판단:.4,밸런스:.35,몸싸움:.15,터치:.1}, // 압박 속 침착함
+ short:{짧은패스:.6,판단:.2,터치:.2},
+ long:{긴패스:.6,판단:.2,슛파워:.1,터치:.1},
+ receive:{터치:.4,반응속도:.2,몸싸움:.2,민첩:.2},
+ poke:{태클:.55,반응속도:.2,판단:.15,민첩:.1}, // 짧은 태클
+ hard:{태클:.5,가속도:.2,밸런스:.15,판단:.15}, // 몸을 던지는 하드 태클
+ slide:{슬라이딩:.6,판단:.2,가속도:.1,밸런스:.1},
+ keep:{터치:.35,밸런스:.3,몸싸움:.2,민첩:.15}, // 공 지키기
+ read:{판단:.55,반응속도:.45}, // 공이 갈 곳 읽기
+ aggression:{적극성:.7,판단:.15,몸싸움:.15},
+ brace:{블로킹:.35,몸싸움:.35,반응속도:.3},
+ vision:{시야:.6,판단:.25,반응속도:.15}, // 동료와 상대를 보는 범위
+ position:{위치선정:.6,판단:.2,시야:.2}, // 공 없을 때 자리 잡기
+ runner:{위치선정:.4,적극성:.35,반응속도:.15,가속도:.1}, // 침투
+ through:{시야:.45,긴패스:.35,판단:.2}, // 뛰는 동료를 보고 앞에 넣기
+ link:{시야:.4,짧은패스:.35,반응속도:.25}, // 주고받기
+ mark:{위치선정:.5,판단:.3,반응속도:.2}, // 마크와 커버
+ finish:{골결정력:.6,터치:.15,판단:.15,밸런스:.1},
+ mid:{중거리슛:.6,슛파워:.2,밸런스:.1,판단:.1}
+};
 // 선수별 개인기 등급 1~5 (없으면 3)
 TUNE.grade={'나':5,커맨더:3,슈터:3,허슬러:2,'상대 스트라이커':4,'상대 커맨더':3,'상대 파이터':1,'상대 슈터':3,'신예 스트라이커':4,'베테랑 커맨더':4,'철벽 파이터':1,'상대 교체 허슬러':2,'상대 교체 드리블러':5,'상대 교체 슈터':3};
 // 방향키+F 배치 (개인기 설정창이 이 표를 바꾸면 됩니다)
@@ -156,7 +208,7 @@ function hitBall(name,o,pw){
  const v=(pw==null?1:!name.includes('패스')?TUNE.hit.chargeMin+TUNE.hit.chargeGain*pw:TUNE.hit.passMin+TUNE.hit.passGain*pw)*(o&&o.v?o.v:val('슛파워')*(W.arm+L)/(1+W.inertia*L*L)*sp),a=(o?o.a:p.h+aim)+(rnd()-.5)*2*val(o?o.e:'골결정력')*(.7+L*.4)*(pw>TUNE.hit.over?TUNE.hit.overErr:1),w=val('커브');
  b.vx=Math.cos(a)*Math.cos(el)*v;b.vy=Math.sin(a)*Math.cos(el)*v;b.vz=Math.sin(el)*v;
  b.wx=-Math.sin(a)*top*w+Math.cos(a)*gyro*w*1.3;b.wy=Math.cos(a)*top*w+Math.sin(a)*gyro*w*1.3;b.wz=side_*w;
- b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=null;freeze=Math.min(.09,v*.003);shake=v*.35;snd(90+v*4,.12,.5);if(!name.includes('패스'))react(p);
+ b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=carrier=null;freeze=Math.min(.13,.02+v*.0045);shake=Math.min(18,v*.6);launchFx(v,a,name.includes('패스'));if(!name.includes('패스'))react(p);
  say(`${name}: 시속 ${Math.round(v*3.6)}km, ${p.hd>0?'왼손':'오른손'} ${p.claw}`);
 }
 ;
@@ -194,8 +246,8 @@ let half=1,clock=HALF,paused=true;
 function kickoff(team){clearMoves(team);clearBats(team);placeKickoff(team);resetArcade(team);syncBats();syncMoves()}
 function placeKickoff(team){
  for(const q of players){const [fx,fy]=q.gk?[0,0]:FORM[coach.form[q.team>0?0:1]][q.slot];
-  Object.assign(q,{x:q.gk?-q.team*(W.L-1):-q.team*(W.L*.45-fx*W.L*.35),y:fy*W.S*.6,vx:0,vy:0,h:q.team>0?0:Math.PI,wind:null,stun:0,slide:0,lunge:0,lunging:false,block:null,think:0,to:null,bal:1,fall:0,jostle:0,crab:false,drag:false,run:0,act:'',dive:0,saw:null,spin:null,next:null,skillCd:0})}
- const st=field(team)[0];st.x=-team*.9;st.y=0;ball(0,0);trail=[];holder=last=null;
+  Object.assign(q,{x:q.gk?-q.team*(W.L-1):-q.team*(W.L*.45-fx*W.L*.35),y:fy*W.S*.6,vx:0,vy:0,h:q.team>0?0:Math.PI,wind:null,stun:0,slide:0,lunge:0,lunging:false,block:null,think:0,to:null,bal:1,fall:0,jostle:0,crab:false,drag:false,run:0,act:'',dive:0,saw:null,spin:null,next:null,skillCd:0,spot:null})}
+ const st=field(team)[0];st.x=-team*.9;st.y=0;ball(0,0);trail=[];holder=carrier=last=null;
 }
 function setup(){aiSubs();kickoff(restart.x>0?-1:1)}
 function hud(){$('score').textContent=`${score[0]} : ${score[1]}  ${half==1?'전반':'후반'} ${Math.ceil(clock)}`}
@@ -284,7 +336,7 @@ function rules(){
  const ax=Math.abs(b.x),ay=Math.abs(b.y);
  for(const x of[-W.L,W.L])for(const y of[-W.goalW,W.goalW]){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy),m=W.r+.08;
   if(d<m&&d>0&&b.z<W.goalH){const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=x+nx*m;b.y=y+ny*m;if(vn<0){b.vx-=1.6*vn*nx;b.vy-=1.6*vn*ny;say('골대 맞음')}}}
- if(ax>W.L+W.r&&ay<W.goalW&&b.z<W.goalH){score[b.x>0?0:1]++;if(typeof liveGoal=='function')liveGoal(b.x>0?1:-1,last);hud();say('골!');wait=1.5}
+ if(ax>W.L+W.r&&ay<W.goalW&&b.z<W.goalH){score[b.x>0?0:1]++;hypeGoal(b.x>0?1:-1);if(typeof liveGoal=='function')liveGoal(b.x>0?1:-1,last);hud();say('골!');sfx.cheer();wait=1.5}
 }
 let restart=null;
 function step(dt){

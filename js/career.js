@@ -46,7 +46,7 @@ const VIEW={
   if(OPT.pro){const r=rivalPlayer();card('라이벌과 소식',`<p>${esc(r.name)} (${C.clubs[r.club].name}) ${ovr(r)}</p>`+C.news.slice(0,5).map(n=>`<p>${esc(n.t)}</p>`).join(''))}
   const d=dock();d.append(B('모의 진행',()=>playRound()));d.append(B(starter?'▶ 직접 뛰기':'▶ 교체로 뛰기',play,'hot'))},
  me(){const q=mine();main.append(playerCard(q,'hero'));
-  tabs([['개요',()=>card('능력 균형',radar(q.stat)+`<p>${q.apps}경기 ${q.goals}골, 체력 ${q.fit}, 사기 ${Math.round(q.morale)}</p>`)],
+  tabs([['개요',()=>card('능력 균형',radar(gstat(q))+`<p>${q.apps}경기 ${q.goals}골, 체력 ${q.fit}, 사기 ${Math.round(q.morale)}</p>`)],
    ['능력치',()=>card('세부 능력치',bars(q.stat))],
    ['훈련',()=>{const t=card('훈련 방향'),g=el('<div class="grid"></div>');for(const v of Object.keys(CD.focus))g.append(B(v,()=>{C.focus=v;save()},C.focus===v?'on':''));t.append(g)}]])},
  squad(){const q=mine(),L=lineup(C.my),order=slots(L),f=FORM[C.form??='1-2-1'],seg=el('<div class="seg"></div>');
@@ -54,7 +54,7 @@ const VIEW={
   const field=el('<div class="pitch"></div>');order.forEach((p,i)=>{const n=playerCard(p,'mini');n.style.left=50+f[i][0]*68+'%';n.style.top=50+f[i][1]*58+'%';drag(n,p,i,()=>info(p));field.append(n)});main.append(field);
   const bench=card('대기 선수 (끌어서 교체)'),row=el('<div class="bench"></div>');bench.append(row);
   for(const p of squad(C.my).filter(p=>!order.includes(p)&&!p.gk)){const n=playerCard(p,'mini');drag(n,p,-1,()=>info(p));row.append(n)}
-  bench.append(B(`키퍼 ${esc(L.gk.name)} ${ovr(L.gk)}`,()=>info(L.gk)))},
+  bench.append(B(`키퍼 ${esc(L.gk.name)} ${tovr(L.gk)}`,()=>info(L.gk)))},
  gear(){const q=mine(),k=q.kit??={shoe:'base',own:['base']};k.shirt??='#d23b45';k.stick??='#ffb000';k.pants??='#24505e';k.hair??='#4a2f1d';
   const doll=el(`<div class="doll">${avatar(q,k)}</div>`);
   for(const[id,t,pos]of[['hair','머리','l1'],['stick','채','r1'],['hand','장갑 손','r2'],['shoe','신발','r3']])doll.append(B(`${ICON[id]}<small>${t}</small>`,()=>{slot=id},`slot ${pos}${slot===id?' on':''}`));
@@ -74,15 +74,15 @@ const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>
 const ICON={home:svg('M3 11 12 3l9 8v10h-6v-6H9v6H3z'),me:svg('M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm-9 10c1-10 17-10 18 0z'),squad:svg('M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z'),gear:svg('m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'),opt:svg('M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z'),
  hair:svg('M4 12C4 0 20 0 20 12l-4-4H8z'),shirt:svg('M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4-4 3z'),pants:svg('M6 3h12l1 18h-5l-2-11-2 11H5z'),stick:svg('M17 2l4 3-10 15-7 2 1-5 5 1z'),hand:svg('M6 11V5h3v6V3h3v8V4h3v8l4-2 1 3-7 9H8z'),shoe:svg('M2 9h7l3 4 9 3v4H2z')};
 function banner(file,title,tabIx){lgTheme();if(typeof showTourney==='function')setTimeout(()=>{showTourney();homeExtras()});main.append(el(`<header class="banner"><img src="img/${file}.jpg" alt="" onerror="this.remove()"><div><h2>${title}</h2><p>${tabIx}</p></div></header>`))}
-const playerCard=(p,cls)=>Object.assign(el(`<div class="pc ${cls}${p.pid===C.me?' mine':''}"><b>${ovr(p)}</b><em>${p.gk?'키퍼':p.pid===C.me?'★ 나':p.tend}</em><span>${NAMES[p.nat]?.[0]??''} ${esc(p.name)}</span>${cls==='hero'?`<small>${p.nation??'대한민국'}, ${p.age}세, ${CD.pos[p.pos??0]}<br>${p.ht}cm ${p.wt}kg, ${p.tend}</small>`:''}</div>`),{pid:p.pid});
-function radar(s){const G={공격:CD.focus.공격,패스:['짧은패스','긴패스'],드리블:['터치','민첩','밸런스'],수비:['태클','슬라이딩','블로킹'],속도:['속도','가속도'],판단:['판단','반응속도','적극성']},e=Object.entries(G),at=(i,r)=>[100+Math.sin(i*Math.PI/3)*r,100-Math.cos(i*Math.PI/3)*r],vals=e.map(([,k])=>Math.round(k.reduce((a,n)=>a+s[n],0)/k.length));
+const playerCard=(p,cls)=>Object.assign(el(`<div class="pc ${cls}${p.pid===C.me?' mine':''}"><b>${tovr(p)}</b><em>${p.gk?'키퍼':p.pid===C.me?'★ 나':p.tend}</em><span>${NAMES[p.nat]?.[0]??''} ${esc(p.name)}</span>${cls==='hero'?`<small>${p.nation??'대한민국'}, ${p.age}세, ${CD.pos[p.pos??0]}<br>${p.ht}cm ${p.wt}kg, ${p.tend}</small>`:''}</div>`),{pid:p.pid});
+function radar(s){const G={공격:CD.focus.공격,패스:['짧은패스','긴패스'],드리블:['터치','민첩','밸런스'],수비:['태클','슬라이딩','블로킹'],속도:['속도','가속도'],판단:['판단','반응속도','적극성','위치선정','시야']},e=Object.entries(G),at=(i,r)=>[100+Math.sin(i*Math.PI/3)*r,100-Math.cos(i*Math.PI/3)*r],vals=e.map(([,k])=>Math.round(k.reduce((a,n)=>a+s[n],0)/k.length));
  const poly=f=>e.map((_,i)=>at(i,f(i)).join(',')).join(' ');
  return`<svg class="radar" viewBox="-20 -5 240 210"><polygon points="${poly(()=>75)}"/><polygon class="v" points="${poly(i=>vals[i]*.75)}"/>${e.map(([n],i)=>{const[x,y]=at(i,92);return`<text x="${x}" y="${y}">${n} ${vals[i]}</text>`}).join('')}</svg>`}
 // 블록형 3D 캐릭터: 면마다 밝기를 달리해 입체감
 function avatar(q,k){const box=(x,y,w,h,c,d=10)=>`<path fill="${c}" d="M${x} ${y}h${w}v${h}h${-w}z"/><path fill="${c}" style="filter:brightness(1.35)" d="M${x} ${y}l${d} ${-d}h${w}l${-d} ${d}z"/><path fill="${c}" style="filter:brightness(.6)" d="M${x+w} ${y}l${d} ${-d}v${h}l${-d} ${d}z"/>`,skin='#e8b48c',shoe={base:'#1b1b22',sprint:'#ff3d81',grip:'#2ee57a',power:'#ffd400'}[k.shoe]??'#1b1b22',right=(q.hd??-1)<0;
  return`<svg class="avatar" viewBox="0 0 200 250"><ellipse cx="102" cy="232" rx="60" ry="10" fill="#0006"/>${box(72,160,24,58,k.pants)}${box(106,160,24,58,k.pants)}${box(66,214,32,16,shoe)}${box(104,214,32,16,shoe)}${box(48,96,20,62,k.shirt)}${box(70,94,62,68,k.shirt)}${box(134,96,20,62,k.shirt)}${box(68,32,64,56,skin,12)}${box(68,32,64,18,k.hair,12)}<path fill="#222" d="M82 60h9v9h-9zm28 0h9v9h-9z"/><g transform="${right?'':'translate(204 0) scale(-1 1)'}">${box(47,152,22,18,'#333')}<path stroke="${k.stick}" stroke-width="9" stroke-linecap="round" d="M55 168 ${q.g==='long'?'8 228':'28 205'}"/></g></svg>`}
 function tabs(list){const seg=el('<div class="seg"></div>');list.forEach(([t],i)=>seg.append(B(t,()=>tabIx=i,i===tabIx?'on':'')));main.append(seg);list[tabIx][1]()}
-function info(p){const m=el(`<div class="sheet"><section><h3>${esc(p.name)} ${ovr(p)}</h3><p>${p.age}세, ${p.tend}</p>${radar(p.stat)}<button>닫기</button></section></div>`);m.onclick=e=>{if(e.target===m||e.target.tagName==='BUTTON')m.remove()};root.append(m)}
+function info(p){const m=el(`<div class="sheet"><section><h3>${esc(p.name)} ${tovr(p)}</h3><p>${p.age}세, ${p.tend}</p>${radar(gstat(p))}<button>닫기</button></section></div>`);m.onclick=e=>{if(e.target===m||e.target.tagName==='BUTTON')m.remove()};root.append(m)}
 // 끌어 놓기: 8px 미만 이동은 탭
 function drag(n,what,from,tap,drop=tap){n.classList.add('drag');let at,ghost;const end=()=>{ghost?.remove();ghost=at=null};
  n.onpointerdown=e=>{at=[e.clientX,e.clientY];n.setPointerCapture(e.pointerId)};
@@ -140,12 +140,42 @@ CD.tacticSim={수비:[.85,.82],균형:[1,1],공격:[1.18,1.15]};
 CD.formSim={'1-2-1':[1,1],'2-2':[1.02,1.01],'3-1(수비)':[.9,.88],'1-3(공격)':[1.12,1.12]};
 // 컵: 라운드 번호(0부터)와 우승·진출 상금
 CD.cup={rounds:{3:'8강',7:'4강',11:'결승'},win:400,champion:2500};
-// 시설: week는 매 라운드 실행 (lv 단계, c 구단, list 선수단)
+// 시설: info(lv)는 적용 효과 문구, week는 매 라운드 실행
+const facLv=id=>C?.fac?.[id]??0;
+const youthBoost=q=>q.age<=19&&q.club===C.my?1+facLv('academy')*.06:1;
+const homeStadiumLv=()=>C?.mode==='manager'&&C.schedule?.[C.round]?.some(m=>m.h===C.my)?facLv('stadium'):0;
 CD.facility=[
- {id:'stadium',name:'경기장',desc:'라운드마다 입장 수익 증가',max:5,cost:1500,week:(lv,c)=>c.money+=Math.round(c.fans*.01*lv)},
- {id:'training',name:'훈련장',desc:'선수 성장 속도 증가',max:5,cost:1200,week:(lv,c,list)=>list.forEach(q=>q.xp._=(q.xp._??0)+.04*lv)},
- {id:'medical',name:'의무실',desc:'체력 회복 증가',max:5,cost:900,week:(lv,c,list)=>list.forEach(q=>q.fit=lim(q.fit+2*lv,30,100))}
+ {id:'stadium',name:'경기장',icon:'🏟',max:10,cost:1500,final:'홈 어드밴티지: 리그 홈 라운드에 전 능력치 +3',tiers:['동네 링크','지역 경기장','대형 아레나','드림 돔'],
+  info:l=>[`홈 경기마다 팬 +${l*30}명`,`티켓 값 +${l*5}%`],week:()=>{}},
+ {id:'academy',name:'유스훈련장',icon:'🌱',max:10,cost:1400,tiers:['공터 교실','유스 캠프','엘리트 아카데미','스타 요람'],
+  info:l=>[`유망주 ${3+(l>>1)}명, 생성 능력치 +${l*2}`,`잠재력 상한 +${l*2}`,`유스 성장 +${l*12}%`,`19세 이하 1군 훈련·경기 성장 +${l*6}%`],week:()=>{}},
+ {id:'training',name:'훈련장',icon:'🏋',max:10,cost:1200,final:'연속 지도 패널티 절반',tiers:['간이 훈련장','트레이닝 센터','과학 훈련동','퍼포먼스 랩'],
+  info:l=>[`훈련 성공률 +${l*2}%p`,`성장 효율 +${l*6}%`,`체력 소모 -${l*3}%`],week:(lv,c,list)=>list.forEach(q=>q.xp._=(q.xp._??0)+.02*lv)},
+ {id:'medical',name:'의무실',icon:'✚',max:10,cost:900,tiers:['구급 상자','치료실','메디컬 센터','스포츠 병원'],
+  info:l=>[`훈련 부상 확률 -${l*6}%`,`1주 부상으로 끝날 추가 확률 ${l*8}%`,`매 라운드 체력 회복 +${l}`],week:(lv,c,list)=>list.forEach(q=>q.fit=lim(q.fit+lv,30,100))}
 ];
+const facCost=f=>Math.round(f.cost*(1+facLv(f.id)*.35));
+// 단계가 오를수록 건물이 커지고 장식이 늘어나는 시설 그림
+function facArt(id,lv){
+ const R=(x,y,w,h,c,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`,T=(x,y,t,n=18)=>`<text x="${x}" y="${y}" font-size="${n}" text-anchor="middle">${t}</text>`,
+  each=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),col={stadium:'#ffb020',academy:'#3ddc84',training:'#4da3ff',medical:'#ff5d6c'}[id];
+ let s=R(0,0,320,180,lv>=7?'#141a3a':'#27476b',0)+R(0,140,320,40,'#2f6b3f',0)+each(lv,i=>`<circle cx="${18+i*31}" cy="${14+i%3*9}" r="1.6" fill="#fff"/>`);
+ if(id==='stadium'){const n=1+(lv>>1);s+=each(n,i=>R(60-i*8,128-i*13,200+i*16,12,i%2?'#8fa0bd':'#c3cde0'))+R(90,134,140,20,'#dff3f7',8);
+  if(lv>=5)s+=R(52-n*8,122-n*13,216+n*16,7,col);if(lv>=8)s+=R(130,26,60,24,'#05070c')+T(160,44,'2 : 0',14).replace('<text','<text fill="#ffb020"')}
+ else{const w=90+lv*13,fl=1+Math.floor(lv/3),x=160-w/2,top=140-fl*26;
+  s+=R(x,top,w,fl*26,'#d9e0ee')+R(x-5,top-8,w+10,10,col)+each(fl,j=>each(Math.floor(w/28),i=>R(x+9+i*28,top+8+j*26,14,11,'#3a5a8c')));
+  if(id==='medical')s+=R(152,top-34,16,28,col)+R(146,top-28,28,16,col)}
+ if(lv>=3)s+=[14,306].map(x=>R(x-2,52,4,90,'#aab3c5')+R(x-11,44,22,11,'#fff6b0')).join('');
+ const deco={stadium:['🚩','🎪','🎆'],academy:['⚽','🚌','🌟'],training:['🏃','🚴','🏆'],medical:['🚑','🏊','🧬']}[id];
+ s+=deco.map((d,i)=>lv>=[2,6,10][i]?T([52,268,160][i],i<2?166:176,d,i<2?22:16):'').join('');
+ return`<svg class="fac-art" viewBox="0 0 320 180" role="img" aria-label="시설 ${lv}단계 모습">${s}</svg>`}
+const facStage=(f,lv)=>f.tiers[lv>=10?3:lv>=6?2:lv>=3?1:0];
+function facSheet(f){
+ const c=C.clubs[C.my],lv=facLv(f.id),cost=facCost(f),m=el('<div class="sheet"><section></section></div>'),s=m.firstChild;
+ const list=l=>`<ul>${f.info(l).map(t=>`<li>${t}</li>`).join('')}</ul>`;
+ s.innerHTML=`${facArt(f.id,lv)}<h3>${f.name} <em>Lv.${lv}</em></h3><p>${facStage(f,lv)} · 자금 ${Math.round(c.money)}</p><div class="fac-pips">${Array.from({length:f.max},(_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div><h4>현재 효과</h4>${list(lv)}${lv<f.max?`<h4>다음 단계</h4>${list(lv+1)}`:''}${f.final?`<p class="fac-final">${lv>=f.max?'✅':'🔒'} 최종 보상 · ${f.final}</p>`:''}`;
+ if(lv<f.max){const b=B(`업그레이드 ◆ ${cost}`,()=>{m.remove();ask(`${f.name} Lv.${lv+1} 업그레이드 ◆ ${cost}`,()=>{if(c.money<cost)return;c.money-=cost;(C.fac??={})[f.id]=lv+1;save();setTimeout(()=>facSheet(f))})},'hot');b.disabled=c.money<cost;s.append(b)}
+ const x=el('<button>닫기</button>');x.onclick=()=>m.remove();s.append(x);root.append(m)}
 ;
 // ===== modes =====
 // 첫 화면(모드 선택)과 감독 모드. career-ui.js 다음에 불러옵니다
@@ -179,9 +209,9 @@ function cupMatch(){const a=cupState().alive,i=a.indexOf(C.my)&~1;return{h:a[i],
 const nm=id=>C.clubs[id].name;
 const newsCard=()=>card('소식',C.news.slice(0,6).map(n=>`<p>${n.s}시즌 ${esc(n.t)}</p>`).join(''));
 function clubBoard(){
-  const c=C.clubs[C.my];C.fac??={};card('구단 시설',`<p>자금 ${Math.round(c.money)}</p>`);
-  for(const f of CD.facility){const lv=C.fac[f.id]??0,cost=f.cost*(lv+1),s=card(`${f.name} ${lv}/${f.max}`,`<p>${f.desc}</p>`);
-   const b=B(lv<f.max?`투자 (${cost})`:'최고 단계',asking(`시설 투자 ◆ ${cost}`,()=>{c.money-=cost;C.fac[f.id]=lv+1;save()}));b.disabled=lv>=f.max||c.money<cost;s.append(b)}
+  const c=C.clubs[C.my];C.fac??={};const box=card('구단 시설',`<p>자금 ${Math.round(c.money)}</p>`);
+  const grid=el('<div class="fac-grid"></div>');box.append(grid);
+  for(const f of CD.facility){const lv=facLv(f.id);grid.append(B(`${facArt(f.id,lv)}<b>${f.icon} ${f.name}</b><small>Lv.${lv}/${f.max} · ${facStage(f,lv)}</small>`,()=>setTimeout(()=>facSheet(f))))}
   card('역대 기록',C.history.map(h=>`<p>${h.season}시즌 ${h.rank}위, 리그 우승 ${esc(h.championName??nm(h.champion))}${h.scorer?` · 득점왕 ${esc(h.scorer[0])} ${h.scorer[1]}골`:''}</p>`).join('')||'<p>첫 시즌을 마치면 기록됩니다</p>');
   const d=card('메뉴');d.append(B('첫 화면',toTitle),B(wipe?'한 번 더 누르면 새로 시작':'새 구단 (저장 덮어씀)',()=>{if(wipe){C=null;wipe=false}else wipe=true},'danger'))}
 function homeBoard(){
@@ -206,11 +236,11 @@ const MVIEW={
  market(){
   const open=transferOpen();card(open?'이적 시장 열림':'이적 시장 닫힘',`<p>${open?'':'개막 전과 '+(CD.halfSeason+1)+'라운드 전에 열립니다. '}자금 ${Math.round(C.clubs[C.my].money)}</p>${note?`<p>${esc(note)}</p>`:''}`);
   const own=card('내 선수 계약');
-  for(const q of squad(C.my)){const w=wageAsk(q,C.my),row=el(`<p>${esc(q.name)} ${ovr(q)}, ${q.age}세, 주급 ${q.wage}, 남은 ${q.years}년</p>`);
+  for(const q of squad(C.my)){const w=wageAsk(q,C.my),row=el(`<p>${esc(q.name)} ${tovr(q)}, ${q.age}세, 주급 ${q.wage}, 남은 ${q.years}년</p>`);
    row.append(B(`재계약 (${w})`,()=>{renew(q.pid,w);save()}),B('방출',()=>{note=release(q.pid)?`${q.name} 방출`:'최소 인원이라 방출할 수 없음';save()},'danger'));own.append(row)}
   if(!open)return;const list=card('영입 후보');
-  for(const q of C.players.filter(q=>q.club!==C.my).sort((a,b)=>ovr(b)-ovr(a)).slice(0,20)){const w=asked[q.pid]??wageAsk(q,C.my),fee=q.club==null?0:value(q);
-   list.append(B(`${esc(q.name)} ${ovr(q)}<small>${q.gk?'키퍼':q.tend}, ${q.age}세, ${q.club==null?'자유계약':nm(q.club)}, 이적료 ${fee}, 주급 ${w}</small>`,asking(`<b>${q.name}</b> 영입<br>이적료 ${fee} · 주급 ${w}`,()=>{const r=offer(q.pid,w);if(r.ask)asked[q.pid]=r.ask;note=r.ok?`${q.name} 영입 완료`:`${q.name}: ${r.why}${r.ask?` (요구 ${r.ask}, 다시 누르면 수락)`:''}`;save()})))}},
+  for(const q of C.players.filter(q=>q.club!==C.my).sort((a,b)=>tovr(b)-tovr(a)).slice(0,20)){const w=asked[q.pid]??wageAsk(q,C.my),fee=q.club==null?0:value(q);
+   list.append(B(`${esc(q.name)} ${tovr(q)}<small>${q.gk?'키퍼':q.tend}, ${q.age}세, ${q.club==null?'자유계약':nm(q.club)}, 이적료 ${fee}, 주급 ${w}</small>`,asking(`<b>${q.name}</b> 영입<br>이적료 ${fee} · 주급 ${w}`,()=>{const r=offer(q.pid,w);if(r.ask)asked[q.pid]=r.ask;note=r.ok?`${q.name} 영입 완료`:`${q.name}: ${r.why}${r.ask?` (요구 ${r.ask}, 다시 누르면 수락)`:''}`;save()})))}},
  club(){clubBoard();pageSections('club')}
 };
 const baseOpt=VIEW.opt;VIEW.opt=()=>{baseOpt();card('모드').append(B('첫 화면',toTitle))};
@@ -314,9 +344,9 @@ function roleUI(box,after){
 }
 let lostAt=-99,hadBall=false;
 function botTactics(q){
- if(q.team<0||C?.mode!=='manager'||!C.tac?.def){q.lure=1;return botAct(q)}
+ if(q.team<0||C?.mode!=='manager'||!C.tac?.def){q.lure=1;q.tac=null;return botAct(q)}
  if(holder){const ours=holder.team>0;if(hadBall&&!ours)lostAt=time;hadBall=ours}
- const t=C.tac,T=TEND[q.tend],R=TUNE.role[q.tend],H=TUNE.ai.holdThink,role=q.gk?null:roleAt(q.slot),m=MIND[t.mind],attacking=(holder??last)?.team>0;
+ const t=C.tac,role=q.gk?null:roleAt(q.slot),m=MIND[t.mind],attacking=(holder??last)?.team>0;
  const v={press:1,pass:1,drib:1,shoot:1+m*.15,run:1+m*.2,high:m*.15,wide:1,short:1,long:1,think:1};
  if(attacking){const plan=q.x*q.team<0?t.build:t.chance;
   if(plan==='짧은패스'){v.pass*=1.35;v.short=1.5;v.long=.5;v.drib*=.85}
@@ -337,10 +367,7 @@ function botTactics(q){
  if(role==='적극적인 차단'){v.press*=1.7;if(!attacking)v.high+=.1}
  if(role==='대인마크')guard='man';
  if(role==='지역방어')guard='zone';
- TEND[q.tend]={...T,press:T.press*v.press,pass:T.pass*v.pass,drib:T.drib*v.drib,shoot:T.shoot*v.shoot,run:T.run*v.run,len:{짧은패스:v.short,긴패스:v.long}};
- TUNE.role[q.tend]={...R,guard,side,nut:nut>1?(R.nut||.6)*nut:R.nut,high:R.high+v.high,wide:R.wide*v.wide,press:R.press*v.press,run:R.run*v.run};
- TUNE.ai.holdThink=[H[0],H[1]*v.think,H[2]*v.think];
- try{botAct(q)}finally{TEND[q.tend]=T;TUNE.role[q.tend]=R;TUNE.ai.holdThink=H}
+ q.tac={...v,nut,guard,side};botAct(q);
 }
 // 전술 선택 UI (감독실과 경기 중 벤치가 함께 쓴다)
 function tacUI(box,after){
@@ -359,7 +386,7 @@ function dragTok(n,onEnd,onTap){
   n.onpointermove=ev=>{const dx=ev.clientX-x0,dy=ev.clientY-y0;if(Math.hypot(dx,dy)>6)moved=true;if(moved){n.classList.add('lift');n.style.translate=`${dx}px ${dy}px`}};
   n.onpointerup=n.onpointercancel=ev=>{n.onpointermove=n.onpointerup=n.onpointercancel=null;n.style.translate='';n.classList.remove('lift');if(ev.type!=='pointerup')return;if(moved)onEnd(ev,r.left+r.width/2+ev.clientX-x0,r.top+r.height/2+ev.clientY-y0)}}
 }
-const token=(q,label)=>el(`<div class="tk"><i>${label}</i><u>${q.tend}</u><b>${ovr(q)}</b><span>${esc(q.name)}</span>${q.hurt?'<em class="fm-hurt">🚑</em>':''}</div>`);
+const token=(q,label)=>el(`<div class="tk"><i>${label}</i><u>${q.tend}</u><b>${tovr(q)}</b><span>${esc(q.name)}</span>${q.hurt?'<em class="fm-hurt">🚑</em>':''}</div>`);
 MVIEW.msquad=()=>{squadBoard();squadBats();squadTabs();squadHurt();squadEleven()};
 const squadBoard=function(){
  sync();const seg=el('<div class="seg"></div>');['포메이션','팀 전술','개인 전술'].forEach((t,i)=>seg.append(B(t,()=>sqTab=i,sqTab===i?'on':'')));main.append(seg);
@@ -413,7 +440,7 @@ function detail(q){
   i.oninput=()=>form[key]=fit(i.value);i.onchange=()=>i.value=form[key];i.onfocus=()=>i.select();
   const add=v=>{form[key]=fit(form[key]+v);i.value=form[key]};d.append(btn('−',()=>add(-1)),i,btn('+',()=>add(1)));s.append(d)};
  function draw_(){
-  const y=s.scrollTop,own=q.club===C.my,c=C.clubs[C.my];s.innerHTML=`<h3>${esc(q.name)} <em>${ovr(q)}</em></h3><p>${q.age}세 · ${q.gk?'키퍼':q.tend} · ${q.ht}cm ${q.wt}kg · ${q.club==null?'자유계약':nm(q.club)}</p><p>시장가치 ${value(q)} · 주급 ${q.wage} · 계약 ${q.years}년 · ${q.apps}경기 ${q.goals}골 · 잠재력 ${Math.max(ovr(q),q.pot-3)}~${q.pot+3} · 사기 ${Math.round(q.morale)}</p>${radar(q.stat)}<details><summary>세부 능력치</summary>${bars(q.stat)}</details>`;
+  const y=s.scrollTop,own=q.club===C.my,c=C.clubs[C.my];s.innerHTML=`<h3>${esc(q.name)} <em>${tovr(q)}</em></h3><p>${q.age}세 · ${q.gk?'키퍼':q.tend} · ${q.ht}cm ${q.wt}kg · ${q.club==null?'자유계약':nm(q.club)}</p><p>시장가치 ${value(q)} · 주급 ${q.wage} · 계약 ${q.years}년 · ${q.apps}경기 ${q.goals}골 · 잠재력 ${Math.max(ovr(q),q.pot-3)}~${q.pot+3} · 사기 ${Math.round(q.morale)}</p>${radar(gstat(q))}<details><summary>세부 능력치</summary>${bars(gstat(q))}</details>`;
   if(own){const w=wageAsk(q,C.my),bid=Math.round(value(q)*(.85+(q.pid%5)*.07));
    s.append(btn(`재계약 (주급 ${w}, 2년)`,()=>{renew(q.pid,w);save();draw_()}));
    s.append(btn('방출',()=>{if(release(q.pid)){sync();save();m.remove();render()}},'danger'));
@@ -440,6 +467,6 @@ MVIEW.market=function(){
  card(transferOpen()?'이적 시장 열림':'이적 시장 닫힘',`<p>자금 ${Math.round(C.clubs[C.my].money)} · 선수단 ${squad(C.my).length}/${CD.squad.max}</p>`);
  const seg=el('<div class="seg"></div>');for(const k of[...Object.keys(FIL),'내 선수'])seg.append(B(k,()=>filt=k,filt===k?'on':''));main.append(seg);
  const list=card(filt),all=filt==='내 선수'?squad(C.my):C.players.filter(q=>q.club!==C.my&&FIL[filt](q));
- for(const q of all.sort((a,b)=>ovr(b)-ovr(a)).slice(0,30))list.append(B(`${esc(q.name)} <em>${ovr(q)}</em><small>${q.gk?'키퍼':q.tend} · ${q.age}세 · ${q.club==null?'자유계약':nm(q.club)} · 가치 ${value(q)}</small>`,()=>setTimeout(()=>detail(q)),'row'))};
+ for(const q of all.sort((a,b)=>tovr(b)-tovr(a)).slice(0,30))list.append(B(`${esc(q.name)} <em>${tovr(q)}</em><small>${q.gk?'키퍼':q.tend} · ${q.age}세 · ${q.club==null?'자유계약':nm(q.club)} · 가치 ${value(q)}</small>`,()=>setTimeout(()=>detail(q)),'row'))};
 renderStep('manager-plus',()=>{for(const p of main.querySelectorAll('p'))if(p.textContent.includes('커스텀, 커스텀'))p.textContent=p.textContent.replace('커스텀, 커스텀',shape(C.spots)+' 포메이션')},
  ()=>{sync()});

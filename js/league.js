@@ -6,7 +6,7 @@ const CD={
  sur:'김이박최정강조윤장임한오서신권황'.split(''),
  giv:['도윤','서준','하준','지호','민재','현우','준서','건우','우진','선우','태양','시우','연우','재현','승민','유찬'],
  squad:{min:6,max:10},halfSeason:7,
- focus:{균형:null,공격:['슛파워','골결정력','중거리슛','커브'],패스:['짧은패스','긴패스','판단','터치'],신체:['속도','가속도','민첩','밸런스','몸싸움'],수비:['태클','슬라이딩','블로킹','적극성','반응속도']},
+ focus:{균형:null,공격:['슛파워','골결정력','중거리슛','커브','위치선정'],패스:['짧은패스','긴패스','판단','터치','시야'],신체:['속도','가속도','민첩','밸런스','몸싸움'],수비:['태클','슬라이딩','블로킹','적극성','반응속도','위치선정']},
  money:{start:5000,sponsor:120,ticket:.08,win:120,draw:50,prize:[3000,1800,1200,800,500,400,300,200]},
  // when: 발생 조건, pick: 선택지 [설명, {인기 pop, 팬 fans, 사기 morale, 돈 money, 성장 xp}]
  events:[
@@ -115,6 +115,10 @@ const rint=(a,b)=>a+Math.floor(lrnd()*(b-a+1)),one=a=>a[rint(0,a.length-1)],lim=
 const keys_=()=>Object.keys(stat);
 const ovr=q=>{const k=q.gk?['반응속도','반응속도','민첩','판단']:keys_();return Math.round(k.reduce((s,n)=>s+(q.stat[n]??70),0)/k.length)};
 const squad=id=>C.players.filter(q=>q.club===id);
+// 화면 표시용 장비 포함 능력치. 경기 중(withGear)에는 q.stat에 이미 더해져 있어 다시 더하지 않는다
+let gearOn=false;
+const gstat=q=>!gearOn&&typeof boosted==='function'&&q.club===C.my&&(C.mode==='manager'||q.pid===C.me)?boosted(q):q.stat;
+const tovr=q=>ovr({...q,stat:gstat(q)});
 const value=q=>Math.round(Math.max(50,(ovr(q)-40)**2*(q.age<24?1.6:q.age>30?.6:1))*ECON.fee);
 const wageAsk=(q,id)=>Math.round((10+value(q)/ECON.fee/60)*ECON.wage*formPay(q)*(1+q.pop/300)*Math.max(.7,1.25-C.clubs[id].fans/40000));
 const news=t=>{C.news.unshift({s:C.season,r:C.round,t});C.news.length=Math.min(C.news.length,60)};
@@ -136,7 +140,7 @@ function checkBuild(stats){
 // o: {mode:'career'|'manager', club:0~7, seed, player:{name,tend,ht,wt,g,age,stat}}
 function newCareer(o){
  if(o.mode==='career'){const r=checkBuild(o.player?.stat??{});if(!r.ok)throw Error(r.why)}
- C={v:1,mode:o.mode,my:o.club??0,seed:(o.seed??Date.now())%2147483646+1,pid:0,season:1,round:0,players:[],news:[],pending:[],history:[],offers:[],lineup:null,focus:'균형',over:false};
+ C={v:SAVE_VERSION,mode:o.mode,my:o.club??0,seed:(o.seed??Date.now())%2147483646+1,pid:0,season:1,round:0,players:[],news:[],pending:[],history:[],offers:[],lineup:null,focus:'균형',over:false};
  C.clubs=CD.clubs.map((name,id)=>({id,name,money:CD.money.start,fans:rint(2000,7000),level:rint(57,67),rival:{},streak:0}));
  for(const c of C.clubs){for(let i=0,n=o.mode==='manager'&&c.id===C.my?5:7;i<n;i++)makePlayer(c.id,{level:c.level});makePlayer(c.id,{level:c.level,gk:true})}
  if(o.mode==='career'){
@@ -155,9 +159,9 @@ function makeSchedule(){
  for(let r=0;r<n-1;r++){half.push(Array.from({length:n/2},(_,i)=>{const a=ids[i],b=ids[n-1-i];return r%2?{h:b,a}:{h:a,a:b}}));ids.splice(1,0,ids.pop())}
  return[...half,...half.map(r=>r.map(m=>({h:m.a,a:m.h})))]}
 // 리그별 고정 AI 능력치(league-data.js의 ovr). 시즌이 지나도 올라가지 않는다
-function levelAI(){
+function levelAI(all){
  const lg=LEAGUES[C.league]??LEAGUES.kr;
- for(const c of C.clubs){const mine=C.mode==='manager'&&c.id===C.my;if(mine&&C.season>1)continue;
+ for(const c of C.clubs){const mine=C.mode==='manager'&&c.id===C.my;if(mine&&C.season>1&&!all)continue;
   const s=squad(c.id).filter(q=>q.pid!==C.me);if(!s.length)continue;
   const best=s.map(ovr).sort((a,b)=>b-a).slice(0,5),d=Math.round(lg.ovr-(mine?4:0)+(c.level-62)*.4-best.reduce((a,v)=>a+v,0)/best.length);
   for(const q of s){for(const k in q.stat)q.stat[k]=lim(q.stat[k]+d);q.pot=Math.max(q.pot,ovr(q))}}}
@@ -194,6 +198,7 @@ function playSim(m){
    goals.push(L[i].field[j].pid)}}
  return{score:sc,goals,played:L.map(l=>[...l.field,l.gk].map(q=>q.pid))}}
 
+const ticketOf=(c,id)=>Math.round(c.fans*CD.money.ticket*(id===C.my?1+(C.fac?.stadium??0)*.05:1));
 // 결과 반영: 순위, 출전, 피로, 사기, 인기, 팬, 수입, 라이벌
 function applyResult(m,res){
  const [x,y]=res.score;m.score=res.score;countMatch(m,x,y);
@@ -202,12 +207,13 @@ function applyResult(m,res){
   t.p++;t.gf+=f;t.ga+=a;t[r>0?'w':r<0?'l':'d']++;t.pts+=r>0?3:r?0:1;
   c.streak=r>0?Math.max(1,c.streak+1):r<0?Math.min(-1,c.streak-1):0;
   c.fans=Math.max(500,c.fans+(r*120+f*10)*derby);
-  c.money+=(r>0?CD.money.win:r?0:CD.money.draw)+(i?0:Math.round(c.fans*CD.money.ticket));
-  if(c.id===C.my&&!i&&C.mode==='manager')news(`🎟 홈 경기 티켓 수입 +${Math.round(c.fans*CD.money.ticket)} (팬 ${Math.round(c.fans)}명)`);
+  c.money+=(r>0?CD.money.win:r?0:CD.money.draw)+(i?0:ticketOf(c,id));
+  if(!i&&id===C.my)c.fans+=(C.fac?.stadium??0)*30;
+  if(c.id===C.my&&!i&&C.mode==='manager')news(`🎟 홈 경기 티켓 수입 +${ticketOf(c,id)} (팬 ${Math.round(c.fans)}명)`);
   c.rival[opp]=(c.rival[opp]??0)+(Math.abs(f-a)<=1?1:0);
   for(const q of squad(id)){
    const on=res.played[i].includes(q.pid),g=res.goals.filter(p=>p===q.pid).length;
-   if(on){if(r>0)q.wins=(q.wins??0)+1;if(q.gk){q.ka=(q.ka??0)+1;q.ga=(q.ga??0)+a;if(!a)q.cs=(q.cs??0)+1}q.apps++;q.goals+=g;q.fit=lim(q.fit-rint(8,16),30,100);q.form=lim(q.form*.6+r+g*.5,-5,5);q.pop=lim(q.pop+(g+(r>0?.5:0))*derby,0,100);q.xp._=(q.xp._??0)+.12}
+   if(on){if(r>0)q.wins=(q.wins??0)+1;if(q.gk){q.ka=(q.ka??0)+1;q.ga=(q.ga??0)+a;if(!a)q.cs=(q.cs??0)+1}q.apps++;q.goals+=g;q.fit=lim(q.fit-rint(8,16),30,100);q.form=lim(q.form*.6+r+g*.5,-5,5);q.pop=lim(q.pop+(g+(r>0?.5:0))*derby,0,100);q.xp._=(q.xp._??0)+.12*(typeof youthBoost==='function'?youthBoost(q):1)}
    q.morale=lim(q.morale+(on?2+r*3:-2+r),0,100)}})}
 
 // 주간 성장: 나이·잠재력·출전·훈련 방향. 30세 초과는 신체 하락
@@ -302,7 +308,14 @@ function rivalPlayer(){
  return C.players.filter(q=>q.club!=null&&q.club!==C.my&&!q.gk).sort((a,b)=>gap(a)-gap(b))[0]}
 
 // 저장 버전. 저장 형식을 바꾸면 숫자를 올리고 MIGRATE[이전 버전]에 변환 함수를 넣는다
-const SAVE_VERSION=1,MIGRATE={};
+const SAVE_VERSION=2,MIGRATE={};
+// v1 → v2: 위치선정·시야가 없는 선수는 가진 능력치에서 계산해 채운다
+const DERIVED={위치선정:{판단:.5,반응속도:.3,적극성:.2},시야:{판단:.4,짧은패스:.3,긴패스:.3}};
+MIGRATE[1]=function fill(o){
+ if(!o||typeof o!=='object')return;
+ const s=o.stat;if(s&&typeof s==='object'&&s.판단!=null)for(const[n,mix]of Object.entries(DERIVED))s[n]??=Math.round(Object.entries(mix).reduce((a,[k,w])=>a+(s[k]??70)*w,0));
+ for(const v of Object.values(o))fill(v)};
+const upgrade=d=>{while(d.v<SAVE_VERSION){MIGRATE[d.v]?.(d);d.v++}};
 const saveKey=()=>C.mode==='manager'?SAVE_KEY+'-manager':SAVE_KEY;
 // 저장 실패 안내는 backup.js에서 한다
 function save(){try{localStorage.setItem(saveKey(),JSON.stringify(C))}catch{return false}return true}
@@ -310,7 +323,7 @@ function load(text){
  try{const raw=text??localStorage.getItem(SAVE_KEY),d=JSON.parse(raw);
   if(!(d?.v>=1&&d.v<=SAVE_VERSION))return false;
   if(d.v<SAVE_VERSION){try{localStorage.setItem(SAVE_KEY+'-backup-v'+d.v,raw)}catch{}
-   while(d.v<SAVE_VERSION){MIGRATE[d.v]?.(d);d.v++}}
+   upgrade(d)}
   C=d;C.league??='kr';return true}catch{return false}}
 ;
 // ===== season-end =====
@@ -396,7 +409,7 @@ let prev=performance.now(),acc=0,tick=0;
 // 모든 스크립트를 읽은 뒤에 시작. 다음 프레임을 먼저 예약해 오류가 나도 멈추지 않는다
 addEventListener('DOMContentLoaded',()=>{prev=performance.now();requestAnimationFrame(function loop(now){
  requestAnimationFrame(loop);
- const dt=Math.min(.05,(now-prev)/1000);prev=now;if(freeze>0)freeze-=dt;else if(!upright.matches)acc+=dt*simSpeed;
+ const dt=Math.min(.05,(now-prev)/1000);prev=now;if(freeze>0)freeze-=dt;else if(!upright.matches)acc+=dt*simSpeed*(now<hy.slow?TUNE.hype.slow:1);
  while(acc>=W.dt){step(W.dt);acc-=W.dt;if(++tick%5==0&&Math.hypot(b.vx,b.vy,b.vz)>3&&trail.length<150)trail.push([b.x,b.y,b.z])}
  camera(dt);g.save();shake*=Math.exp(-14*dt);const still=reducedMotion.matches?0:shake;g.translate((Math.random()-.5)*still,(Math.random()-.5)*still);draw();g.restore();document.getElementById('loading')?.remove();
 })});

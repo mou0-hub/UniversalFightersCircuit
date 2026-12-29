@@ -10,7 +10,7 @@ function keeper(q,dt){
  const hitY=b.y+b.vy*Math.max(0,T);
  if(q.dive>time){q.y=clip(q.y+q.dvy*dt,W.goalW+.3);q.vx=0;q.vy=q.dvy}
  else if(q.stun>time){q.vx=q.vy=0}
- else if(coming&&time-q.saw>val('반응속도',q)*(G.react??.6)&&T>0&&T<G.diveTime&&Math.abs(hitY-q.y)>G.stand&&Math.abs(hitY)<W.goalW+.4){
+ else if(coming&&time-q.saw>val('반응속도',q)*ai(q,'gReact')&&T>0&&T<G.diveTime&&Math.abs(hitY-q.y)>G.stand&&Math.abs(hitY)<W.goalW+.4){
   q.dir=Math.sign(hitY-q.y);q.dive=time+G.diveTime;q.dvy=q.dir*Math.min(ai(q,'gDive'),Math.abs(hitY-q.y)/T);q.stun=q.dive+ai(q,'gRest')}
  else{
   if(!(q.think>time)){q.think=time+val('반응속도',q)*ai(q,'kThink');
@@ -18,11 +18,14 @@ function keeper(q,dt){
    const loose=!holder&&Math.hypot(b.vx,b.vy)<ai(q,'kCatch')&&Math.abs(b.x-gx)<G.side&&Math.abs(b.y)<G.side;
    // 키퍼 구역에서 상대보다 먼저(비슷하게) 닿을 수 있는 흐른 공은 마중 나간다
    let get=null;if(!holder&&!(coming&&Math.abs(hitY)<W.goalW+.4)){const c=intercept(q);if(Math.abs(c.x-gx)<G.side&&Math.abs(c.y)<G.side&&field(-q.team).every(o=>c.t<=intercept(o).t+.35))get=[c.x,c.y]}
+   // 드리블해 오는 상대와 골문 사이에 동료가 없고, 충분히 가까우면 나간다 (판단이 낮을수록 무리하게 나감)
+   const h=holder,goal={x:gx,y:0};
+   if(h&&h.team!==q.team&&dist(q,b)<dist(h,goal)*ai(q,'kRush')&&!field(q.team).some(o=>dist(o,goal)<dist(h,goal)&&dist(o,h)<dist(q,h)))get=[b.x,b.y];
    q.to=get??(loose?[b.x,b.y]:[gx+q.team*depth,clip(coming?hitY:b.y*depth/(Math.abs(b.x-gx)||1),W.goalW)])}
   const max=val('민첩',q)*ai(q,'kSpeed')*dt,dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy),k=d>max?max/d:1;
   q.vx=dx*k/dt;q.vy=dy*k/dt;q.x+=dx*k;q.y+=dy*k;q.h=ang(q,b.x,b.y)}
  const diving=q.dive>time,len=diving?ai(q,'gDiveLen'):0,near=Math.hypot(b.x-q.x,b.y-(q.y+Math.max(0,Math.min(len,(b.y-q.y)*(q.dir??1)))*(q.dir??1)));
- if(near<(diving?(G.diveReach??.45):ai(q,'kReach')*.6)&&b.z<(diving?G.high:ai(q,'kHigh'))){
+ if(near<(diving?ai(q,'gStretch'):ai(q,'kReach')*.6)&&b.z<(diving?G.high:ai(q,'kHigh'))){
   const sp=Math.hypot(b.vx,b.vy);
   if(toward>ai(q,'gTrap')){const keep=ai(q,'gParry');b.vx=q.team*toward*keep;b.vy=(Math.sign(b.y-q.y)||1)*sp*keep;b.vz=Math.abs(b.vz)*keep+2;b.knuckle=0;last=q;say('선방! 쳐냈습니다');snd(180,.12,.5);shake=6}
   else if(toward>0&&coming){b.vx=q.team;b.vy*=.2;b.vz=0;b.knuckle=0;last=q;say('선방! 공을 죽였습니다');snd(150,.1,.4)}
@@ -52,7 +55,7 @@ function benchMenu(m,title,label,before){
 function turn(f){if(flip==f)return;flip=f;for(const v of[eye,look]){v[0]*=-1;v[1]*=-1}}
 function aiSubs(){const q=tiredest(-1);if(q.sta<TUNE.sta.aiSub)substitute(-1,q)}
 function halftime(){turn(-1);for(const q of players)q.sta=Math.min(1,q.sta+TUNE.sta.half);aiSubs()}
-function newGame(){turn(1);fresh()}
+function newGame(){turn(1);fresh();hypeReset()}
 {const e=document.createElement('button');e.textContent='교체·작전';e.onclick=()=>{e.blur();if(!paused)menu('작전 타임','계속')};$('top').append(e)}
 ;
 // ===== skills =====
@@ -60,22 +63,52 @@ function newGame(){turn(1);fresh()}
 const grade=q=>q.sm??TUNE.grade[q.name]??3;
 // 선수가 설정한 개인기가 있으면 그것만 쓴다
 const usable=q=>{const set=q.moveSet&&Object.values(q.moveSet),l=TUNE.moves.filter(m=>m.g<=grade(q)&&(!set||set.includes(m.name)));return l.length?l:[TUNE.moves[0]]};
-function kickTo(q,a,v,z){b.vx=q.vx+Math.cos(a)*v;b.vy=q.vy+Math.sin(a)*v;b.vz=z;b.wz=0;b.knuckle=0;last=q;holder=null}
+// 복합 능력치(0~1). 체력과 중심이 떨어지면 함께 낮아진다
+const tired=v=>TUNE.sta.floor+(1-TUNE.sta.floor)*(v??1);
+const blend=(q,k)=>Math.max(0,Math.min(1,Object.entries(TUNE.mix[k]).reduce((s,[n,w])=>s+(q.stat??stat)[n]*w,0)/100*tired(q.sta)*tired(q.bal)));
+const versus=(a,ka,c,kc)=>{const x=blend(a,ka)**2,y=blend(c,kc)**2;return x/(x+y||1)}; // 맞대결 우위: 같으면 0.5
+const clean=m=>1-(1-m)**2; // 실수 없이 해낼 확률
+const burstOf=(q,m)=>m.body[1]*(.3+blend(q,'burst'));
+// 개인기를 쓰면 몸이 갈 곳(to)과 그 뒤 공을 따라갈 곳(next)
+function movePlan(q,m,s){
+ const T=m.feint+(m.spin??0),h=q.h,a=h+m.body[0]*s,d=m.then?h+m.then[1]*s:h+m.ball[0]*s,v=burstOf(q,m);
+ const to={x:clip(q.x+(q.vx+Math.cos(a)*v)*T,W.L-1),y:clip(q.y+(q.vy+Math.sin(a)*v)*T,W.S-1)};
+ return{T,to,next:{x:clip(to.x+Math.cos(d)*m.ball[1]*T,W.L-1),y:clip(to.y+Math.sin(d)*m.ball[1]*T,W.S-1)}};
+}
+function kickTo(q,a,v,z){b.vx=q.vx+Math.cos(a)*v;b.vy=q.vy+Math.sin(a)*v;b.vz=z;b.wz=0;b.knuckle=0;last=q;holder=carrier=null}
+// 개인기 공 경로: [몸 기준 각도(+ 는 누른 쪽), 거리, 높이]
+const PATHS={'바디 페인트':[[.9,.9,.08],[-.2,.95,.08]],'뒤로 당기기':[[.1,1.1,.08],[.3,.45,.08],[2.6,.8,.08]],
+ '마르세유 턴':[[.3,.55,.08],[1.8,.7,.08],[3.1,.6,.08],[4.6,.75,.08],[6.3,1,.08]],'띄워 넘기기':[[0,.6,.3],[0,.9,2.1],[0,1.5,1.2]],
+ '엘라스티코':[[.5,1,.08],[1.3,1.15,.12],[-.3,.7,.08],[-1.2,1,.08]],'스텝 오버':[[.5,.8,.08],[-.5,.8,.08],[.8,1,.08]],
+ '시저스':[[.6,.8,.08],[-.6,.8,.08],[.6,.8,.08],[-.9,1,.08]],'라 크로케타':[[1,.7,.08],[-1,.7,.08],[-.4,1.1,.08]]};
+function pathStep(q,dt){
+ const P=q.path,k=(time-P.t0)/P.dur,n=P.pts.length-1;
+ if(q.stun>time||q.fall>time||dist(q,b)>reach(q)+1){q.path=null;return} // 뺏기거나 끊김
+ if(k>=1){b.vx=q.vx+Math.cos(P.out)*P.v;b.vy=q.vy+Math.sin(P.out)*P.v;q.tapT=time;q.path=null;return}
+ const u=k*n,i=Math.min(n-1,u|0),f=(u-i)**2*(3-2*(u-i)),[a,r,z]=P.pts[i].map((v,j)=>v+(P.pts[i+1][j]-v)*f);
+ const tx=q.x+q.vx*dt+Math.cos(P.h+a)*r,ty=q.y+q.vy*dt+Math.sin(P.h+a)*r,m=Math.min(1,30*dt);
+ b.vx=(tx-b.x)*m/dt;b.vy=(ty-b.y)*m/dt;b.vz=(z-b.z)*m/dt+W.g*dt;b.wz=0;b.knuckle=0;last=q;
+}
 function perform(q,m,side){
  if(q.skillCd>time||q.stun>time||q.wind||dist(q,b)>reach(q)||b.z>.6)return false;
- const s=m.side?side:q.hd,h=q.h,n=m.g/5,miss=(val('터치',q)*n)*TUNE.skill.loose;
- kickTo(q,h+m.ball[0]*s+(rnd()-.5)*miss,m.ball[1],m.ball[2]);
- q.vx+=Math.cos(h+m.body[0]*s)*m.body[1];q.vy+=Math.sin(h+m.body[0]*s)*m.body[1];
- q.skillCd=time+TUNE.skill.cd;q.touch=time+.3;q.jostle=time+m.feint;q.jx=Math.cos(h-1.57*s);q.jy=Math.sin(h-1.57*s);
- q.spin=m.spin?{t:m.spin,w:s*6.283/m.spin}:null;q.next=m.then?{at:time+m.then[0],a:h+m.then[1]*s,v:m.then[2]}:null;
+ hype(q.team,TUNE.hype.move*(1+m.g/5));
+ const s=m.side?side:q.hd,h=q.h,n=m.g/5,miss=(1-blend(q,'dribble'))*2*n*TUNE.skill.loose,push=burstOf(q,m);
+ const at=wrap(ang(q,b.x,b.y)-h),end=m.ball[0]*s+(rnd()-.5)*miss,pts=[[at,dist(q,b),b.z],...(PATHS[m.name]?.map(([a,r,z])=>[a*s,r,z])??[[end*.45,1,m.ball[2]?.9:.08],[end,1.05,m.ball[2]?1.4:.08]])];
+ if(m.then)pts.push([m.then[1]*s,1.15,.08]);
+ const last_=pts.at(-1);q.path={t0:time,dur:m.spin??(.3+n*.25)*lerp(TUNE.act.skillTime,st(q,'민첩')),h,pts,out:h+last_[0],v:m.then?m.then[2]:m.ball[1]*.7};last=q;
+ q.vx+=Math.cos(h+m.body[0]*s)*push;q.vy+=Math.sin(h+m.body[0]*s)*push;
+ q.skillCd=time+TUNE.skill.cd;q.touch=q.path.t0+q.path.dur+.05;q.jostle=time+m.feint;q.jx=Math.cos(h-1.57*s);q.jy=Math.sin(h-1.57*s);
+ q.spin=m.spin?{t:m.spin,w:s*6.283/m.spin}:null;q.next=null;
  if(m.ball[2])b.ghost=time+.4;
  // 앞의 상대는 반응속도가 느릴수록 오래 속는다
- for(const o of field(-q.team))if(dist(o,q)<TUNE.skill.range&&Math.abs(wrap(ang(q,o.x,o.y)-h))<TUNE.skill.arc)o.stun=Math.max(o.stun??0,time+m.feint*(.4+val('반응속도',o)*2)*(.5+n/2));
+ for(const o of field(-q.team))if(dist(o,q)<TUNE.skill.range&&Math.abs(wrap(ang(q,o.x,o.y)-h))<TUNE.skill.arc)o.stun=Math.max(o.stun??0,time+m.feint*(.4+val('반응속도',o)*2)*(.5+n/2)*(.5+versus(q,'dribble',o,'contain')));
  q.act=m.name;snd(500,.08,.2);return true;
 }
 // 조작 선수: 방향키 + F. 좌우가 있는 기술은 누른 쪽이 몸의 어느 편인지 따라간다
 var skill;
 function skillStep(q,dt){
+ if(q.path)pathStep(q,dt);
+ if(q.tk&&!q.tk.done&&time>=q.tk.hit)pokeHit(q);
  if(q.spin){q.h+=q.spin.w*dt;if((q.spin.t-=dt)<=0)q.spin=null}
  if(q.next&&time>q.next.at){if(dist(q,b)<reach(q)+.8)kickTo(q,q.next.a,q.next.v,0);q.next=null}
 }
@@ -98,29 +131,97 @@ function bestMate(q){return field(q.team).filter(o=>o!=q).sort((a,c)=>rate(c)-ra
 function xg(pt,team,q){const gx=team*W.L,d=Math.hypot(gx-pt.x,pt.y),a=Math.abs(wrap(Math.atan2(W.goalW-pt.y,gx-pt.x)-Math.atan2(-W.goalW-pt.y,gx-pt.x)));return Math.min(1,a*ai(q,'shotAngle'))*Math.exp(-d/(val('슛파워',q)*ai(q,'shotRange')))}
 // AI 킥: 동작 시작 → 게이지 → 조준 → 무게 반영 → 크로스 표시
 function kickAI(q,to,name,v,err,el){
+ if(feverOn(q))v*=TUNE.hype.power;
  const before=q.wind;windUp(q,to,name,v,err,el);
  const started=q.wind!==before;
- if(started){chargeShot(q,to,name);aimShot(q,to,name)}
+ if(started){sfx.scrape?.(q.wind.dur);chargeShot(q,to,name);aimShot(q,to,name)}
  slowSwing(q,to,name);
  if(started)markCross(q,to,name);
 }
 function windUp(q,to,name,v,err,el=0){if(q.wind||b.z>1.3)return;q.wind={t0:time,dur:ai(q,'kickTime'),name,o:{s:[1,el,0,.15,0,0],v,a:ang(b,to.x,to.y),e:err}};q.to=[to.x,to.y]}
 // 선수 판단: 전술 반영 이동 → 차징 → 크로스 → 레슬링
 function bot(q){botTactics(q);botCharge(q);botCross(q);botWrestle(q)}
+// 몸을 던지는 순간의 맞대결: 지면 상대가 공을 감춰 조준이 빗나간다
+const shieldAim=(q,k,h,a)=>rnd()<versus(q,k,h,'keep')?a:a+(rnd()<.5?-1:1)*(.4+blend(h,'keep')*.6);
+// 몸을 던졌을 때 공에 닿을 가능성: 뻗는 길과 공이 갈 길이 가장 가까워지는 거리로 잰다
+function lineUp(q,h,a,speed,dur,extra,width){
+ let best=Infinity;
+ for(let i=1;i<=6;i++){const T=dur*i/6,s=speed*T+extra*i/6;best=Math.min(best,Math.hypot(b.x+h.vx*T-q.x-Math.cos(a)*s,b.y+h.vy*T-q.y-Math.sin(a)*s))}
+ return Math.max(0,1-best/width);
+}
+// 선수의 플레이스타일: 저장된 값이 없으면 선수 번호(없으면 이름)로 정해 늘 같다
+function playstyle(q){
+ let h=2166136261;for(const c of String(q.pid??q.name))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
+ h=Math.imul(h^(h>>>15),2246822519)>>>0;
+ return{risk:(h&1023)/511.5-1,link:(h>>>16&1023)/511.5-1}}
+// 선수별 가중치: T 공 가졌을 때와 압박, R 움직임. 감독 전술(q.tac)은 마지막에 곱한다
+function persona(q){
+ const P=TUNE.persona,s=q.stat??stat,all=Object.values(s),mean=all.reduce((a,v)=>a+v,0)/all.length;
+ const edge=mix=>Object.entries(typeof mix=='string'?TUNE.mix[mix]:mix).reduce((a,[n,w])=>a+((s[n]??mean)-mean)*w,0)/100; // 내 평균 대비 강점
+ const style=playstyle(q),tac=q.tac,limit=v=>1+clip(v-1,P.cap),base=TEND[q.tend],role=TUNE.role[q.tend];
+ const factor=k=>{const b=P.body[k]??{};
+  return limit(1+edge(P.mix[k]))*limit(hr(q)**(b.ht??0)*wr(q)**(b.wt??0))*limit(1+style.risk*(P.style.risk[k]??0)+style.link*(P.style.link[k]??0))*(tac?.[k]??1)};
+ const shift=k=>{const a=P.add[k];return clip((edge(a.up)-edge(a.down))*a.k,a.cap)+(tac?.[k]??0)};
+ const T={},R={high:role.high+shift('high'),come:Math.max(0,role.come+shift('come')+style.link*P.style.come),guard:tac?.guard??null,side:tac?.side??0};
+ for(const k of['shoot','pass','drib','run','press'])T[k]=base[k]*factor(k);
+ for(const k of['wide','run','press','nut','bump'])R[k]=role[k]*factor(k);
+ if(tac)T.len={짧은패스:tac.short,긴패스:tac.long};
+ return{T,R,style}}
+// 수비 선택: 기다리기, 짧은 태클, 하드 태클, 슬라이딩을 성공 확률과 뚫렸을 때 위험으로 겨룬다
+function defend(q){
+ const h=holder;if(!h||h.team==q.team||h.gk||time<=q.tackle||q.stun>time||q.fall>time||q.slide>time||q.lunge>time||q.dash||q.chg!=null||b.z>1)return;
+ const base=ai(q,'dribBase'),threat=xg(h,h.team,q)+base,win=threat+xg(b,q.team,h)+base;
+ const cover=Math.min(...field(q.team).filter(o=>o!==q).map(o=>dist(o,h)/val('속도',o)));
+ const bold=.5+blend(q,'aggression'),press=persona(q).T.press,temp=ai(q,'temp')*val('판단',q);
+ const lead=ai(q,'readBall')*blend(q,'read'),aimAt=T=>Math.atan2(b.y+h.vy*T*Math.min(1,lead)-q.y,b.x+h.vx*T*Math.min(1,lead)-q.x)+(rnd()-.5)*(1-blend(q,'read'));
+ const off=a=>Math.abs(wrap(a-q.h));
+ // 실패하면 쓰러진 동안 상대가 전진하고, 다시 뺏을 기회도 놓친다
+ const score=(p,down)=>{const run=val('속도',h)*Math.min(down,cover),gx=-q.team*W.L-h.x,gy=-h.y,g=Math.hypot(gx,gy)||1,beaten=xg({x:h.x+gx/g*run,y:h.y+gy/g*run},h.team,q)+base;
+  return p*win-(1-p)*(beaten+win)*(down/(down+cover||1))*(1-urgency(q.team))/(bold*press)};
+ const opts=[{u:0}];
+ if(dist(q,b)<reach(q)&&off(ang(q,b.x,b.y))<ai(q,'pokeArc')){
+  const gap=dist(h,b),p=Math.min(1,clean(versus(q,'poke',h,'keep'))*(.5+gap/(gap+dist(q,b)||1)));
+  opts.push({u:score(p,ai(q,'pokeCd')/press),run:()=>{
+   q.tackle=time+ai(q,'pokeCd')/press;startPoke(q,h,p)}})}
+ {const a=aimAt(TUNE.hard.time),burst=TUNE.hard.burst+val('태클',q)*TUNE.hard.burstStat;
+  if(off(a)<ai(q,'pokeArc')){const p=lineUp(q,h,a,Math.hypot(q.vx,q.vy)+burst,TUNE.hard.time,reach(q),W.r+.25+blend(q,'hard'))**2*versus(q,'hard',h,'keep');
+   opts.push({u:score(p,TUNE.hard.time+(1-blend(q,'hard'))*2),run:()=>{q.h=shieldAim(q,'hard',h,a);q.vx+=Math.cos(q.h)*burst;q.vy+=Math.sin(q.h)*burst;q.lunge=q.stun=time+TUNE.hard.time;q.tackle=time+TUNE.hard.cd;q.lunging=true}})}}
+ {const a=aimAt(TUNE.slide.time),v=val('슬라이딩',q);
+  if(off(a)<ai(q,'pokeArc')){const p=lineUp(q,h,a,v,TUNE.slide.time,.9,.9+blend(q,'slide')*.5)**2*versus(q,'slide',h,'keep');
+   opts.push({u:score(p,TUNE.slide.down),run:()=>{q.h=shieldAim(q,'slide',h,a);q.slide=time+TUNE.slide.time;q.stun=q.tackle=time+TUNE.slide.down;q.slideBall=false;q.vx=Math.cos(q.h)*v;q.vy=Math.sin(q.h)*v}})}}
+ // 기다리는 것보다 나은 시도만 남긴다
+ const good=opts.filter(o=>o.u>=0),w=good.map(o=>Math.exp(o.u/temp));let r=rnd()*w.reduce((a,c)=>a+c,0),k=0;while(k<w.length-1&&(r-=w[k])>0)k++;
+ good[k].run?.();
+}
+// 길 비키기: [능력치 0, 능력치 1]
+TUNE.yieldway={ahead:[.5,1.2],   // 시야: 동료의 몇 초 앞까지 내다보는가
+ space:[2,2.9],            // 위치선정: 공 가진 동료의 길에서 벌리는 거리
+ mate:[.9,1.4],              // 위치선정: 다른 동료와의 간격
+ gain:[2.6,4.2]};            // 위치선정: 비키는 힘
 function botMove(q){
  scrap(q);
- if(!(q.think>time)){q.think=time+val('반응속도',q)*(holder==q?ai(q,'holdThink')*(1-pressure(q)*.4):1);
-  if(holder==q){q.to??=[q.team*W.L,0];decide(q)}else{q.to=place(q);
-   const h=holder;if(h&&h.team!=q.team&&time>(q.tackle??0)&&dist(q,b)<reach(q)-ai(q,'pokeMargin')&&Math.abs(wrap(ang(q,b.x,b.y)-q.h))<ai(q,'pokeArc')){
-    // 공이 몸에서 떨어졌거나, 급하거나, 성향이 거칠 때 발을 뻗는다
-    if(dist(h,b)>ai(q,'expose')*(ai(q,'pokeReach')-TEND[q.tend].press*ai(q,'pokeBrave'))*(1-urgency(q.team))){q.tackle=time+ai(q,'pokeCd')/TEND[q.tend].press;q.follow=time+.2;const a=ang(q,b.x,b.y)+(rnd()-.5)*val('태클',q)/8,s=val('태클',q)*ai(q,'pokePower');b.vx=Math.cos(a)*s;b.vy=Math.sin(a)*s;last=q;holder=null;h.touch=time+.3}}}}
- const dx=q.to[0]-q.x,dy=q.to[1]-q.y,d=Math.hypot(dx,dy)||1,m=Math.min(1,d/ai(q,'arrive')),jog=ai(q,'jog'),U=urgency(q.team);
- // 팀원 길 비켜주기: 가까운 팀원(특히 공 가진 선수)의 진행선에서 옆으로 빠진다
+ const knock_=q.knock>time&&carrier===q&&last===q,gap_=knock_||!holder&&carrier===q; // 내가 친 공을 따라가는 중
+ if(!gap_&&!(q.think>time)){q.think=time+val('반응속도',q)*(holder==q?ai(q,'holdThink')*(q.tac?.think??1)*(1-pressure(q)*.4):1);
+  q.onBall=holder==q;
+  if(q.onBall){q.to??=[q.team*W.L,0];decide(q)}else{q.to=place(q);
+   defend(q)}}
+ // 넛맥 직후에는 공보다 먼저 수비수 옆을 돌아 나간다
+ const rd=q.round?.until>time?q.round:null,ra=rd?ang(q,rd.man.x,rd.man.y):0,rr=rd?reach(rd.man):0;
+ const chase_=gap_&&!knock_?intercept(q):null,aim=rd?[rd.man.x+(Math.cos(ra)-Math.sin(ra)*rd.side)*rr,rd.man.y+(Math.sin(ra)+Math.cos(ra)*rd.side)*rr]:chase_?[chase_.x,chase_.y]:q.to,held=holder??carrier;
+ const dx=aim[0]-q.x,dy=aim[1]-q.y,d=Math.hypot(dx,dy)||1,m=gap_||rd?1:Math.min(1,d/ai(q,'arrive')),jog=ai(q,'jog'),U=urgency(q.team);
+ // 팀원 길 비켜주기: 공 가진 동료는 앞으로 갈 길 전체를, 다른 동료는 겹치는 자리를 피한다
  let ix=dx/d*m,iy=dy/d*m;
- if(holder!==q)for(const o of field(q.team)){if(o===q)continue;const rx=q.x-o.x,ry=q.y-o.y,r=Math.hypot(rx,ry)||.01,R=o===holder?2.6:1.5;if(r>=R)continue;
-  const w=1-r/R,sp=Math.hypot(o.vx,o.vy),s=Math.sign(o.vx*ry-o.vy*rx)||1;ix+=rx/r*w;iy+=ry/r*w;if(sp>.5){ix-=o.vy/sp*s*w*1.5;iy+=o.vx/sp*s*w*1.5}}
+ const Y=TUNE.yieldway,see=st(q,'시야'),pos=st(q,'위치선정');
+ if(held!==q)for(const o of field(q.team)){if(o===q)continue;
+  const lead=o===held?lerp(Y.ahead,see):0,far=o===held?reach(o):0,ex=o.vx*lead+Math.cos(o.h)*far,ey=o.vy*lead+Math.sin(o.h)*far;
+  const k=Math.max(0,Math.min(1,((q.x-o.x)*ex+(q.y-o.y)*ey)/(ex*ex+ey*ey||1))),rx=q.x-o.x-ex*k,ry=q.y-o.y-ey*k,r=Math.hypot(rx,ry)||.01;
+  const R=(o===held?lerp(Y.space,pos):lerp(Y.mate,pos))*(girth(q)+girth(o))/2;
+  // 가려는 자리가 동료의 길 안이면 길 밖으로 옮긴다
+  if(o===held){const u=Math.max(0,Math.min(1,((aim[0]-o.x)*ex+(aim[1]-o.y)*ey)/(ex*ex+ey*ey||1))),ax=aim[0]-o.x-ex*u,ay=aim[1]-o.y-ey*u,a=Math.hypot(ax,ay);
+   if(a<R){const nx=a>.1?ax/a:rx/r,ny=a>.1?ay/a:ry/r,tx=o.x+ex*u+nx*R-q.x,ty=o.y+ey*u+ny*R-q.y,t=Math.hypot(tx,ty)||1,g=Math.min(1,t/ai(q,'arrive'));ix=tx/t*g;iy=ty/t*g}}
+  if(r<R){const w=(1-r/R)*(o===held?lerp(Y.gain,pos):1);ix+=rx/r*w;iy+=ry/r*w}}
  const il=Math.max(1,Math.hypot(ix,iy));
- input={x:ix/il,y:iy/il,boost:holder==q?jog+(1-jog)*(1-pressure(q)*.5):d>ai(q,'sprintAt')*(1-U*.5)?1:jog};
+ input={x:ix/il,y:iy/il,boost:held==q?(knock_||q.cutRun>time?1:jog+(1-jog)*(1-pressure(q)*.5*(1-blend(q,'composure')))):d>ai(q,'sprintAt')*(1-U*.5)?1:jog};
 }
 function actors(dt){
  syncMoves();syncBats();
@@ -140,20 +241,26 @@ function actors(dt){
   if(a.team!=c.team){collide(a,c,nx,ny);a.bal=Math.max(0,a.bal-base*sc);c.bal=Math.max(0,c.bal-base*sa)}
   a.x-=nx*o*sc/(sa+sc);a.y-=ny*o*sc/(sa+sc);c.x+=nx*o*sa/(sa+sc);c.y+=ny*o*sa/(sa+sc)}}));
  p=ctl;
- arcadeStep(dt);aerialStep();trapStep();burdenStep(dt);wrestleStep();recordPlay(dt);
+ arcadeStep(dt);aerialStep();trapStep();burdenStep(dt);wrestleStep();clinchStep(dt);recordPlay(dt);
 }
 ;
 // ===== brain =====
 // 시야·예측·팀 역할
-const sees=(q,o)=>dist(q,o)<ai(q,'aware')||Math.abs(wrap(ang(q,o.x,o.y)-q.h))<ai(q,'fov');
+const off_=(q,k)=>{const[m,lo,hi]=TUNE.off[k];return lo+(hi-lo)*blend(q,m)};
+const sees=(q,o)=>dist(q,o)<off_(q,'aware')||Math.abs(wrap(ang(q,o.x,o.y)-q.h))<off_(q,'fov');
+// 자리 오차: 위치선정이 낮을수록 좋은 자리에서 더 벗어난다. 잠깐 유지해 떨리지 않게 한다
+function drift(q){
+ if(!(q.drift?.until>time)||q.drift.until>time+2){const a=rnd()*Math.PI*2,r=rnd()*off_(q,'drift');q.drift={until:time+1.5,x:Math.cos(a)*r,y:Math.sin(a)*r}}
+ return q.drift}
 const soon=(o,t)=>({x:clip(o.x+o.vx*t,W.L-.5),y:clip(o.y+o.vy*t,W.S-.5)});
 // 흐르는 공의 앞길: 실제 공 물리(fly, wall)를 그대로 미리 돌려 본다. 벽 반사, 마찰, 바운드 포함
 const PATH={at:-1,pts:[]},PATH_DT=1/60,PATH_EVERY=3,PATH_SEC=2;
-function ballPath(){
- if(PATH.at===time)return PATH.pts;
- const keep={...b},pts=[{t:0,x:b.x,y:b.y,z:b.z}];
+function ballPath(v){
+ if(!v&&PATH.at===time)return PATH.pts;
+ const keep={...b};if(v)Object.assign(b,{vx:v.vx,vy:v.vy,vz:0,wx:-v.vy/W.r,wy:v.vx/W.r,wz:0,knuckle:0}); // v: 이렇게 치면 어디로 갈지
+ const pts=[{t:0,x:b.x,y:b.y,z:b.z}];
  for(let i=1;i<=PATH_SEC/PATH_DT;i++){fly(PATH_DT);wall();if(i%PATH_EVERY===0)pts.push({t:i*PATH_DT,x:b.x,y:b.y,z:b.z})}
- Object.assign(b,keep);PATH.at=time;PATH.pts=pts;return pts}
+ Object.assign(b,keep);if(!v){PATH.at=time;PATH.pts=pts}return pts}
 // q가 가장 빨리 공을 잡을 수 있는 지점과 시간. 판단이 높을수록 더 먼 앞까지 읽는다
 function intercept(q){
  const pts=ballPath(),see=ai(q,'readBall'),speed=val('속도',q),
@@ -163,90 +270,198 @@ function intercept(q){
  return{t:last_.t+need(last_),x:last_.x,y:last_.y}}
 // 선로가 열린 정도: 보이는 상대가 공이 지나갈 때 어디 있을지 내다본다
 // 키퍼가 두 골 모서리를 모두 가릴수록 슛 점수를 낮춰 패스를 더 고려한다. 판단이 낮으면 덜 살핀다
-function keeperOpen(q,t){
+function keeperOpen(q,t,from=q){
  const k=players.find(o=>o.team===-t&&o.gk);if(!k)return 1;
- const gap=y=>{const ux=W.L*t-q.x,uy=y-q.y,u=Math.max(0,Math.min(1,((k.x-q.x)*ux+(k.y-q.y)*uy)/(ux*ux+uy*uy||1)));return Math.hypot(q.x+ux*u-k.x,q.y+uy*u-k.y)};
+ const gap=y=>{const ux=W.L*t-from.x,uy=y-from.y,u=Math.max(0,Math.min(1,((k.x-from.x)*ux+(k.y-from.y)*uy)/(ux*ux+uy*uy||1)));return Math.hypot(from.x+ux*u-k.x,from.y+uy*u-k.y)};
  const open=Math.min(1,Math.max(gap(W.goalW*.8),gap(-W.goalW*.8))/(W.goalW*1.5));
  return 1-(1-open)*.6*val('판단',q)}
-function lane(a,c,team,q=a){const who=q.stat?q:ctl;let m=1;const ux=c.x-a.x,uy=c.y-a.y,l=ux*ux+uy*uy||1,len=Math.sqrt(l),w=ai(who,'laneSpread'),see=ai(who,'foresee');
+function lane(a,c,team,q=a,speed){const who=q.stat?q:ctl;let m=1;const ux=c.x-a.x,uy=c.y-a.y,l=ux*ux+uy*uy||1,len=Math.sqrt(l),w=ai(who,'laneSpread'),see=ai(who,'foresee');
  for(const o of field(-team)){if(!sees(who,o))continue;
-  const at=p_=>Math.max(0,Math.min(1,((p_.x-a.x)*ux+(p_.y-a.y)*uy)/l)),f=soon(o,at(o)*len/val('슛파워',who)*see*2),k=at(f);
-  m=Math.min(m,Math.hypot(f.x-a.x-ux*k,f.y-a.y-uy*k)/(1+len*k*w))}return m}
+  const at=p_=>Math.max(0,Math.min(1,((p_.x-a.x)*ux+(p_.y-a.y)*uy)/l)),f=soon(o,at(o)*len/(speed??val('슛파워',who))*see*2),k=at(f);
+  m=Math.min(m,Math.hypot(f.x-a.x-ux*k,f.y-a.y-uy*k)/(1+len*k*w))}
+ for(const o of field(team)){if(o===who||!sees(who,o)||dist(o,c)<reach(o))continue;
+  const k=((o.x-a.x)*ux+(o.y-a.y)*uy)/l;if(k<=0||k>=1)continue;
+  m=Math.min(m,1-Math.max(0,1-Math.hypot(o.x-a.x-ux*k,o.y-a.y-uy*k))*st(who,'판단'))}
+ return m}
+// 2대1: 짧게 주고 바로 앞으로 뛴다. 받은 선수는 잠시 돌려줄 곳으로 기억한다
+function giveAndGo(q,o){
+ if(rnd()>blend(q,'runner')*blend(q,'link')*persona(q).T.run)return;
+ q.run=time+off_(q,'runTime');q.runY=clip(q.y+(q.y>o.y?1:-1)*off_(q,'scan'),W.S-1);o.wall={who:q,until:q.run};
+}
+// 그 지점까지 걸리는 시간: 거리, 몸 돌리기, 지금 관성 되돌리기, 남은 체력. 체형은 val 에 들어 있다
+function travel(q,c){
+ const dx=c.x-q.x,dy=c.y-q.y,d=Math.hypot(dx,dy);
+ return d/(val('속도',q)*tired(q.sta))+Math.max(0,Math.abs(wrap(ang(q,c.x,c.y)-q.h))-1)/val('민첩',q)+Math.max(0,-(q.vx*dx+q.vy*dy)/(d||1))/val('가속도',q)}
+// 자리 점수 보정: 늦게 닿을수록 깎고, 직전 목표 근처면 더한다
+function spotScore(q,c){
+ const e=travel(q,c),H=lerp(TUNE.spot.horizon,blend(q,'runner'));
+ const keep=q.spot&&time-q.spot.at<TUNE.spot.memory?Math.max(0,1-dist(c,q.spot)/off_(q,'scan'))*lerp(TUNE.spot.keep,blend(q,'composure')):0;
+ return keep-e/(e+H)}
+// 방향을 꺾어 제치기: 크게 꺾을수록, 드리블이 상대 수비보다 나을수록 상대의 발이 묶인다
+function cut(q,h){
+ if(q.cutCd>time||dist(q,b)>reach(q))return;
+ const o=field(-q.team).filter(o=>!(o.stun>time)&&dist(o,q)<TUNE.skill.range).sort((a,c)=>dist(a,q)-dist(c,q))[0];if(!o)return;
+ const turn=Math.abs(wrap(h-(Math.hypot(q.vx,q.vy)>1?Math.atan2(q.vy,q.vx):q.h))),away=(1-Math.cos(wrap(h-ang(q,o.x,o.y))))/2;
+ const quick=blend(q,'burst'),push=lerp(TUNE.cut.push,quick)*away,limit=lerp(TUNE.aim.turn,st(q,'민첩'))/girth(q),win=versus(q,'dribble',o,'contain');
+ q.cutCd=time+lerp(TUNE.cut.cd,st(q,'민첩'));q.cutRun=time+lerp(TUNE.cut.time,quick)*away;
+ // 개인기와 같은 채 경로로 공을 감아 새 방향에 놓는다
+ const h0=q.h;q.h+=clip(wrap(h-q.h),limit);q.vx+=Math.cos(h)*push;q.vy+=Math.sin(h)*push;
+ q.path={t0:time,dur:lerp(TUNE.cut.carry,st(q,'터치')),h:h0,pts:[[wrap(ang(q,b.x,b.y)-h0),dist(q,b),b.z],[wrap(h-h0),1,.08]],out:h,v:push*.5};q.touch=q.path.t0+q.path.dur+.05;last=q;
+ if(rnd()<clean(win)*Math.min(1,turn/(Math.PI/2)))o.stun=Math.max(o.stun??0,time+val('반응속도',o)*(1+win))}
 function decide(q){
- const T=TEND[q.tend],R=TUNE.role[q.tend],t=q.team,opts=[],U=urgency(t),P=pressure(q),adv=ai(q,'advance')*(1+U);
+ const{T,R,style}=persona(q),t=q.team,opts=[],U=urgency(t),P=pressure(q),calm=1-P*(1-blend(q,'composure')),temp=ai(q,'temp')*val('판단',q)*(1+P*2*(1-blend(q,'composure'))),adv=ai(q,'advance')*(1+U);
  const add=(p,gain,loss,w,run,act)=>opts.push({u:p*gain*w-(1-p)*loss,run,act});
- const risk=pt=>(ai(q,'caution')+xg(pt,-t,q))*(1-U*.5);
+ const draw=list=>{const w=list.map(o=>Math.exp(o.u/temp));let r=rnd()*w.reduce((a,c)=>a+c,0),i=0;while(i<w.length-1&&(r-=w[i])>0)i++;return list[i]};
+ const risk=pt=>(ai(q,'caution')+xg(pt,-t,q))*(1-U*.5)*(1-style.risk*TUNE.persona.style.caution);
  const goal={x:t*W.L,y:(rnd()-.5)*W.goalW*2*(1-val('골결정력',q)*2)},d=dist(q,goal),shot=d>W.L*.5?'중거리슛':'골결정력';
- add(lane(q,goal,t)*(1-val(shot,q)*2)*keeperOpen(q,t),xg(q,t,q)*ai(q,'goalGain')*(1+U*.5),risk(q),T.shoot,()=>kickAI(q,goal,'상대 슛',val('슛파워',q)*(ai(q,'shotMinPow')+(1-ai(q,'shotMinPow'))*Math.min(1,d/W.L)),shot),'슛');
+ add(lane(q,goal,t)*clean(blend(q,shot=='중거리슛'?'mid':'finish'))*calm*keeperOpen(q,t),xg(q,t,q)*ai(q,'goalGain')*(1+U*.5),risk(q),T.shoot,()=>kickAI(q,goal,'상대 슛',val('슛파워',q)*(ai(q,'shotMinPow')+(1-ai(q,'shotMinPow'))*Math.min(1,d/W.L)),shot),'슛');
+ const first_=opts.length; // 여기부터 패스 후보
  for(const o of field(t))if(o!=q&&!(o.fall>time)){
-  const running=o.run>time,feet=soon(o,val('반응속도',q)),spots=[[feet,'패스',0]];
-  if(running)spots.push([{x:clip(feet.x+t*ai(q,'ahead'),W.L-1),y:feet.y},'스루',ai(q,'through')]);
+  const running=o.run>time&&sees(q,o),feet=soon(o,val('반응속도',q)),wall=q.wall?.who===o&&q.wall.until>time?blend(q,'link'):0,spots=[[feet,'패스',wall*ai(q,'passBase')]];
+  if(running){const miss=(1-blend(q,'through'))*2;
+    spots.push([{x:clip(feet.x+t*off_(q,'lead')+(rnd()-.5)*miss,W.L-1),y:clip(feet.y+(rnd()-.5)*miss,W.S-1)},'스루',off_(q,'bonus')*(1+style.risk*TUNE.persona.style.through)+wall*ai(q,'passBase')])}
   for(const [to,act,bonus] of spots){const len=dist(q,to),kind=len<W.L*.6?'짧은패스':'긴패스';
    // 받는 동료가 상대보다 먼저 닿는가
-   const first=Math.min(...field(-t).map(e=>dist(e,to)))-dist(o,to),win=Math.max(ai(q,'winFloor'),Math.min(1,ai(q,'winBase')+first*ai(q,'winStep')));
-   add(lane(q,to,t)*(1-val(kind,q)*2)*win*(sees(q,o)?1:ai(q,'blind')),xg(to,t,o)+(to.x-q.x)*t*adv+ai(q,'passBase')+P*ai(q,'pressPass')+bonus,risk(to),T.pass*(T.len?.[kind]??1)*(o.lure??1),()=>kickAI(q,to,'패스',Math.min(len*ai(q,'passSpeed')+ai(q,'passAdd'),val('슛파워',q)),kind),act)}}
- const fan=ai(q,'fan'),far=Math.min(ai(q,'dribDist'),Math.max(1,nearest(q)*1.5));
- for(let i=-2;i<=2;i++){const h=(t>0?0:Math.PI)+i*fan,to={x:q.x+Math.cos(h)*far,y:q.y+Math.sin(h)*far};
+   const e=[...field(-t)].sort((a,c)=>dist(a,to)-dist(c,to))[0],first=dist(e,to)-dist(act==='스루'?feet:o,to),win=Math.min(1,Math.max(ai(q,'winFloor'),ai(q,'winBase')+first*ai(q,'winStep'))*(.5+versus(o,'receive',e,'contain')));
+   // 긴 거리에서 땅볼 길이 막혀 있으면(길 확률 < 긴패스 실력) 띄워 보낸다
+   const touch_=clean(blend(q,kind=='짧은패스'?'short':'long')),road=lane(q,to,t),air=kind=='긴패스'&&touch_>road,el=air?TUNE.pass.long.el:0;
+   add((air?touch_:road)*touch_*win*(sees(q,o)?1:off_(q,'blind')),xg(to,t,o)+(to.x-q.x)*t*adv+ai(q,'passBase')+P*ai(q,'pressPass')+bonus,risk(to),T.pass*(T.len?.[kind]??1)*(o.lure??1),()=>{kickAI(q,to,'패스',Math.min(air?Math.sqrt(len*W.g/Math.sin(2*el))*TUNE.pass.arcBoost:len*ai(q,'passSpeed')+ai(q,'passAdd'),val('슛파워',q)),kind,el);if(kind=='짧은패스')giveAndGo(q,o)},act)}}
+ // 패스도 받을 사람이 많다고 유리하지 않게, 대표 하나를 뽑아 다른 행동과 겨룬다
+ // 발밑 패스와 스루는 대표를 따로 뽑는다. 스루가 발밑 후보 여럿에 묻히지 않게 한다
+ const passes=opts.splice(first_);for(const k of['패스','스루']){const l=passes.filter(o=>o.act===k);if(l.length)opts.push(draw(l))}
+ // 골문 가는 길을 막는 필드 선수가 없으면(키퍼와 1대1) 돌파 성향 가산을 없애고, 키퍼 품으로는 몰고 가지 않는다
+ const blocks=o=>{const ux=W.L*t-q.x,uy=-q.y,u=((o.x-q.x)*ux+(o.y-q.y)*uy)/(ux*ux+uy*uy||1);return u>0&&u<1&&Math.hypot(o.x-q.x-ux*u,o.y-q.y-uy*u)<W.goalW+reach(o)};
+ const alone=!field(-t).some(blocks),keeper=players.find(o=>o.team===-t&&o.gk),dw=alone?Math.min(1,T.drib):T.drib;
+ // 골 방향, 그 앞쪽의 상대, 진로 막힘(0~1). 뒤에서 쫓는 상대는 거리와 막힘에 넣지 않는다
+ const gh=ang(q,t*W.L,0),face_=o=>Math.cos(wrap(ang(q,o.x,o.y)-gh)),front=field(-t).filter(o=>face_(o)>0);
+ const block=Math.max(0,...front.filter(o=>sees(q,o)).map(o=>face_(o)*(1-dist(o,q)/ai(q,'sense'))));
+ const fan=ai(q,'fan'),far=Math.max(reach(q),Math.min(ai(q,'dribDist'),...front.map(o=>dist(o,q)))),dirs=[];
+ // 드리블 방향 고르기: 행동 점수 + 앞이 빈 만큼 골 방향 + 침착한 만큼 가던 방향 유지 + 능력이 낮을수록 흔들림
+ const steer=()=>{const us=dirs.map(o=>o.u),lo=Math.min(...us),span=Math.max(...us)-lo||1;
+  const rate=o=>(o.u-lo)/span+(1-block)*Math.cos(wrap(o.h-gh))+(q.dribDir==null?0:blend(q,'composure')*Math.cos(wrap(o.h-q.dribDir)))+(rnd()-.5)*(1-blend(q,'dribble'));
+  const best=dirs.map(o=>({o,s:rate(o)})).sort((a,c)=>c.s-a.s)[0].o;q.dribDir=best.h;q.to=[best.to.x,best.to.y];cut(q,best.h)};
+ // 압박: 속은(fooled) 상대와 굳은 상대는 제자리. relief 벗어나는 정도(-1~1), hold 가는 길에 안 뺏길 확률
+ const rivals=field(-t),gap=(pt,T_,fooled)=>Math.min(...rivals.map(o=>dist(o.stun>time||fooled?.(o)?o:soon(o,T_),pt)));
+ const relief=(pt,T_,fooled)=>P*ai(q,'escape')*clip((gap(pt,T_,fooled)-gap(q,0))/ai(q,'sense'),1);
+ const hold=(to,T_,fooled)=>1-Math.max(0,...rivals.filter(o=>!(o.stun>time)&&sees(q,o)).map(o=>{
+  const f=soon(o,T_*.5),ux=to.x-q.x,uy=to.y-q.y,k=Math.max(0,Math.min(1,((f.x-q.x)*ux+(f.y-q.y)*uy)/(ux*ux+uy*uy||1)));
+  const close=Math.max(0,1-Math.hypot(f.x-q.x-ux*k,f.y-q.y-uy*k)/reach(o));
+  return close*(1-versus(q,'dribble',o,'contain'))*(fooled?.(o)?1-versus(q,'dribble',o,'contain'):1)}));
+ // 공을 몰고 to 에 갔을 때의 이득. 드리블과 개인기가 같은 식을 쓴다
+ const worth=to=>alone?xg(to,t,q)*keeperOpen(q,t,to):xg(to,t,q)+(to.x-q.x)*t*adv+ai(q,'dribBase');
+ for(let i=-2;i<=2;i++){const h=i?(t>0?0:Math.PI)+i*fan:gh,to={x:q.x+Math.cos(h)*far,y:q.y+Math.sin(h)*far};
   if(Math.abs(to.x)>W.L-1||Math.abs(to.y)>W.S-1)continue;
-  add(lane(q,to,t)*(1-val('터치',q)*ai(q,'dribRisk'))*(1-P*ai(q,'dribPress')),xg(to,t,q)+(to.x-q.x)*t*adv+ai(q,'dribBase'),risk(q),T.drib,()=>{q.to=[to.x,to.y]},'드리블')}
- const man=field(-t).find(e=>dist(e,q)<ai(q,'nutRange')&&(e.x-q.x)*t>0);
- if(man&&R.nut&&!(q.nut>time))add(1-val('터치',q)*.3-val('반응속도',man)*.5,ai(q,'dribBase')+P,risk(q),T.drib*R.nut,()=>{
-  const s=man.y>q.y?-1:1,a=ang(q,man.x,man.y)+s*ai(q,'nutAngle'),v=Math.hypot(q.vx,q.vy)+TUNE.nut.push;b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;last=q;holder=null;q.nut=time+TUNE.nut.cd;q.touch=time+.45;b.ghost=time+TUNE.nut.ghost;q.to=[man.x+t*3,man.y+s*1.5]},'돌파');
- const mv=usable(q),m=mv[Math.floor(rnd()*mv.length)];
- if(man&&!(q.skillCd>time))add(1-val('터치',q)*m.g/5*.4,ai(q,'dribBase')+P*(.5+m.g/10),risk(q),T.drib,()=>{perform(q,m,man.y>q.y==q.team>0?-1:1);q.to=[q.x+q.team*3,q.y]},m.name);
- const temp=ai(q,'temp')*val('판단',q)*(1+P),w=opts.map(o=>Math.exp(o.u/temp)),sum=w.reduce((a,c)=>a+c,0);let r=rnd()*sum,i=0;while(i<w.length-1&&(r-=w[i])>0)i++;q.act=opts[i]?.act;opts[i]?.run();
+  if(alone&&keeper&&dist(to,keeper)<reach(keeper))continue;
+  const near=nearestFoe(q),T_=far/val('속도',q),p=lane(q,to,t,q,val('속도',q))*clean(blend(q,'dribble'))*calm*Math.min(1,.5+versus(q,'dribble',near,'contain'))*hold(to,T_);
+  dirs.push({h,to,u:p*(worth(to)+relief(to,T_))*dw-(1-p)*risk(q)})}
+ if(dirs.length)opts.push({u:Math.max(...dirs.map(o=>o.u)),run:steer,act:'드리블'});
+ // 치고 달리기(넛맥): 원하는 방향으로 쳐 놓고 따라간다. 방향마다 누가 먼저 닿는지 따져 가장 좋은 곳을 고른다
+ if(!(q.nut>time)&&front.some(o=>dist(o,q)<ai(q,'sense'))){
+  // 짧게·중간·길게 (세기 범위는 스탯)
+  const pushes=[0,.5,1].map(k=>ai(q,'nutPush')+(ai(q,'nutFar')-ai(q,'nutPush'))*k);
+  const runs=[-2,-1,0,1,2].flatMap(i=>pushes.map(push=>{const a=gh+i*ai(q,'fan'),{pts,man,meet}=knockLook(q,a,push);if(!meet)return null;
+   const first=Math.min(...players.filter(o=>o.team===-t&&!(o.stun>time)).map(o=>pts.find(c=>c.t>0&&reachTime(o,c)+val('반응속도',o)<=c.t)?.t??Infinity));
+   const p=Math.max(0,Math.min(1,(first-meet.t)/val('반응속도',q)))*clean(blend(q,'dribble'))*calm*(man?clean(versus(q,'dribble',man,'contain')):1);
+   return{a,push,u:p*(worth(meet)+ai(q,'dribBase')*P)*T.drib*R.nut-(1-p)*risk(q)}})).filter(Boolean).sort((a,c)=>c.u-a.u);
+  if(runs.length)opts.push({u:runs[0].u,act:'돌파',run:()=>{
+   const a=runs[0].a+(rnd()-.5)*(1-blend(q,'dribble'))*ai(q,'fan'),{meet}=nutKick(q,a,runs[0].push),to=meet??knockLook(q,a,runs[0].push).pts.at(-1);
+   const go=ang(q,to.x,to.y),v=Math.hypot(q.vx,q.vy)+ai(q,'nutBurst');q.vx=Math.cos(go)*v;q.vy=Math.sin(go)*v;q.to=[to.x,to.y]}})}
+ // 개인기: 쓸 수 있는 기술을 좌우까지 전부 평가해, 가장 나아 보이는 하나가 패스·슛·드리블과 겨룬다
+ const foe_=field(-t).filter(o=>sees(q,o)&&dist(o,q)<TUNE.skill.range).sort((a,c)=>dist(a,q)-dist(c,q))[0];
+ if(foe_&&!(q.skillCd>time)){
+  const beat=versus(q,'dribble',foe_,'contain'),skillful=blend(q,'dribble');
+  const fools=o=>dist(o,q)<TUNE.skill.range&&Math.abs(wrap(ang(q,o.x,o.y)-q.h))<TUNE.skill.arc; // perform 이 속이는 상대
+  const tries=usable(q).flatMap(m=>(m.side?[-1,1]:[q.hd]).map(s=>{
+   const {T:T_,to,next}=movePlan(q,m,s),control=clean(skillful*(1-m.g/5*(1-skillful)));
+   const p=control*calm*Math.min(1,(m.ball[2]?1:lane(q,to,t,q,val('속도',q)))*(.5+beat))*hold(to,T_,fools);
+   // 이득은 드리블과 같은 거리까지만 견주고, 따돌림 가산은 진로가 막혔을 때만 준다
+   const k_=Math.min(1,far/(dist(q,to)||1)),gain=worth({x:q.x+(to.x-q.x)*k_,y:q.y+(to.y-q.y)*k_})+ai(q,'dribBase')*block*(fools(foe_)?beat:0)+relief(to,T_,fools);
+   return{u:p*gain*dw-(1-p)*risk(q),m,s,next}}));
+  const c=draw(tries);opts.push({u:c.u,run:()=>{if(perform(q,c.m,c.s))q.to=[c.next.x,c.next.y]},act:c.m.name})}
+ const chosen=draw(opts);q.act=chosen?.act;chosen?.run();
 }
+// 동료 h 가 몰고 갈 앞길에 pt 가 있으면, 옆으로 비킨 지점을 돌려준다. 폭은 위치선정이 좋을수록 넓다
+function clearLane(q,h,pt){
+ const a=h.to?ang(h,h.to[0],h.to[1]):ang(h,h.team*W.L,0),ux=Math.cos(a),uy=Math.sin(a),w=ai(q,'sense')*blend(q,'position'),len=ai(h,'dribDist')+ai(q,'sense');
+ const along=p_=>(p_.x-h.x)*ux+(p_.y-h.y)*uy,off=p_=>(p_.y-h.y)*ux-(p_.x-h.x)*uy,f=along(pt),l=off(pt);
+ if(f<=0||f>=len||Math.abs(l)>=w)return null;
+ const at=s=>[clip(h.x+ux*f-uy*s*w,W.L-reach(q)/2),clip(h.y+uy*f+ux*s*w,W.S-reach(q)/2)],side=Math.sign(l)||Math.sign(q.y-h.y)||1,near_=at(side);
+ // 벽에 막혀 비킬 수 없으면 반대쪽으로
+ return Math.abs(off({x:near_[0],y:near_[1]}))<w/2?at(-side):near_}
 // 공 없는 움직임: 압박 → 커버 → 마크 / 침투 → 지원
 function place(q){
- const t=q.team,T=TEND[q.tend],R=TUNE.role[q.tend],side=t>0?0:1,[fx,fy]=FORM[coach.form[side]][q.slot],ours=(holder??last)?.team==t,U=urgency(t);
- const up=field(t).filter(o=>!(o.fall>time)),cut=holder?null:new Map(up.map(o=>[o,intercept(o)])),chase=[...up].sort((a,c)=>cut?cut.get(a).t-cut.get(c).t:eta(a)-eta(c));
- const ball_=soon(b,val('반응속도',q)*ai(q,'foresee')*2),mine={x:-t*W.L,y:0};
- const go=(act,x,y)=>{q.act=act;return[x,y]};
- if(holder!=q&&chase[0]==q&&(!holder||holder.team!=t)){const c=cut?.get(q)??ball_;return go(holder?'압박':'추격',c.x,c.y)}
+ // 우리 팀이 몰고 있으면 터치 사이에도 그 선수가 공 주인이다
+ const held=carrier?.team===q.team?carrier:holder;
+ const t=q.team,{T,R}=persona(q),side=t>0?0:1,[fx,fy]=FORM[coach.form[side]][q.slot],ours=(held??last)?.team==t,U=urgency(t);
+ const up=field(t).filter(o=>!(o.fall>time)),cut=held?null:new Map(up.map(o=>[o,intercept(o)])),chase=[...up].sort((a,c)=>cut?cut.get(a).t-cut.get(c).t:eta(a)-eta(c));
+ const ball_=soon(b,val('반응속도',q)*ai(q,'foresee')*2),mine={x:-t*W.L,y:0},e=drift(q);
+ const go=(act,x,y)=>{q.act=act;return(held&&held!==q&&held.team===t&&clearLane(q,held,{x,y}))||[x,y]};
+ if(held!=q&&chase[0]==q&&(!held||held.team!=t)){const c=cut?.get(q)??ball_;return go(held?'압박':'추격',c.x,c.y)}
  // 흐른 공: 1순위가 조작 선수이거나 공이 가까우면 2순위도 함께 간다
- if(!holder&&chase[1]==q&&(!spectating&&chase[0]==ctl||dist(q,b)<4)){const c=cut.get(q);return go('추격',c.x,c.y)}
+ if(!held&&chase[1]==q&&(!spectating&&chase[0]==ctl||dist(q,b)<ai(q,'sense'))){const c=cut.get(q);return go('추격',c.x,c.y)}
  const ax=t*(fx+TACTIC[coach.tactic[side]]+R.high+U*.2)*W.L*ai(q,'anchor')+b.x*ai(q,'follow'),ay=fy*W.S*ai(q,'wide')*R.wide+b.y*ai(q,'shade')+(R.side??0)*W.S;
  if(ours)q.man=null;
  if(!ours){
   if(R.guard==='man'){const foes=field(-t),m=foes.includes(q.man)?q.man:(q.man=[...foes].sort((a,c)=>dist(a,q)-dist(c,q))[0]);
-   if(m){const f=soon(m,val('반응속도',q));return go('대인마크',f.x+(mine.x-f.x)*ai(q,'markPull'),f.y+(mine.y-f.y)*ai(q,'markPull'))}}
+   if(m){const f=soon(m,val('반응속도',q)),k=off_(q,'markPull'),c=m===held?0:off_(q,'cut');return go('대인마크',f.x+(mine.x-f.x)*k+(b.x-f.x)*c+e.x,f.y+(mine.y-f.y)*k+(b.y-f.y)*c+e.y)}}
   if(R.guard==='zone'){const z={x:clip(ax,W.L-2),y:clip(ay,W.S-1)},m=field(-t).filter(o=>dist(o,z)<W.S*ai(q,'zoneArea')).sort((a,c)=>dist(a,z)-dist(c,z))[0];
-   return go('지역방어',m?m.x+(mine.x-m.x)*ai(q,'zonePull'):z.x,m?m.y*ai(q,'zoneTuck'):z.y)}
-  if(holder&&R.press*(1+U)*T.press>ai(q,'double')&&chase[1]==q)return go('협공',ball_.x,ball_.y);
+   return go('지역방어',(m?m.x+(mine.x-m.x)*ai(q,'zonePull'):z.x)+e.x,(m?m.y*ai(q,'zoneTuck'):z.y)+e.y)}
+  if(held&&R.press*(1+U)*T.press>ai(q,'double')&&chase[1]==q)return go('협공',ball_.x,ball_.y);
   const rest=up.filter(o=>o!=chase[0]).sort((a,c)=>dist(a,mine)+dist(a,b)-dist(c,mine)-dist(c,b));
-  if(rest[0]==q){const k=ai(q,'cover');return go('커버',b.x+(mine.x-b.x)*k,b.y*(1-k))}
+  if(rest[0]==q){
+    // 압박하던 동료가 벗겨진 걸 읽으면 커버가 바로 막아선다
+    const c=chase[0],beaten=held&&c&&(c.stun>time||(c.x-held.x)*t>0),k=off_(q,'cover')*(beaten&&rnd()<clean(blend(q,'mark'))?.3:1);
+    return go('커버',b.x+(mine.x-b.x)*k+e.x,b.y*(1-k)+e.y)}
   // 위험한 상대부터 한 명씩 맡는다
-  const free=rest.slice(1),foes=field(-t).filter(o=>o!=holder).sort((a,c)=>xg(c,-t,q)-xg(a,-t,q));
+  const free=rest.slice(1),foes=field(-t).filter(o=>o!=held).sort((a,c)=>xg(c,-t,q)-xg(a,-t,q));
   for(const m of foes){if(!free.length)break;const who=free.sort((a,c)=>dist(a,m)-dist(c,m)).shift();
-   if(who==q){const f=soon(m,val('반응속도',q)*ai(q,'foresee'));return go('마크',f.x+(mine.x-f.x)*ai(q,'markPull'),f.y*ai(q,'freeTuck'))}}
+   if(who==q){const f=soon(m,val('반응속도',q)*blend(q,'mark')),c=off_(q,'cut');return go('마크',f.x+(mine.x-f.x)*off_(q,'markPull')+(b.x-f.x)*c+e.x,f.y*ai(q,'freeTuck')+(b.y-f.y)*c+e.y)}}
   return go('복귀',ax,ay)}
- const last_=Math.max(...field(-t).map(o=>o.x*t)),depth={x:t*Math.min(W.L-2,last_+ai(q,'ahead')),y:ay};
- if(q.run>time)return go('침투',depth.x,depth.y);
- if(holder&&holder!=q&&R.run&&!up.some(o=>o.run>time)&&pressure(holder)<R.run&&sees(holder,q)&&Math.min(...field(-t).map(o=>dist(o,depth)))>ai(q,'runSpace')/(T.run||1)){q.run=time+ai(q,'runTime');return go('침투',depth.x,depth.y)}
- const cx=ax+(b.x-ax)*R.come,cy=ay+(b.y-ay)*R.come,step=ai(q,'scan');let best,bs=-1e9;
- for(const dx of[-step,0,step])for(const dy of[-step,0,step]){const c={x:clip(cx+dx,W.L-1),y:clip(cy+dy,W.S-1)};
-  const space=Math.min(...field(-t).map(o=>dist(o,c))),apart=Math.min(...up.filter(o=>o!=q).map(o=>dist(o,c))),s=lane(b,c,t,q)+Math.min(space/ai(q,'space'),1)+Math.min(apart/ai(q,'space'),1)+xg(c,t,q)*T.shoot*(1+U);if(s>bs){bs=s;best=c}}
- return go(q.tend=='슈터'?'슛 위치':R.come>.1?'지원':'자리 잡기',best.x,best.y);
+  // 침투: 수비 뒤 여러 지점 중 패스길과 공간이 가장 좋은 곳. 이미 뛰는 동료가 많을수록 덜 뛴다
+ const last_=Math.max(...field(-t).map(o=>o.x*t)),deep=t*Math.min(W.L-2,last_+off_(q,'lead'));
+ if(q.run>time)return go('침투',deep,q.runY??ay);
+ if(held&&held!=q&&sees(q,held)){
+  const spots=[-1,0,1].map(k=>({x:deep,y:clip(ay+k*off_(q,'space'),W.S-1)})).map(c=>{const e=travel(q,c),space=Math.min(...field(-t).map(o=>dist(soon(o,e*blend(q,'read')),c)));
+   return{c,e,space,s:lane(held,c,t,q)+Math.min(space/off_(q,'space'),1)+xg(c,t,q)+spotScore(q,c)+(rnd()-.5)*(1-blend(q,'position'))}}).sort((a,c)=>c.s-a.s);
+  const top=spots[0],busy=up.filter(o=>o.run>time).length;
+  if(top.space>off_(q,'runSpace')/T.run&&rnd()<blend(q,'runner')**2*Math.min(1,R.run*T.run)*(1-pressure(held))*Math.min(1,off_(q,'runTime')/top.e)/(1+busy*2)){q.run=time+off_(q,'runTime');q.runY=top.c.y;q.spot={...top.c,at:time};return go('침투',deep,q.runY)}}
+ const cx=ax+(b.x-ax)*R.come,cy=ay+(b.y-ay)*R.come,step=off_(q,'scan');let best,bs=-1e9;
+ const cands=[-step,0,step].flatMap(dx=>[-step,0,step].map(dy=>({x:clip(cx+dx,W.L-1),y:clip(cy+dy,W.S-1)})));
+ if(q.spot&&time-q.spot.at<TUNE.spot.memory)cands.push({x:q.spot.x,y:q.spot.y});
+ for(const c of cands){
+  const space=Math.min(...field(-t).map(o=>dist(o,c))),apart=Math.min(...up.filter(o=>o!=q).map(o=>dist(o,c))),s=lane(b,c,t,q)+Math.min(space/off_(q,'space'),1)+Math.min(apart/off_(q,'space'),1)+xg(c,t,q)*T.shoot*(1+U)+spotScore(q,c);if(s>bs){bs=s;best=c}}
+ q.spot={...best,at:time};
+ return go(q.tend=='슈터'?'슛 위치':R.come>.1?'지원':'자리 잡기',clip(best.x+e.x,W.L-1),clip(best.y+e.y,W.S-1));
 }
 // 압박 중 어깨 싸움
 function scrap(q){
- const h=holder,R=TUNE.role[q.tend];if(!h||h.team==q.team||!R.bump||q.hit>time||q.stun>time)return;
+ const h=holder;if(!h||h.team==q.team||q.hit>time||q.stun>time)return;
  const d=dist(q,h);if(d>ai(q,'bumpArm'))return;
- const nx=(h.x-q.x)/d,ny=(h.y-q.y)/d;q.hit=time+ai(q,'bumpCd')/R.bump;q.jostle=h.jostle=time+.35;q.jx=nx;q.jy=ny;h.jx=-nx;h.jy=-ny;q.act='몸싸움';jolt(q,h,nx,ny,TUNE.bump.press*R.bump);
+ const{R}=persona(q);
+ const nx=(h.x-q.x)/d,ny=(h.y-q.y)/d;q.hit=time+ai(q,'bumpCd')/Math.max(1,R.bump);if(rnd()>R.bump)return; // 몸싸움 성향이 낮으면 기회가 와도 대부분 지나친다
+ q.jostle=h.jostle=time+.35;q.jx=nx;q.jy=ny;h.jx=-nx;h.jy=-ny;q.act='몸싸움';jolt(q,h,nx,ny,TUNE.bump.press*R.bump);
 }
 ;
 // ===== dribble =====
 // 볼 소유, 채 자세, 터치 드리블
-let holder=null,ballState='자유구',mode='보통',target=null,freeze=0,shake=0,audio;
+let holder=null,carrier=null,ballState='자유구',mode='보통',target=null,freeze=0,shake=0,audio;
 function snd(hz,len,vol){if(!audio)return;const o=audio.createOscillator(),a=audio.createGain(),n=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(hz,n);o.frequency.exponentialRampToValueAtTime(hz*.4,n+len);a.gain.setValueAtTime(vol,n);a.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(a).connect(audio.destination);o.start(n);o.stop(n+len)}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),reach=q=>W.arm+W[q.g]+.45+tall(q);
 // 공에 닿기까지의 시간: 거리 + 몸 돌리는 시간
-const eta=q=>Math.max(0,dist(q,b)-reach(q))/val('속도',q)+Math.max(0,Math.abs(wrap(ang(q,b.x,b.y)-q.h))-1)/val('민첩',q)+(q.stun>time?.5:0);
+// q 가 지점 c 에 닿는 데 걸리는 시간(달리기 + 몸 돌리기)
+const reachTime=(q,c)=>Math.max(0,dist(q,c)-reach(q))/val('속도',q)+Math.max(0,Math.abs(wrap(ang(q,c.x,c.y)-q.h))-1)/val('민첩',q);
+const eta=q=>reachTime(q,b)+(q.stun>time?.5:0);
 function possess(){
  const l=players.filter(q=>!q.gk).map(q=>({q,t:eta(q),d:dist(q,b)})).sort((a,c)=>a.t-c.t||a.d-c.d),a=l[0],o=l.find(x=>x.q.team!=a.q.team);
  const gap=o.t-a.t,react=val('반응속도',a.q);
  ballState=a.t>react?'자유구':gap>react?'지배':gap>.02?'터치권':a.d<o.d-.5?'터치권':'경합';
- holder=b.z<1&&a.d<reach(a.q)&&!(a.q.stun>time)?a.q:null;
+ holder=b.z<1&&a.d<reach(a.q)&&!(a.q.stun>time)&&!(b.beaten?.man===a.q&&b.beaten.until>time)?a.q:null;
+ if(holder){
+  // 공 없을 때 정한 목표는 버린다. 다음 판단은 첫 터치 능력에 따른 시간까지 앞당기기만 한다(뒤로 밀지 않음)
+  const q=holder;if(!q.onBall){q.onBall=true;q.dribDir=null;q.think=Math.min(q.think||0,time+val('반응속도',q)*(1-blend(q,'receive')));q.to=[q.x+Math.cos(q.h)*ai(q,'arrive'),q.y+Math.sin(q.h)*ai(q,'arrive')]}
+  carrier=holder}
+ // 소유 끝: 남이 건드렸거나, 넘어지거나 굳었거나, 다음 터치까지 따라갈 거리를 벗어남
+ else if(carrier&&(last!==carrier||carrier.stun>time||carrier.fall>time||!(carrier.knock>time)&&dist(carrier,b)>reach(carrier)+val('속도',carrier)*touchFeel(carrier).beat))carrier=null;
 }
 function pose(q,dt){
  if(q.lunging)lungeStep(q);
@@ -271,6 +486,31 @@ function touchFeel(q){
   grip:lerp(D.grip,T)*ctrlOf(q)*Math.max(.35,1-shake)*(.6+.4*(q.bal??1))/heavy**.2,
   hook:lerp(D.hook,A)*(.6+.4*st(q,'밸런스'))/(h*heavy**.5),
   sway:lerp(D.sway,T)*(1-run*.7)/girth(q)}}
+// 채 끝은 정해진 속도로만 움직인다. 공에 닿아야 힘이 전달된다
+// 채: [능력치 0, 능력치 1]
+TUNE.stick={head:[.07,.18],   // 터치: 공 반지름에 더해지는 채 머리 폭
+ touch:[.75,1.25],            // 터치 × 민첩 ÷ 몸 폭: 채 넘기는 속도
+ nimble:[.8,1.3],
+ lift:[.34,.2],                // 터치: 공 위로 넘길 때 드는 높이
+ bend:[.18,.26]};              // 밸런스: 채를 뻗으며 상체를 숙이는 한도
+function moveBlade(o,x,y){
+ const B=TUNE.drib.blade,max=reach(o)*B.range,fresh=!o.blade||time-o.bladeT>.15;
+ if(fresh)o.blade=[o.x+Math.cos(o.h)*.7,o.y+Math.sin(o.h)*.7];
+ let dx=x-o.x,dy=y-o.y;const d=Math.hypot(dx,dy)||1,k=Math.min(1,max/d);dx=o.x+dx*k-o.blade[0];dy=o.y+dy*k-o.blade[1];
+ const n=Math.hypot(dx,dy),s=Math.min(1,B.speed*lerp(TUNE.stick.touch,st(o,'터치'))*lerp(TUNE.stick.nimble,st(o,'민첩'))/girth(o)*W.dt/(n||1));
+ o.lift=Math.min(lerp(TUNE.stick.lift,st(o,'터치')),Math.max(0,n-.15)*.6); // 멀리 옮길 때는 채를 들어 넘긴다
+ o.blade[0]+=dx*s+o.vx*W.dt;o.blade[1]+=dy*s+o.vy*W.dt;o.bladeT=time;
+ return o.lift<.1&&Math.hypot(b.x-o.blade[0],b.y-o.blade[1])<W.r+lerp(TUNE.stick.head,st(o,'터치'))&&b.z<.7}
+// 드리블 방향: [능력치 0, 능력치 1]
+TUNE.aim={turn:[1.1,2.3],   // 민첩 ÷ 몸 폭: 한 번에 몸 방향에서 꺾어 밀 수 있는 각도
+ spread:[1.1,.45],          // 터치 × 키: 좌우 굴리기 폭
+ run:[.85,.45],             // 터치: 전력으로 달릴 때 남는 좌우 폭
+ wild:[1,.7]};              // 밸런스: 많이 꺾을 때 늘어나는 오차
+// 가려는 방향: 조작 선수는 입력, AI 는 정한 목표
+function intent(o,mine){
+ if(!mine)return o.to?ang(o,o.to[0],o.to[1]):o.h;
+ const k=n=>keys[n]?1:0,x=(k('arrowright')-k('arrowleft')+stick.x)*flip,y=(k('arrowup')-k('arrowdown')+stick.y)*flip;
+ return Math.hypot(x,y)>.2?Math.atan2(y,x):o.h}
 function dribble(){
  const D=TUNE.drib,w=!spectating&&!!ctl.wind&&last===ctl&&(!holder||holder.team===ctl.team),o=w?ctl:holder;
  target=null;if(!o||o.swing>0&&!w)return;
@@ -278,32 +518,39 @@ function dribble(){
  if(o.drag){ // 채에 붙인 채 원을 그리며 끌어온다
   const len=(W[o.g]+.6)/1.75,at=ang(o,b.x,b.y),a=input.x||input.y?Math.atan2(input.y,input.x):o.h,to=at+Math.max(-.7,Math.min(.7,wrap(a-at))),R=TUNE.drag.reach*len,k=Math.min(1,TUNE.drag.grip*W.dt*(.5+st(o,'터치')));
   const tx=o.x+Math.cos(to)*R,ty=o.y+Math.sin(to)*R;target=[tx,ty];mode='드래그';o.dr=null;
-  b.vx+=(o.vx+(tx-b.x)*7-b.vx)*k;b.vy+=(o.vy+(ty-b.y)*7-b.vy)*k;b.wz=0;last=o;return}
+  // 채를 공 바깥쪽에 대고 감아 돌린다. 공이 채에서 벗어나면 따라오지 않는다
+  const turn=at+Math.max(-.35,Math.min(.35,wrap(a-at))),out=dist(o,b)+.12;
+  if(moveBlade(o,o.x+Math.cos(turn)*out,o.y+Math.sin(turn)*out)){b.vx+=(o.vx+(tx-b.x)*6-b.vx)*k*.8;b.vy+=(o.vy+(ty-b.y)*6-b.vy)*k*.8;b.wz=0;last=o}return}
  if(!w&&(o.touch>time||b.ghost>time||b.z>.7||Math.hypot(b.vx-o.vx,b.vy-o.vy)>D.loose&&!(last===o&&o.dr&&time-o.dr.seen<.15)))return;
  const F=touchFeel(o),guard_=mine&&keys.c,sprint=mine&&keys.e&&!w?lerp(D.burst,st(o,'가속도')):1;
  if(w){ // 타격 준비: 공이 빠지지 않게 클로 앞에 붙인다
-  const a=o.h+o.hd*D.wind.at[1],R=D.wind.at[0]*(W[o.g]+.6),tx=o.x+Math.cos(a)*R,ty=o.y+Math.sin(a)*R,k=Math.min(1,D.wind.grip*W.dt),m=Math.min(1,D.wind.snap*W.dt);
-  b.vx+=(o.vx+(tx-b.x)*12-b.vx)*k;b.vy+=(o.vy+(ty-b.y)*12-b.vy)*k;b.wz=0;b.knuckle=0;b.x+=(tx-b.x)*m;b.y+=(ty-b.y)*m;last=o;target=[tx,ty];o.dr=null;return}
- const h=guard_?ang(foe==o?ctl:foe,o.x,o.y)-o.hd*1.2:o.h;
+  const a=o.h+o.hd*D.wind.at[1],R=D.wind.at[0]*(W[o.g]+.6),tx=o.x+Math.cos(a)*R,ty=o.y+Math.sin(a)*R,k=Math.min(1,D.wind.grip*.6*W.dt);
+  target=[tx,ty];o.dr=null;if(moveBlade(o,b.x,b.y)){b.vx+=(o.vx+(tx-b.x)*9-b.vx)*k;b.vy+=(o.vy+(ty-b.y)*9-b.vy)*k;b.wz=0;b.knuckle=0;last=o}return}
+ const A=TUNE.aim,bend=wrap(intent(o,mine)-o.h),limit=lerp(A.turn,st(o,'민첩'))/girth(o);
+ const h=guard_?ang(foe==o?ctl:foe,o.x,o.y)-o.hd*1.2:o.h+Math.max(-limit,Math.min(limit,bend));
  let R=o.dr;
  // 새 터치: 간격이 찼거나, 소유가 끊겼거나, 방향을 크게 틀었을 때
  const tap=!R||time-R.seen>.15||time-R.t0>=R.beat||time-R.t0>R.beat*.35&&Math.abs(wrap(h-R.h))>lerp(D.turn,st(o,'민첩'));
- if(tap){o.beat=!o.beat;R=o.dr={t0:time,h,beat:F.beat*(sprint>1?1.12:1),push:F.push*sprint*(guard_?.3:1),side:o.hd*D.side+(o.beat?1:-1)*F.sway}}
- R.seen=time;
- // 포물선: 밀어냈다가 따라붙는다. 채가 닿는 거리를 넘지 않는다
- const u=Math.min(1,(time-R.t0)/R.beat),dist_=Math.min(reach(o)*.85,F.near+4*R.push*u*(1-u)),out=4*R.push*(1-2*u)/R.beat;
- // 공이 옆이나 뒤에 있으면 몸을 뚫지 않고 둘레를 따라 앞으로 감아 온다
- const at=ang(o,b.x,b.y),off=wrap(h+R.side-at),to=at+Math.max(-.8,Math.min(.8,off)),c=Math.cos(to),n=Math.sin(to);
- const tx=o.x+c*dist_,ty=o.y+n*dist_,turn=Math.max(-.8,Math.min(.8,off))*F.hook*dist_;
- let rx=c*out-n*turn*.5+(tx-b.x)*F.hook,ry=n*out+c*turn*.5+(ty-b.y)*F.hook;
- const cap=Math.min(1,D.max/(Math.hypot(rx,ry)||1)),vx=o.vx+rx*cap,vy=o.vy+ry*cap;
- if(tap){ // 툭: 한 번에 속도를 주고, 터치 오차와 소리·얼음 가루를 남긴다
-  const back=wrap(at-o.h)*o.hd<-.6?1.8:1,e=val('터치',o)*(.2+F.sp/10)*back/(.3+.7*(o.bal??1));
-  b.vx=vx+(rnd()-.5)*e;b.vy=vy+(rnd()-.5)*e;o.tapT=time;R.seen=time;
-  fx.push({x:b.x,y:b.y,z:.08,vx:-c*1.5,vy:-n*1.5,vz:1.2,t:time,life:.18});
-  if(mine)snd(360+F.run*160,.05,.1+F.run*.12)}
- else{const k=Math.min(1,F.grip*W.dt);b.vx+=(vx-b.vx)*k;b.vy+=(vy-b.vy)*k}
- b.wz=0;b.knuckle=0;last=o;
+ if(tap){o.beat=!o.beat;R=o.dr={t0:time,h,beat:F.beat*(sprint>1?1.12:1),push:F.push*sprint*(guard_?.3:1),side:(o.hd*D.side+(o.beat?1:-1)*F.sway)*lerp(A.spread,st(o,'터치'))*hr(o)*lerp([1,lerp(A.run,st(o,'터치'))],F.run)}}
+  // 채가 닿을 때만 힘을 준다. 그 사이 공은 바닥을 혼자 구른다
+ const d=dist(o,b),can=d<=reach(o),far=d>reach(o)*.72&&time-R.t0>.1;
+ if(can)R.seen=time;
+ // 터치할 때는 채가 공 뒤로 가고, 그 사이에는 공 옆에서 따라간다
+ const want=tap||far,back_=want?.08:.3,touching=moveBlade(o,b.x-Math.cos(h)*back_,b.y-Math.sin(h)*back_)&&can;
+ const at=ang(o,b.x,b.y),dist_=Math.min(reach(o)*.7,F.near+R.push),to=h+R.side,c=Math.cos(to),n=Math.sin(to),T_=R.beat;
+ const tx=o.x+o.vx*T_+c*dist_,ty=o.y+o.vy*T_+n*dist_;
+ if(want&&!touching&&tap)R.t0=Math.min(R.t0,time-R.beat); // 아직 안 닿았으면 다음 순간 다시 시도
+ if(want){
+  if(touching){
+   const inx=b.vx-o.vx,iny=b.vy-o.vy;
+   if(Math.hypot(inx,iny)>4&&time-(o.trapT2??-9)>.4){o.trapT2=time;const c_=D.blade.cushion*(1.3-st(o,'터치')*.6);b.vx=o.vx+inx*c_;b.vy=o.vy+iny*c_;R.t0=time-R.beat*.6;snd(200,.07,.25);return} // 받기: 먼저 힘을 죽인다
+    // 툭: T_초 뒤 목표 지점에 닿는 속도. 터치가 낮을수록 빗나간다
+   let rx=(tx-b.x)/T_*1.12-o.vx,ry=(ty-b.y)/T_*1.12-o.vy;const cap=Math.min(1,D.max/(Math.hypot(rx,ry)||1));
+   const back=wrap(at-o.h)*o.hd<-.6?1.8:1,e=val('터치',o)*(.35+F.sp/7)*back/(.3+.7*(o.bal??1))*(1+Math.abs(bend)/Math.PI*lerp(A.wild,st(o,'밸런스')));
+   b.vx=o.vx+rx*cap+(rnd()-.5)*e;b.vy=o.vy+ry*cap+(rnd()-.5)*e;o.tapT=time;R.t0=time;
+   fx.push({x:b.x,y:b.y,z:.08,vx:-c*1.5,vy:-n*1.5,vz:1.2,t:time,life:.18});
+   if(mine)snd(360+F.run*160,.05,.1+F.run*.12)}}
+b.wz=0;b.knuckle=0;last=o;
  if(mine){mode=guard_?'견제':keys.e?'달리기':'보통';target=[tx,ty]}
 }
 ;
@@ -316,7 +563,42 @@ function pass(name,{lead=0,el=0,speed=1,top=0,side=0}){
 }
 function shot(name,{el=.1,side=0,top=.2,gyro=0,bend=0,sp=1}){
  const y=keys.arrowup?flip:keys.arrowdown?-flip:ctl.y>0?-1:1,ty=y*W.goalW*TUNE.shot.corner,d=Math.hypot(W.L-b.x,ty-b.y),L=W.long;
- hit(name,{s:[sp,el,-y*side,top,gyro,0],v:val('슛파워')*sp*TUNE.shot.v,a:ang(b,W.L,ty)+y*bend,e:d>TUNE.shot.mid?'중거리슛':'골결정력'});
+ hit(name,{s:[sp,el,-y*side,top,gyro,0],v:val('슛파워')*sp*TUNE.shot.v*(feverOn(ctl)?TUNE.hype.power:1),a:ang(b,W.L,ty)+y*bend,e:d>TUNE.shot.mid?'중거리슛':'골결정력'});
+}
+// 짧은 태클: 채를 뺐다가 찌르고, 닿는 순간에만 공이 빠진다
+// 동작 시간과 확률: [능력치 0, 능력치 1]
+TUNE.act={pokeWind:[.19,.1],   // 반응속도: 찌르기까지
+ pokeRest:[.28,.16],            // 민첩: 거두는 시간
+ whiff:[.32,.1],                // 밸런스: 헛짚은 빈틈
+ pull:[.1,.65],                 // 터치: 뺏은 공을 끌어올 확률
+ pullTime:[.28,.18],            // 민첩: 끌어오는 시간
+ skillTime:[1.18,.85],          // 민첩: 개인기 시간 배수
+ swingRest:[.36,.22]};          // 민첩: 타격 뒤 자세 회복
+function startPoke(q,h,p){const hit=time+lerp(TUNE.act.pokeWind,st(q,'반응속도'));q.tk={t0:time,hit,end:hit+lerp(TUNE.act.pokeRest,st(q,'민첩')),foe:h,p,done:false}}
+function pokeHit(q){
+ const k=q.tk,h=k.foe,me=k.p==null;k.done=true;
+ if(q.stun>time||q.fall>time)return;
+ if(dist(q,b)>reach(q)+.1||b.z>1||me&&Math.abs(wrap(ang(q,b.x,b.y)-q.h))>TUNE.poke.arc||!me&&rnd()>k.p){
+  q.stun=time+lerp(TUNE.act.whiff,st(q,'밸런스'));if(me)say('헛짚음!');return} // 헛짚으면 잠깐 빈틈
+ last=q;holder=null;h.touch=time+TUNE.poked.time;
+ if(me){h.stun=time+TUNE.poked.stun;stagger(h,h.x-q.x,h.y-q.y)}
+ snd(240,.08,.35);
+ if(rnd()<lerp(TUNE.act.pull,st(q,'터치'))){ // 채로 걸어 내 쪽으로 끌어온다
+  const dur=lerp(TUNE.act.pullTime,st(q,'민첩'));q.path={t0:time,dur,h:q.h,pts:[[wrap(ang(q,b.x,b.y)-q.h),dist(q,b),b.z],[.6*q.hd,.6,.08]],out:q.h+.4*q.hd,v:1.5};q.touch=time+dur+.05;if(me)say('공 탈취!')}
+ else{const a=ang(q,b.x,b.y)+(rnd()-.5)*TUNE.poke.err*(1-blend(q,'poke')),v=val('태클',q)*TUNE.poke.power;b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;if(me)say('태클 성공')}
+}
+// 태클 중 채의 위치 (몸 기준: 앞, 옆, 높이)
+function tackleArm(q,P){
+ const s=q.hd,c=Math.cos(q.h),n=Math.sin(q.h),hs=hr(q),ball=[((b.x-q.x)*c+(b.y-q.y)*n)/hs,(-(b.x-q.x)*n+(b.y-q.y)*c)/girth(q),b.z/hs+.05];
+ let to=null;
+ if(q.slide>time){const a=2-2.2*Math.max(0,Math.min(1,1-(q.slide-time)/TUNE.slide.time)),o=P['sh'+s];to=[o[0]+Math.cos(a)*1.3,o[1]+s*Math.sin(a)*1.3,.02]} // 바닥을 쓸기
+ else if(q.lunge>time)to=[1.7,ball[1]*.4,.1]; // 길게 뻗기
+ else if(q.tk&&time<q.tk.end&&!q.path){const T=q.tk,back=[-.8,s*1.05,1.15];
+  to=time<T.hit?back.map((v,i)=>v+(ball[i]-v)*((time-T.t0)/(T.hit-T.t0))**3):ball}
+ if(!to)return;
+ const sh=P['sh'+s],v=to.map((a,i)=>a-sh[i]),l=Math.hypot(...v)||1,r=Math.max(.2,Math.min(.68,l-batOf(q).len));
+ P['ha'+s]=sh.map((a,i)=>a+v[i]/l*r);P['el'+s]=sh.map((a,i)=>a+v[i]/l*r*.5-(i==2?.05:0));
+ if(q.tk&&time<q.tk.end){P.chest[0]+=.2;P.head[0]+=.2}
 }
 function tackle(hard){
  if(dead||ctl.stun>time||ctl.tackle>time||holder==ctl)return;
@@ -325,9 +607,7 @@ function tackle(hard){
   const burst=TUNE.hard.burst+val('태클')*TUNE.hard.burstStat;ctl.vx+=Math.cos(ctl.h)*burst;ctl.vy+=Math.sin(ctl.h)*burst;
   ctl.lunge=ctl.stun=time+TUNE.hard.time;ctl.tackle=time+TUNE.hard.cd;ctl.lunging=true;return}
  ctl.tackle=time+TUNE.poke.cd;
- if(dist(ctl,b)>reach(ctl)||Math.abs(wrap(ang(ctl,b.x,b.y)-ctl.h))>TUNE.poke.arc||b.z>1)return say('태클이 닿지 않음');
- const a=ang(ctl,b.x,b.y)+(rnd()-.5)*TUNE.poke.err,s=val('태클')*TUNE.poke.power;
- b.vx=Math.cos(a)*s;b.vy=Math.sin(a)*s;last=ctl;holder=null;foe.touch=time+TUNE.poked.time;foe.stun=time+TUNE.poked.stun;say('태클 성공');
+ startPoke(ctl,foe,null);
 }
 // 뻗는 동안 매 순간 클로 끝이 공이나 몸에 닿는지 본다
 function lungeStep(q){
@@ -385,33 +665,47 @@ const strength=q=>val('몸싸움',q)*wr(q)*(q.crab?TUNE.crab.power:1)*(q==ctl&&k
 function fall(q,dx,dy){
  if(q.gk||q.fall>time)return;
  const d=TUNE.fall.time*(1.5-(q.stat??stat).밸런스/100)*wr(q)**-.3,l=Math.hypot(dx,dy)||1;
- q.fall=q.stun=time+d;q.fallDur=d;q.fallX=dx/l;q.fallY=dy/l;q.bal=TUNE.fall.getUp;q.wind=null;q.lunging=false;q.lunge=q.slide=0;
- if(holder==q)holder=null;snd(90,.18,.4);shake=Math.max(shake,5);
+ q.fall=q.stun=time+d;q.fallDur=d;q.fallX=dx/l;q.fallY=dy/l;q.bal=TUNE.fall.getUp;q.fallMotion=pickMotion(q,'fall',motionContext(q,dx,dy));q.react=null;q.wind=null;q.lunging=false;q.lunge=q.slide=0;
+ if(holder==q)holder=null;sfx.thud(.8);hurt(q,.6);shake=Math.max(shake,5);
 }
 // q가 o를 (nx,ny) 방향으로 들이받는다
 function jolt(q,o,nx,ny,force){
  const k=strength(q)/(strength(q)+strength(o));
  o.bal=Math.max(0,(o.bal??1)-force*k*2);o.vx+=nx*force*k*4;o.vy+=ny*force*k*4;
- if(o.bal<TUNE.fall.bal)fall(o,nx,ny);
+ if(o.bal<TUNE.fall.bal)fall(o,nx,ny);else if(force*k>.08)stagger(o,nx,ny);
 }
 function collide(a,c,nx,ny){
  const B=TUNE.bump,closing=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny,near=dist(a,b)<2||dist(c,b)<2;
  if(near){a.jostle=c.jostle=time+.15;a.jx=nx;a.jy=ny;c.jx=-nx;c.jy=-ny}
- if(closing>B.speed&&!(a.hit>time)&&!(c.hit>time)){a.hit=c.hit=time+B.cd;const f=(closing-B.speed)*B.impact+B.impact;jolt(a,c,nx,ny,f);jolt(c,a,-nx,-ny,f);snd(120,.07,.25)}
+ if(closing>B.speed&&!(a.hit>time)&&!(c.hit>time)){a.hit=c.hit=time+B.cd;const f=(closing-B.speed)*B.impact+B.impact;jolt(a,c,nx,ny,f);jolt(c,a,-nx,-ny,f);sfx.thud(.35)}
 }
 function shoulder(){
+ // 잡고 버티는 중에는 C를 연타해 힘을 보탠다
+ const k=ctl.clinch;if(k){k.boost+=ctl===k.a?.12:-.12;return}
  const o=foe,d=dist(ctl,o);if(d>TUNE.bump.reach||ctl.stun>time||ctl.hit>time)return;
  ctl.hit=time+TUNE.bump.cd;const nx=(o.x-ctl.x)/d,ny=(o.y-ctl.y)/d;
  ctl.jostle=o.jostle=time+.35;ctl.jx=nx;ctl.jy=ny;o.jx=-nx;o.jy=-ny;
  o.vx+=nx*TUNE.bump.push*strength(ctl)/(strength(ctl)+strength(o));o.vy+=ny*TUNE.bump.push*strength(ctl)/(strength(ctl)+strength(o));
- jolt(ctl,o,nx,ny,TUNE.bump.press);snd(130,.1,.3);say('어깨 몸싸움');
+ jolt(ctl,o,nx,ny,TUNE.bump.press);sfx.thud(.5);hurt(o,.25);say('어깨 몸싸움');
 }
+// a 방향으로 치면: 공 길, 다리 사이를 지나게 되는 수비수(man), 내가 공을 따라잡는 지점(meet)
+function knockLook(q,a,push){
+ const v=Math.hypot(q.vx,q.vy)+push,vel={vx:Math.cos(a)*v,vy:Math.sin(a)*v},pts=ballPath(vel),until=ai(q,'nutGhost');
+ const onLegs=o=>pts.some((c,i)=>{if(!i||c.t>until)return false;const s=pts[i-1],ux=c.x-s.x,uy=c.y-s.y,k=Math.max(0,Math.min(1,((o.x-s.x)*ux+(o.y-s.y)*uy)/(ux*ux+uy*uy||1)));return Math.hypot(o.x-s.x-ux*k,o.y-s.y-uy*k)<.35*girth(o)+W.r});
+ return{vel,pts,man:field(-q.team).filter(onLegs).sort((c,d)=>dist(q,c)-dist(q,d))[0],// 손만 닿는 게 아니라 몸이 공까지 따라붙는 지점
+  meet:pts.find(c=>c.t>=val('반응속도',q)&&reachTime(q,c)+reach(q)/val('속도',q)<=c.t)}}
+// 치고 달리기 터치. 수비수를 지나는 길이면 스탯 대결로 다리 사이 통과를 정한다(통과해도 수비수 몸은 굳지 않는다)
+function nutKick(q,a,push){
+ const{vel,man,meet}=knockLook(q,a,push),through=!!man&&rnd()<clean(versus(q,'dribble',man,'contain'));
+ b.vx=vel.vx;b.vy=vel.vy;b.wz=0;last=q;holder=null;q.nut=time+ai(q,'nutCd');q.knock=time+(meet?.t??ai(q,'nutCd'));q.touch=q.knock; // 따라붙기 전에는 다시 건드리지 않는다
+ if(through){b.ghost=time+ai(q,'nutGhost');b.beaten={man,until:b.ghost}}
+ if(man)q.round={man,side:wrap(ang(q,man.x,man.y)-a)>0?-1:1,until:time+ai(q,'nutGhost')};
+ shout(q,through?'넛맥':'치고 달리기');
+ return{through,meet}}
 function nutmeg(){
- const N=TUNE.nut;if(ctl.stun>time||ctl.nut>time||dist(ctl,b)>reach(ctl)||b.z>.6)return;
- const a=input.x||input.y?Math.atan2(input.y,input.x):ctl.h,c=Math.cos(a),n=Math.sin(a),sp=Math.hypot(ctl.vx,ctl.vy);
- b.vx=c*(sp+N.push);b.vy=n*(sp+N.push);b.wz=0;last=ctl;holder=null;ctl.h=a;ctl.vx=c*(sp+N.burst);ctl.vy=n*(sp+N.burst);
- ctl.nut=time+N.cd;ctl.touch=time+.45;b.ghost=time+N.ghost;
- let through=false;for(const o of field(-ctl.team))if(dist(o,ctl)<2.2&&Math.abs(wrap(ang(ctl,o.x,o.y)-a))<.5){o.stun=time+N.stun*(1.4-val('반응속도',o));through=true}
+ if(ctl.stun>time||ctl.nut>time||dist(ctl,b)>reach(ctl)||b.z>.6)return;
+ const a=input.x||input.y?Math.atan2(input.y,input.x):ctl.h,v=Math.hypot(ctl.vx,ctl.vy)+ai(ctl,'nutBurst'),{through}=nutKick(ctl,a,ai(ctl,keys.e?'nutFar':'nutPush')); // 달리기(E)를 누르면 길게
+ ctl.h=a;ctl.vx=Math.cos(a)*v;ctl.vy=Math.sin(a)*v;
  say(through?'넛맥!':'치고 달리기');
 }
 // 조작 선수의 수비·드래그 이동. 직접 움직였으면 true
@@ -480,32 +774,59 @@ const bracing=q=>q.brace>time;
 const attack=(q,v,kind)=>mass(q)*(2+v)*(.5+st(q,'몸싸움'))*(kind=='tackle'?1.25:1)*(.8+.4*st(q,'적극성'));
 const guard=(q,v)=>mass(q)*(6+v*.4)*(.4+st(q,'몸싸움')*.6+st(q,'밸런스')*.6)*(.4+.6*(q.bal??1))*hr(q)**-.6*(bracing(q)?lerp(A.brace.power,st(q,'블로킹')):1);
 let fx=[];
+// ===== 열기·피버 =====
+TUNE.hype={need:100,fever:8,window:4,step:.25,max:3,hit:20,move:8,goal:45,cd:.45,power:1.15,slow:.3,slowMs:1300};
+const hy={v:{},end:{},combo:0,last:0,team:0,slow:0,text:'',until:0};
+const feverOn=q=>(hy.end[q.team]??0)>time;
+const flashText=(text,ms=1100)=>{hy.text=text;hy.until=performance.now()+ms};
+function hypeReset(){Object.assign(hy,{v:{},end:{},combo:0,last:0,team:0,slow:0,until:0})}
+function hype(t,pts){const H=TUNE.hype;
+ hy.combo=t==hy.team&&time-hy.last<H.window?hy.combo+1:1;hy.team=t;hy.last=time;
+ if(!((hy.end[t]??0)>time)){hy.v[t]=(hy.v[t]??0)+pts*Math.min(H.max,1+(hy.combo-1)*H.step);
+  if(hy.v[t]>=H.need){hy.v[t]=0;hy.end[t]=time+H.fever;flashText(t>0?'우리 팀 피버!':'상대 피버!');snd(520,.3,.6)}}
+}
+function hypeGoal(t){const x=t*W.L;
+ hype(t,TUNE.hype.goal);flashText(t>0?'골!!':'실점…',1600);hy.slow=performance.now()+TUNE.hype.slowMs;
+ for(const y of[-W.goalW,0,W.goalW])burst(x,y,1.5,'',1);
+}
+function drawHype(){const H=TUNE.hype,now=performance.now();g.save();g.textBaseline='middle';
+ const put=(s,x,y,size,col,al='center')=>{g.font=`${size}px 'Do Hyeon',sans-serif`;g.textAlign=al;g.lineWidth=4;g.strokeStyle='#0f1b33';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};
+ const bw=Math.min(150,vw*.22);
+ for(const [t,col,sx] of[[1,'#ffb100',-1],[-1,'#ff4d6d',1]]){
+  const on=(hy.end[t]??0)>time,k=on?(hy.end[t]-time)/H.fever:(hy.v[t]??0)/H.need,x=vw/2+(sx<0?-bw-8:8);
+  g.fillStyle='#0f1b33aa';g.fillRect(x,54,bw,9);g.fillStyle=on&&now%240<120?'#fff':col;g.fillRect(sx<0?x+bw*(1-k):x,54,bw*k,9);
+  if(on){g.strokeStyle=col;g.lineWidth=t>0?8:4;g.strokeRect(0,0,vw,vh)}}
+ if(hy.combo>1&&time-hy.last<H.window)put(`${hy.combo}연속`,vw/2,82,22+Math.min(hy.combo,8)*2,hy.team>0?'#ffb100':'#ff4d6d');
+ if(now<hy.until)put(hy.text,vw/2,vh*.34,Math.min(64,vw*.09),'#fff');
+ g.restore();
+}
 function burst(x,y,z,word,power){
  for(let i=0;i<8+power*10;i++){const a=Math.random()*6.28,s=2+Math.random()*5*power;fx.push({x,y,z,vx:Math.cos(a)*s,vy:Math.sin(a)*s,vz:Math.random()*5,t:time,life:.5})}
  fx.push({x,y,z,ring:power,t:time,life:.35});if(word)fx.push({x,y,z:z+1.2,word,t:time,life:.8});
- freeze=Math.max(freeze,.03+.07*power);shake=Math.max(shake,5+12*power);snd(70+40*power,.22,.6);if(typeof buzz=='function'&&dist({x,y},ctl)<2)buzz();
+ freeze=Math.max(freeze,.03+.07*power);shake=Math.max(shake,5+12*power);sfx.thud(power);if(typeof buzz=='function'&&dist({x,y},ctl)<2)buzz();
 }
 function knock(o,nx,ny,power,air){
  o.kx=nx*A.knock.speed*power;o.ky=ny*A.knock.speed*power;o.brace=0;o.dash=null;
  if(air){o.z=.01;o.vz=A.knock.lift*power}
- o.jolt={x:o.kx*.6,y:o.ky*.6};
+ o.jolt={x:o.kx*.6,y:o.ky*.6};hurt(o,Math.min(1,power));
 }
 function impact(q,o,nx,ny){
  const v=Math.max(0,(q.vx+(q.kx??0)-o.vx-(o.kx??0))*nx+(q.vy+(q.ky??0)-o.vy-(o.ky??0))*ny),kind=q.dash?.kind;
  const a=attack(q,v,kind)*(q.dash?.force??1),r=a/(a+guard(o,speedOf(o))),R=A.result,x=(q.x+o.x)/2,y=(q.y+o.y)/2;
+ if(!o.gk){if(r>R.push)hype(q.team,TUNE.hype.hit*r);else hype(o.team,TUNE.hype.hit*(1-r))}
  // 골키퍼는 밀리기만 한다
  if(o.gk){knock(o,nx,ny,r*.4);return burst(x,y,1,'',.3)}
  if(r>R.fly){knock(o,nx,ny,.5+r*.6,true);fall(o,nx,ny);o.fall=o.stun=o.fall+.5;burst(x,y,1.1,'날아갔다!',1)}
  else if(r>R.down){knock(o,nx,ny,r*.8);fall(o,nx,ny);burst(x,y,1,'쾅!',.7)}
- else if(r>R.push){knock(o,nx,ny,r*.7);o.stun=time+.3;o.bal=Math.max(0,o.bal-r*.6);burst(x,y,1,'밀림!',.4)}
+ else if(r>R.push){knock(o,nx,ny,r*.7);stagger(o,nx,ny);o.stun=time+.3;o.bal=Math.max(0,o.bal-r*.6);burst(x,y,1,'밀림!',.4)}
  else{ // 버텨냈다: 들이받은 쪽이 튕긴다
   knock(q,-nx,-ny,(1-r)*.7);o.jolt={x:nx*2,y:ny*2};
-  if(bracing(o)){fall(q,-nx,-ny);burst(x,y,1.1,'블로킹!',.8)}else{q.stun=time+.45;q.bal=Math.max(0,q.bal-.3);burst(x,y,1,'버텼다!',.5)}return}
+  if(bracing(o)){fall(q,-nx,-ny);burst(x,y,1.1,'블로킹!',.8)}else{stagger(q,-nx,-ny);stagger(o,nx,ny);q.stun=time+.45;q.bal=Math.max(0,q.bal-.3);burst(x,y,1,'버텼다!',.5)}return}
  q.kx=nx*v*.2;q.ky=ny*v*.2;
 }
 function startDash(q,kind){
  const K=A[kind];if(paused||q.gk||q.stun>time||q.fall>time||q.cool>time||q.dash||q.slide>time)return false;
- q.cool=time+K.cd;q.dash={kind,go:time+K.wind,end:time+K.wind+K.time,hit:new Set()};q.stun=q.dash.end;q.wind=null;q.sta=Math.max(0,(q.sta??1)-.04);
+ q.cool=time+K.cd*(feverOn(q)?TUNE.hype.cd:1);q.dash={kind,go:time+K.wind,end:time+K.wind+K.time,hit:new Set()};q.stun=q.dash.end;q.wind=null;if(!feverOn(q))q.sta=Math.max(0,(q.sta??1)-.04);
  snd(kind=='dash'?220:300,.12,.3);return true;
 }
 function arcadeStep(dt){
@@ -530,7 +851,7 @@ function arcadeStep(dt){
   if(sp>.05){
    q.x+=q.kx*dt;q.y+=q.ky*dt;
    const n=inside(q,.4);
-   if(n){const vn=q.kx*n[0]+q.ky*n[1];if(vn>0){q.kx-=1.7*vn*n[0];q.ky-=1.7*vn*n[1];if(vn>A.knock.wall){fall(q,-n[0],-n[1]);burst(q.x+n[0]*.4,q.y+n[1]*.4,1,'벽 꽝!',.7)}}}
+   if(n){const vn=q.kx*n[0]+q.ky*n[1];if(vn>0){q.kx-=1.7*vn*n[0];q.ky-=1.7*vn*n[1];if(vn>A.knock.wall){fall(q,-n[0],-n[1]);burst(q.x+n[0]*.4,q.y+n[1]*.4,1,'벽 꽝!',.7)}else if(vn>2)stagger(q,-n[0],-n[1]);}}
    // 날아가는 선수가 다른 선수를 덮친다 (연쇄 충돌)
    if(!q.dash&&sp>A.knock.chain)for(const o of players)if(o!=q&&!o.gk&&dist(q,o)<.85&&!(o.chain>time)){
     q.chain=o.chain=time+.5;const l=dist(q,o)||1,nx=(o.x-q.x)/l,ny=(o.y-q.y)/l,share=mass(q)/(mass(q)+mass(o))*(bracing(o)?.4:1);
@@ -545,12 +866,13 @@ function arcadeStep(dt){
 function aiArcade(q){
  if(q.gk||q.stun>time||q.fall>time)return;
  const threat=field(-q.team).find(o=>o.dash&&dist(o,q)<3.5&&Math.abs(wrap(ang(o,q.x,q.y)-o.h))<.5);
- if(threat){q.seen??=time+val('반응속도',q)*.4;if(time>q.seen&&st(q,'블로킹')+st(q,'몸싸움')>1.1)q.brace=time+.3;return}
+ if(threat){q.seen??=time+val('반응속도',q)*.4;if(time>q.seen){if(rnd()<clean(blend(q,'brace')))q.brace=time+.3;q.seen=time+val('반응속도',q)}return}
  q.seen=null;
  const h=holder;if(!h||h.team==q.team||h.gk||q.aiCool>time)return;
- const d=dist(q,h);if(d>A.ai.range||d<.8||Math.abs(wrap(ang(q,h.x,h.y)-q.h))>.35)return;
- const eager=st(q,'적극성')+TUNE.role[q.tend].press*.4,odds=attack(q,6,'dash')/(attack(q,6,'dash')+guard(h,speedOf(h)));
- if(odds*eager>.45){q.aiCool=time+A.ai.cd/eager;launch(q,d<1.8?'tackle':'dash')}
+ const d=dist(q,h);if(d>A.ai.range||d<TUNE.move.body||Math.abs(wrap(ang(q,h.x,h.y)-q.h))>.15+blend(q,'read')*.3)return;
+ const eager=blend(q,'aggression')*(1+persona(q).R.press*.4),odds=attack(q,6,'dash')/(attack(q,6,'dash')+guard(h,speedOf(h)));
+ if(rnd()<odds*eager){q.aiCool=time+A.ai.cd*(1.5-blend(q,'aggression'));launch(q,d<lerp(A.tackle.speed,blend(q,'burst'))*A.tackle.time?'tackle':'dash')}
+ else q.aiCool=time+val('반응속도',q);
 }
 {function botAct(q){botMove(q);aiArcade(q)}
  
@@ -561,8 +883,9 @@ function aiArcade(q){
   for(const e of fx){const age=time-e.t,k=age/e.life;
    if(e.ring){line(ring(e.x,e.y,e.z,.3+k*2*e.ring),`rgba(255,255,255,${1-k})`,6*(1-k)+1,true);continue}
    if(e.word){const c=cam([e.x,e.y,e.z+k*.6]);if(c[2]<.5)continue;const [x,y]=scr(c);g.font=`${26+8*Math.max(0,1-k*5)}px 'Do Hyeon',sans-serif`;g.textAlign='center';g.lineWidth=5;g.strokeStyle='#0f1b33';g.strokeText(e.word,x,y);g.fillStyle='#ffb100';g.fillText(e.word,x,y);continue}
+   if(e.star){drawStar(e,age,k);continue}
    dotAt([e.x+e.vx*age,e.y+e.vy*age,Math.max(.03,e.z+e.vz*age-4.9*age*age)],.07*(1-k),'#fff')}
- }}
+  drawHype()}}
 ;
 // ===== rig =====
 // 관절 캐릭터: 목표 자세를 스프링으로 따라가고, 충격을 받으면 출렁이며, 넘어지면 중력에 맡긴다
@@ -597,7 +920,7 @@ function kneeAt(h,f){
  const bend=Math.sqrt(Math.max(0,(TUNE.gait.leg/2)**2-(d/2)**2));
  return h.map((x,i)=>x+v[i]/2+out[i]/l*bend)}
 // 자세: 기본 → 다이빙 → 몸싸움 → 채 겨누기 → 긴 채 → 기술
-function pose3(q){return poseMove(q,poseLow(q,poseAim(q,poseContact(q,poseDive(q,poseBase(q))))))}
+function pose3(q){return poseReact(q,poseMove(q,poseLow(q,poseAim(q,poseContact(q,poseDive(q,poseBase(q)))))))}
 function poseBase(q){ // [앞, 왼쪽, 높이]
  const P={},d=q.dash,go=d&&time>=d.go,W_=gaitOf(q),{sp,run,uf,ul}=W_,ph=q.gait??0,move=unit01(sp/.6);
  let lean=.06+run*.22*uf,hip=.72,wide=.15+Math.abs(ul)*.07*move,arm=0;
@@ -622,6 +945,7 @@ function poseBase(q){ // [앞, 왼쪽, 높이]
  if(q.slide>time||(go&&d.kind=='tackle'))for(const n in P){const [f,l,z]=P[n];P[n]=[z*-.9+f+.4,l,.2+f*.2+(n.startsWith('ft')?0:.1)]}
  if(q.slide>time)for(const s of[1,-1])P['ft'+s]=[1.15,s*.2,.12];
  if(q.lunge>time){P.ft1=[.8,.2,.1];P['ft-1']=[-.9,-.25,.1];P.chest=[.6,0,.95];P.head=[.85,0,1.3]}
+ tackleArm(q,P);
  const bl=q.block&&time>q.block.at&&time<q.block.until?q.block:null;
  if(bl){if(bl.type=='leg'){P['ft'+bl.side]=[0,bl.side*.9,.14]}else for(const s of[1,-1])P['ha'+s]=[.2,s*.95,bl.type=='jump'?1.95:1]}
  if(q.wind){const k=Math.min(1,(time-q.wind.t0)/q.wind.dur);P['ha'+q.hd]=[k<.65?-.5:.6,q.hd*.6,.75]}
@@ -635,12 +959,20 @@ function simulate(q){
  if(dt>0){const k=Math.min(1,lerp(TUNE.gait.settle,st(q,'밸런스'))/wr(q)*dt);
   for(const [a,v] of[['ax','vx'],['ay','vy']]){const raw=Math.max(-20,Math.min(20,(q[v]-(q['p'+v]??q[v]))/dt));q[a]=(q[a]??0)+(raw-(q[a]??0))*k;q['p'+v]=q[v]}}
  // 서서 움직일 때만 발을 목표 위치에 고정한다
- const planted=!down&&!(q.slide>time||q.lunge>time||q.dash||q.chg!=null||q.wr||q.anim&&time-q.anim.t0<.65||q.block&&time<q.block.until||q.volleyT>time||q.dive>time||q.jostle>time||q.z>0);
+ const planted=!down&&!(q.slide>time||q.lunge>time||q.dash||q.chg!=null||q.wr||q.anim&&time-q.anim.t0<.65||q.block&&time<q.block.until||q.volleyT>time||q.trapT>time||q.dive>time||q.jostle>time||q.z>0);
  const bv=down&&!rising?[0,0,0]:[q.vx+(q.kx??0),q.vy+(q.ky??0),0];
- const c=Math.cos(q.h),n=Math.sin(q.h),hs=hr(q),gw=girth(q),lift=q.z??0,P=pose3(q),T={};
+ const c=Math.cos(q.h),n=Math.sin(q.h),hs=hr(q),gw=girth(q),lift=q.z??0,P=rising?poseRise(q,pose3(q)):pose3(q),T={};
  for(const k in P){const [f,l,z]=P[k];
-  if(down&&!rising){const along=(z-.6)*1.1;T[k]=[q.x+q.fallX*along-q.fallY*l*1.4,q.y+q.fallY*along+q.fallX*l*1.4,.1+lift]}
+  if(down&&!rising){const[along,across,h]=MOTIONS.fall[q.fallMotion??'대자'].at(1-(q.fall-time)/(q.fallDur??1),f,l,z,k);T[k]=[q.x+q.fallX*along-q.fallY*across,q.y+q.fallY*along+q.fallX*across,h+lift]}
   else T[k]=[q.x+c*f-n*l*gw,q.y+n*f+c*l*gw,z*hs+lift]}
+ if(time-(q.bladeT??-9)<.1&&!(q.fall>time)&&!(q.swing>0)&&!q.path&&!(q.tk&&time<q.tk.end)){
+  // 채 끝이 채 위치에 닿도록 손을 두고, 팔이 모자라면 상체를 숙인다
+  const len=batOf(q).len*hs,sh=T['sh'+q.hd],to=[q.blade[0],q.blade[1],.07+(q.lift??0)+(q.z??0)];
+  let v=to.map((a,i)=>a-sh[i]),l=Math.hypot(...v)||1;const short=Math.min(lerp(TUNE.stick.bend,st(q,'밸런스'))*hs,Math.max(0,l-len-.68*hs));
+  if(short){const d=v.map(a=>a/l*short);for(const[k,w]of[['chest',.7],['head',.9],['sh1',1],['sh-1',.7]])if(T[k])T[k]=T[k].map((a,i)=>a+d[i]*w);
+   v=to.map((a,i)=>a-T['sh'+q.hd][i]);l=Math.hypot(...v)||1}
+  const s_=T['sh'+q.hd],r=Math.max(.2*hs,Math.min(.68*hs,l-len));
+  T['ha'+q.hd]=s_.map((a,i)=>a+v[i]/l*r);T['el'+q.hd]=s_.map((a,i)=>a+v[i]/l*r*.5-(i==2?.05:0))}
  let R=q.rig;if(!R||Math.hypot(R.hip[0]-q.x,R.hip[1]-q.y)>3){R=q.rig={};q.ax=q.ay=0;for(const k in T)R[k]=[...T[k],0,0,0]}
  if(q.jolt){for(const k in R){const w=k=='head'?1.6:k=='chest'?1.2:k.startsWith('ft')?.2:1;R[k][3]+=q.jolt.x*w;R[k][4]+=q.jolt.y*w;R[k][5]+=Math.random()*2}q.jolt=null}
  const stiff=down&&!rising?RIG.loose:RIG.k,damp=down&&!rising?RIG.looseDamp:RIG.damp,steps=Math.ceil(dt/.008)||0;
@@ -651,8 +983,25 @@ function simulate(q){
    for(let i=0;i<3;i++){const m=(B[i]-A_[i])*fix;A_[i]+=m;B[i]-=m}}
  }
  if(planted)for(const k of['ft1','ft-1'])R[k]=[...T[k],bv[0],bv[1],0];
- return R;
+ // 채가 공에 닿는 순간은 팔이 늦게 따라오지 않게 바로 맞춘다
+ if(q.path||q.tk&&time<q.tk.end||q.lunge>time||q.slide>time||time-q.tapT<.07||q.hitPt&&(q.vs&&time<q.vs.end&&q.volleyT>time||q.volleyT>time+.3||q.trapT>time+.15))for(const key of['el'+q.hd,'ha'+q.hd])R[key].splice(0,3,...T[key]);
+ return q.lit=fixArms(R,hs);
 }
+// 팔 길이 고정: 어떤 자세든 위팔·아래팔(과 채)이 늘어나지 않는다. 닿지 않는 손은 그 방향으로 뻗은 데까지만 간다
+// 용수철 상태(R)는 건드리지 않고 그릴 좌표만 고친다
+const ARM={upper:.34,lower:.3};
+function fixArms(R,hs){
+ const J={...R},a=ARM.upper*hs,c=ARM.lower*hs,dot_=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2];
+ for(const s of[1,-1]){
+  const sh=R['sh'+s],el=R['el'+s],ha=R['ha'+s],to=[0,1,2].map(i=>ha[i]-sh[i]),raw=Math.hypot(...to)||1e-6,u=to.map(v=>v/raw),
+   d=Math.max(Math.abs(a-c)+.01,Math.min(a+c-.005,raw)),x=(a*a-c*c+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-x*x));
+  // 팔꿈치는 원래 자세가 가리키던 쪽으로 굽힌다
+  let o=[0,1,2].map(i=>el[i]-sh[i]);const k=dot_(o,u);o=o.map((v,i)=>v-u[i]*k);
+  if(Math.hypot(...o)<1e-4)o=[u[0]*u[2],u[1]*u[2],u[2]*u[2]-1];
+  const l=Math.hypot(...o)||1;
+  J['el'+s]=sh.slice(0,3).map((v,i)=>v+u[i]*x+o[i]/l*h);
+  J['ha'+s]=sh.slice(0,3).map((v,i)=>v+u[i]*d)}
+ return J}
 var drawPlayer;
 // 키퍼 다이빙은 몸 전체를 눕힌다
 {function poseDive(q,P0){const P=P0;if(q.dive>time){const c=Math.cos(q.h),n=Math.sin(q.h),side=(q.dir??1)*c>=0?1:-1;for(const k in P){const [f,l,z]=P[k];P[k]=[f*.3,l*.4+side*z*.9,.45+z*.35]}}return P}}
@@ -715,10 +1064,14 @@ function poseContact(q,P0){
   const win=strength(q)/(strength(q)+strength(o)),len=lerp(M.arm,st(q,'몸싸움'))*hs,z=1.25*hr(o)/hs;
   const beat=Math.sin(time*lerp(M.pump,st(q,'적극성'))+q.slot*2)*.14,lean=(win-.5)*.9+.15;
   P.chest[0]+=f*lean;P.chest[1]+=l*lean;P.head[0]+=f*lean*1.2;P.head[1]+=l*lean*1.2;
-  for(const s of[1,-1]){const r=len+beat*s,side=s*.24;
+  P['ft1'][0]=.3;P['ft-1'][0]=-.45*win-.15;
+  if(f>=.5)contestPose(q,P,{win,t:time+q.slot,z,arm:len,at:(r,side,h)=>[f*r-l*side,l*r+f*side,h]},{win,str:st(q,'몸싸움'),agi:st(q,'민첩'),bal:st(q,'밸런스'),heavy:wr(q)/hr(q)-1});
+  else for(const s of[1,-1]){
+   if(f<-.5){P['el'+s]=[-.12,s*.52,z-.25];P['ha'+s]=[-.28,s*.5,z-.42];continue} // 등 뒤: 팔꿈치를 뒤로 빼고 버틴다
+   if(s!==(l>0?1:-1))continue; // 옆: 상대 쪽 팔만 쓴다
+   const r=len+beat*s,side=s*.24;
    P['ha'+s]=[f*r-l*side,l*r+f*side,z];
-   P['el'+s]=[f*r*.45-l*s*(.5-win*.2),l*r*.45+f*s*(.5-win*.2),z-.22]}
-  P['ft1'][0]=.3;P['ft-1'][0]=-.45*win-.15}
+   P['el'+s]=[f*r*.45-l*s*(.5-win*.2),l*r*.45+f*s*(.5-win*.2),z-.22]}}
  return P}
 function drawCtlCharge(){if(ctl.chg==null||spectating)return;
  const c=cam([ctl.x,ctl.y,2.7]);if(c[2]<.5)return;const [x,y]=scr(c),v=gaugeOf(ctl);

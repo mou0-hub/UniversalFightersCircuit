@@ -135,7 +135,7 @@ render();
 // 포메이션 탭 아래에 선발 명단
 function squadEleven(){if(!main.querySelector(':scope>.board'))return;
  const L=lineup(C.my),c=card('선발 명단');c.classList.add('th-xi');
- [[L.gk,'키퍼'],...slots(L).map((q,i)=>[q,posName(C.spots[i])])].forEach(([q,pos])=>c.append(B(`<b>${pos}</b><span>${esc(q.name)}<small>${q.tend} · 체력 ${Math.round(q.fit)}</small></span><em>${ovr(q)}</em>`,()=>statusPop(q))))}
+ [[L.gk,'키퍼'],...slots(L).map((q,i)=>[q,posName(C.spots[i])])].forEach(([q,pos])=>c.append(B(`<b>${pos}</b><span>${esc(q.name)}<small>${q.tend} · 체력 ${Math.round(q.fit)}</small></span><em>${tovr(q)}</em>`,()=>statusPop(q))))}
 ;
 // ===== shop =====
 // 상점: 장비·뽑기·꾸미기를 선수 화면에서 분리. theme.js 다음에 불러옵니다
@@ -181,7 +181,7 @@ GROW.강화=()=>{
  // 고른 분류에 없는 장비가 선택돼 있으면 그 분류의 첫 장비를 보여준다
  if(!match(inv.find(x=>x.uid===pickUid)??inv[0]??{}))pickUid=inv.find(match)?.uid??pickUid;
  forgeBase();const grid=main.querySelector('.fm-items');if(!grid)return;
- [...grid.children].map((n,i)=>[n,inv[i]]).sort((a,b)=>b[1].g-a[1].g||(b[1].up??0)-(a[1].up??0)).forEach(([n,x])=>match(x)?grid.append(n):n.remove());
+ [...grid.children].map(n=>[n,inv.find(x=>x.uid==n.dataset.uid)]).sort((a,b)=>b[1].g-a[1].g||(b[1].up??0)-(a[1].up??0)).forEach(([n,x])=>match(x)?grid.append(n):n.remove());
  const cats=el('<div class="gx-cats"></div>');
  for(const[k,t]of[['all','전체'],...Object.entries(EQ.slots).map(([k,v])=>[k,v[0]])])cats.append(B(`${t} <small>${inv.filter(x=>k==='all'||x.s===k).length}</small>`,()=>forgeCat=k,forgeCat===k?'on':''));
  grid.before(cats);if(!grid.children.length)grid.append(el('<p>이 분류의 장비가 없습니다</p>'))};
@@ -334,8 +334,8 @@ const GEN={
  // 성향별 [평균 키, 근육량(BMI)], 잘하는 능력치, 부족한 능력치
  type:{
   gk:{body:[186,23],up:['반응속도','블로킹'],down:['속도']},
-  스트라이커:{body:[177,22],up:['가속도','골결정력'],down:['태클']},
-  커맨더:{body:[175,22],up:['짧은패스','긴패스','판단'],down:['몸싸움']},
+  스트라이커:{body:[177,22],up:['가속도','골결정력','위치선정'],down:['태클']},
+  커맨더:{body:[175,22],up:['짧은패스','긴패스','판단','시야'],down:['몸싸움']},
   파이터:{body:[184,25],up:['몸싸움','태클'],down:['민첩']},
   허슬러:{body:[174,23],up:['지구력','적극성'],down:['커브']},
   슈터:{body:[178,22.5],up:['슛파워','중거리슛'],down:['태클']},
@@ -392,10 +392,10 @@ const atPage=([,v,i])=>mtab===v&&(i==null||(fmTab.mhome??0)===i);
 const goPage=([,v,i])=>{mtab=v;if(i!=null)fmTab.mhome=i;note=''};
 // 이번 라운드 손익: 경기 결과와 상관없이 정해진 돈. 티켓은 홈 경기만, 승리·무승부 수당은 따로
 function roundMoney(c){const m=C.schedule[C.round]?.find(m=>m.h===C.my||m.a===C.my),home=m?.h===C.my;
- const ticket=home?Math.round(c.fans*CD.money.ticket):0,stadium=Math.round(c.fans*.01*(C.fac?.stadium??0)),wage=squad(C.my).reduce((s,q)=>s+q.wage,0);
- return{home,ticket,stadium,wage,net:ticket+stadium+CD.money.sponsor-wage}}
+ const ticket=home?ticketOf(c,C.my):0,wage=squad(C.my).reduce((s,q)=>s+q.wage,0);
+ return{home,ticket,wage,net:ticket+CD.money.sponsor-wage}}
 MVIEW.more=()=>{const c=C.clubs[C.my],n=v=>Math.round(v).toLocaleString(),r=roundMoney(c),sign=v=>(v>0?'+':v<0?'−':'')+n(Math.abs(v)),word=v=>v>0?'흑자':v<0?'적자':'본전';
- const g=el(`<div class="fl-more"><header><small>${C.season}시즌 ${C.round+1}라운드</small><h2>${esc(c.name)}</h2></header><dl>${[['보유 자금',n(c.money)],['팬',n(c.fans)+'명'],[r.home?'홈 경기 티켓 수입':'티켓 수입 (원정)',sign(r.ticket)],...(r.stadium?[['경기장 시설 수입',sign(r.stadium)]]:[]),['라운드 후원금','+'+n(CD.money.sponsor)],['선수단 주급 합계',sign(-r.wage)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><section class="fl-net ${r.net<0?'minus':''}"><small>이번 라운드 예상 손익 (패배 기준)</small><b>${word(r.net)} ${sign(r.net)}</b><p>${[['승리',CD.money.win],['무승부',CD.money.draw]].map(([k,v])=>`${k}하면 ${word(r.net+v)} ${sign(r.net+v)}`).join(' · ')}</p></section></div>`);
+ const g=el(`<div class="fl-more"><header><small>${C.season}시즌 ${C.round+1}라운드</small><h2>${esc(c.name)}</h2></header><dl>${[['보유 자금',n(c.money)],['팬',n(c.fans)+'명'],[r.home?'홈 경기 티켓 수입':'티켓 수입 (원정)',sign(r.ticket)],['라운드 후원금','+'+n(CD.money.sponsor)],['선수단 주급 합계',sign(-r.wage)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><section class="fl-net ${r.net<0?'minus':''}"><small>이번 라운드 예상 손익 (패배 기준)</small><b>${word(r.net)} ${sign(r.net)}</b><p>${[['승리',CD.money.win],['무승부',CD.money.draw]].map(([k,v])=>`${k}하면 ${word(r.net+v)} ${sign(r.net+v)}`).join(' · ')}</p></section></div>`);
  const b=B('',()=>goPage(GROUPS[4][2][1]),'fl-link');b.innerHTML='<i>🏟</i><span><b>구단 관리</b><small>시설에 투자해 팬과 수입을 늘립니다</small></span>';g.append(b);main.append(g)};
 // ── 라운드 변화: 훈련과 경기를 합쳐 지난번 이후 달라진 것
 const snapshot=()=>Object.fromEntries(squad(C.my).map(q=>[q.pid,{s:{...q.stat},hurt:q.hurt??0}]));
@@ -809,15 +809,18 @@ function render_(cv,mesh,yaw,scale,cz){
 }
 // ── 경기 화면: 같은 모델을 관절(rig.js)에 붙여 움직인다
 const mc=document.createElement('canvas'),mg=mc.getContext('webgl',{antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true}),mp=mg.createProgram(),mcache=new Map();
-for(const[t,src]of[[35633,'attribute vec3 p,c;varying vec3 v;void main(){v=c;gl_Position=vec4(p,1);}'],[35632,'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1);}']]){const o=mg.createShader(t);mg.shaderSource(o,src);mg.compileShader(o);mg.attachShader(mp,o)}
+for(const[t,src]of[[35633,'attribute vec3 p,c,n;attribute float h;varying vec3 vc,vn;varying float vh;void main(){vc=c;vn=n;vh=h;gl_Position=vec4(p,1);}'],[35632,'precision mediump float;uniform vec3 V;varying vec3 vc,vn;varying float vh;void main(){vec3 N=normalize(vn),base=pow(vc,vec3(2.2)),K=normalize(vec3(-.45,-.55,.7)),B=normalize(vec3(.6,.5,.45));vec3 amb=mix(vec3(.16,.22,.14),vec3(.42,.5,.66),N.z*.5+.5);float key=clamp((dot(N,K)+.25)/1.25,0.,1.),back=max(dot(N,B),0.),rim=pow(1.-clamp(dot(N,V),0.,1.),3.),sp=pow(max(dot(N,normalize(K+V)),0.),36.);float ao=mix(.62,1.,smoothstep(0.,1.3,vh));vec3 col=base*(amb+vec3(1.02,.95,.84)*key+vec3(.25,.36,.6)*back)*ao+vec3(1.,.95,.85)*sp*.07+vec3(.5,.68,1.)*rim*(.05+back*.35);col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}']]){const o=mg.createShader(t);mg.shaderSource(o,src);mg.compileShader(o);mg.attachShader(mp,o)}
 mg.linkProgram(mp);mg.useProgram(mp);mg.enable(mg.DEPTH_TEST);mg.bindBuffer(mg.ARRAY_BUFFER,mg.createBuffer());
-['p','c'].forEach((a,i)=>{const l=mg.getAttribLocation(mp,a);mg.enableVertexAttribArray(l);mg.vertexAttribPointer(l,3,mg.FLOAT,false,24,i*12)});
+['p','c','n','h'].forEach((a,i)=>{const l=mg.getAttribLocation(mp,a);mg.enableVertexAttribArray(l);mg.vertexAttribPointer(l,i<3?3:1,mg.FLOAT,false,40,i*12)});
+const viewU=mg.getUniformLocation(mp,'V');
 const add3=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // 뼈대 좌표계: 시작점, 축, 옆, 앞
 function frame(A,B,side){const axis=sub(B,A),d=norm(axis),s=norm(add3(side,d,-dot3(side,d))),f=cross(d,s);return{A,axis,d,s,f,len:Math.hypot(...axis)||1}}
+// 근접 카메라: hide 보다 가까우면 안 보이고 solid 부터 또렷하다. cut 안쪽 삼각형은 그리지 않는다
+const NEAR={hide:6.6,solid:8.6,cut:1.5};
 drawPlayer=function(){
  const d=lookPlayer(p),lift=p.z??0,K=gearSkin(p),CH=charOf(d),GR=d?.grade??0;
- fill(ring(p.x,p.y,0,.45*Math.max(.5,1-lift*.4)),'#0004');if(p==ctl&&!spectating)line(ring(p.x,p.y,0,.65),'#ffb000',2,true);
+ if(p==ctl&&!spectating)line(ring(p.x,p.y,0,.65),'#ffb000',2,true);
  if(p.brace>time)line(ring(p.x,p.y,.05,.85),'#2e8bff',4,true);if(GR>=4&&CH)line(ring(p.x,p.y,.04,.62+Math.sin(time*4)*.04),CH.accent,3,true);
  const S=specOf(gearOf(p),d??p);S.gear=gearSpec(gearOf(p));S.match=1;S.face=faceState(p);S.jersey=S.accent=K.shirt;if(CH?.accent&&GR)S.accent=CH.accent;if(!CH){S.skin=natFace(d).skin??K.skin;S.hair=K.hair??S.hair}
  const key=JSON.stringify(S);let mesh=mcache.get(key);if(!mesh){if(mcache.size>160)mcache.clear();Q=.5;mcache.set(key,mesh=build(S));Q=1}
@@ -834,23 +837,29 @@ drawPlayer=function(){
   const shin=norm(sub(kn,ft)),follow=Math.max(clamp01((.65-shin[2])/.4),clamp01((ft[2]-.1*hr(p)-.05)/.25)),up=norm(add3(add3([0,0,0],[0,0,1],1-follow),shin,follow));
   bones['ft'+m]=leg([m*.17,0,.1],[m*.17,0,.5],ft,add3(ft,up,.4));bones['bt'+m]=leg([m*.17,0,.1],[m*.17,0,.5],ft,add3(ft,shin,.4))}
  bones.claw=pair([.46,0,1.02],[.55,.03,.77],j('el'+hand),j('ha'+hand));if(hand>0)bones.claw[1].s=bones.claw[1].s.map(v=>-v);
- const fit=v=>Math.max(.92,Math.min(1.18,v??1)),W_={to:fit(B.chest),ua:fit(B.arm),fa:fit(B.arm),th:fit(B.thigh),sk:fit(B.calf),cl:fit(B.arm)},L=norm([-.4,-.5,.75]);
- const{v}=mesh,out=new Float32Array(v.length/9*6),T=g.getTransform(),cw=g.canvas.width,ch=g.canvas.height;let x0=cw,y0=ch,x1=0,y1=0;
- for(let i=0,o=0;i<v.length;i+=9,o+=6){const bone=mesh.bones[i/9],k=bone.slice(0,2),[r,w]=bones[bone];
+ // 공을 다루는 중이면 채를 손목에서 공 앞의 채 위치로 돌린다 (길이는 그대로)
+ if(time-(p.bladeT??-9)<.1&&!(p.fall>time)&&!(p.swing>0)){const w=bones.claw[1],ha=j('ha'+hand),d=norm([p.blade[0]-ha[0],p.blade[1]-ha[1],.07+(p.lift??0)+(p.z??0)-ha[2]]),s_=norm(add3(w.s,d,-dot3(w.s,d)));
+  Object.assign(w,{A:add3(ha,d,-w.len),d,s:s_,f:cross(d,s_)})}
+ const fit=v=>Math.max(.92,Math.min(1.18,v??1)),W_={to:fit(B.chest),ua:fit(B.arm),fa:fit(B.arm),th:fit(B.thigh),sk:fit(B.calf),cl:fit(B.arm)};
+ // 카메라 바로 앞 선수는 서서히 투명하게, 다 사라지면 그리지 않는다
+ const fade=p==ctl&&!spectating?1:clamp01((cam(j('chest'))[2]-NEAR.hide)/(NEAR.solid-NEAR.hide)),behind=new Set();if(fade<=0)return;
+ const{v}=mesh,out=new Float32Array(v.length/9*10),T=g.getTransform(),cw=g.canvas.width,ch=g.canvas.height;let x0=cw,y0=ch,x1=0,y1=0;
+ for(let i=0,o=0;i<v.length;i+=9,o+=10){const bone=mesh.bones[i/9],k=bone.slice(0,2),[r,w]=bones[bone];
   const q=[v[i]-r.A[0],v[i+1]-r.A[1],v[i+2]-r.A[2]],t=dot3(q,r.d),sc=k==='he'?.7:(W_[k]??1)*gw*.98,along=k==='he'||k==='ft'?t*sc:t*w.len/r.len;
   const at=w_=>add3(add3(add3(w_.A,w_.d,along),w_.s,dot3(q,r.s)*sc),w_.f,dot3(q,r.f)*sc),n=[v[i+3],v[i+4],v[i+5]],nr=w_=>add3(add3(add3([0,0,0],w_.d,dot3(n,r.d)),w_.s,dot3(n,r.s)),w_.f,dot3(n,r.f));
   let P=at(w),N=nr(w);const high=k==='ft'?clamp01((v[i+2]-.12)/.08):0;
   if(high){const sw=bones['bt'+bone.slice(2)][1],mix=(a,c)=>a.map((x_,n_)=>x_+(c[n_]-x_)*high);P=mix(P,at(sw));N=mix(N,nr(sw))}
   P[2]=Math.max(.02,P[2]);
   if(dot3(N,sub(eye,P))<0)N=[-N[0],-N[1],-N[2]];
-  const c=cam(P),[sx,sy]=scr(c),px=T.a*sx+T.e,py=T.d*sy+T.f,lit=.72+.34*Math.max(0,dot3(N,L));
-  x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);
-  out[o]=px/cw*2-1;out[o+1]=1-py/ch*2;out[o+2]=c[2]/150-1;for(let n_=0;n_<3;n_++)out[o+3+n_]=Math.min(1,v[i+6+n_]*lit)}
+  const c=cam(P),[sx,sy]=scr(c),px=T.a*sx+T.e,py=T.d*sy+T.f;
+  if(c[2]<NEAR.cut)behind.add(o/30|0);else{x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py)}
+  out[o]=px/cw*2-1;out[o+1]=1-py/ch*2;out[o+2]=c[2]/150-1;for(let n_=0;n_<3;n_++){out[o+3+n_]=v[i+6+n_];out[o+6+n_]=N[n_]}out[o+9]=P[2]}
+ for(const t_ of behind)out.fill(0,t_*30,t_*30+30); // 카메라에 걸친 삼각형은 버린다
  x0=Math.max(0,Math.floor(x0)-1);y0=Math.max(0,Math.floor(y0)-1);x1=Math.min(cw,Math.ceil(x1)+1);y1=Math.min(ch,Math.ceil(y1)+1);
  if(x1<=x0||y1<=y0||cam(j('chest'))[2]<.5)return;
  if(mc.width!==cw||mc.height!==ch){mc.width=cw;mc.height=ch}
- mg.viewport(0,0,cw,ch);mg.clearColor(0,0,0,0);mg.clear(16640);mg.bufferData(mg.ARRAY_BUFFER,out,mg.DYNAMIC_DRAW);mg.drawArrays(mg.TRIANGLES,0,out.length/6);
- g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(mc,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);g.restore();
+ mg.viewport(0,0,cw,ch);mg.clearColor(0,0,0,0);mg.clear(16640);mg.bufferData(mg.ARRAY_BUFFER,out,mg.DYNAMIC_DRAW);mg.uniform3f(viewU,-F[0],-F[1],-F[2]);mg.drawArrays(mg.TRIANGLES,0,out.length/10);
+ g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha*=fade;g.drawImage(mc,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);g.restore();
 };
 for(const k in icons)delete icons[k];
 window.paintChibi=paintChibi;window.chibiSpec=specOf;
@@ -874,20 +883,20 @@ function face(q,w=60,h=72){
 function sheet(title,cls=''){
  const m=el(`<div class="sheet ux-sheet ${cls}"><section><header><h3>${title}</h3><button aria-label="닫기">✕</button></header><div class="ux-body"></div></section></div>`);
  m.querySelector('header button').onclick=()=>m.remove();root.append(m);return m.querySelector('.ux-body')}
-const card_=(q,sub,right,fn)=>{const b=el(`<button class="mk-card"><span class="mk-info"><b>${esc(q.name)}</b><small>${sub}</small></span><span class="mk-right"><em class="${ovr(q)>=70?'hi':''}">${ovr(q)}</em><small>${right}</small></span></button>`);b.prepend(face(q));if(fn)b.onclick=fn;return b};
+const card_=(q,sub,right,fn)=>{const b=el(`<button class="mk-card"><span class="mk-info"><b>${esc(q.name)}</b><small>${sub}</small></span><span class="mk-right"><em class="${tovr(q)>=70?'hi':''}">${tovr(q)}</em><small>${right}</small></span></button>`);b.prepend(face(q));if(fn)b.onclick=fn;return b};
 // 상대 전력
 function scout(id){
- const club=C.clubs[id],l=lineup(id),xi=[l.gk,...l.field],avg=Math.round(xi.reduce((a,q)=>a+ovr(q),0)/xi.length),mine=lineup(C.my),my=Math.round([mine.gk,...mine.field].reduce((a,q)=>a+ovr(q),0)/(mine.field.length+1));
- const rank=standings().findIndex(r=>r.id===id)+1,best=[...xi].sort((a,b)=>ovr(b)-ovr(a))[0],box=sheet(`${esc(club.name)} 전력`);
+ const club=C.clubs[id],l=lineup(id),xi=[l.gk,...l.field],avg=Math.round(xi.reduce((a,q)=>a+tovr(q),0)/xi.length),mine=lineup(C.my),my=Math.round([mine.gk,...mine.field].reduce((a,q)=>a+tovr(q),0)/(mine.field.length+1));
+ const rank=standings().findIndex(r=>r.id===id)+1,best=[...xi].sort((a,b)=>tovr(b)-tovr(a))[0],box=sheet(`${esc(club.name)} 전력`);
  box.append(el(`<div class="sc-top"><div><small>리그</small><b>${rank}위</b></div><div><small>선발 평균</small><b>${avg}</b></div><div><small>우리와 차이</small><b class="${my>=avg?'good':'bad'}">${my-avg>0?'+':''}${my-avg}</b></div></div>`),
-  el(`<p class="sc-note">요주의 선수: <b>${esc(best.name)}</b> (${pos(best)}, ${ovr(best)})</p>`));
+  el(`<p class="sc-note">요주의 선수: <b>${esc(best.name)}</b> (${pos(best)}, ${tovr(best)})</p>`));
  const detail_=q=>card_(q,`${pos(q)} · ${q.age}세 · ${q.ht??'-'}cm`,`골 ${q.goals??0}`);
  box.append(el('<h4>선발</h4>'),...xi.map(detail_),el('<h4>교체</h4>'),...l.bench.map(detail_));
 }
 window.scoutClub=scout;
 // 이적시장
 let mk={sort:'능력치',n:12,q:''};
-const SORT={능력치:(a,b)=>ovr(b)-ovr(a),'낮은 가치':(a,b)=>value(a)-value(b),'어린 순':(a,b)=>a.age-b.age};
+const SORT={능력치:(a,b)=>tovr(b)-tovr(a),'낮은 가치':(a,b)=>value(a)-value(b),'어린 순':(a,b)=>a.age-b.age};
 function market(){
  for(const c of[...main.children])if(!c.matches('.st-back,.fl-seg'))c.remove();
  const open=transferOpen(),money_=Math.round(C.clubs[C.my].money);
@@ -910,6 +919,12 @@ function home(){
  tile('🛍','상점',`◆ ${Math.round(C.clubs[C.my].money)}`,go('shop'));tile('🏋','육성','훈련 · 성장',go('mgrow'));
  if(foe!=null)tile('🔎','상대 전력',esc(C.clubs[foe].name),()=>scout(foe));
  if(dock)dock.after(row);else main.prepend(row);
+ // 다음 도전과제: 받을 보상이 있으면 먼저, 없으면 가장 가까운 것
+ checkAch();const got=C.ach??{},claim=C.claim??{},mine=ACH.filter(a=>!/^(goals|apps|ovr|pop|wallet|visited|season|titles)\d/.test(a.id)&&!claim[a.id]);
+ const rate=a=>Math.min(a.val(),a.goal)/a.goal,ready=mine.find(a=>got[a.id]),next=ready??mine.filter(a=>a.val&&!got[a.id]).sort((x,y)=>rate(y)-rate(x))[0];
+ if(next){const reward=Math.min(100,10*(Object.keys(claim).filter(id=>chainOf(id)===chainOf(next.id)).length+1));
+  const goal=el('<div class="hm-row"></div>'),b=el(`<button><i>${ready?'🎁':'🎯'}</i><span><b>${esc(next.name)}</b><small>${ready?`달성! ✦ ${reward} 받기`:`${esc(next.desc)} · ${Math.min(next.val(),next.goal)}/${next.goal} · 보상 ✦ ${reward}`}</small></span></button>`);
+  b.onclick=go('ach');goal.append(b);row.before(goal)}
 }
 // 글자 대비 보정: 배경과 글자색이 비슷하면 읽히는 색으로 바꾼다
 const nums=c=>(c.match(/[\d.]+/g)??[]).map(Number);
