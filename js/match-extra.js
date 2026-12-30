@@ -353,8 +353,18 @@ function readSwipe(g_,n){const S=TUNE.swipe,path=g_.path,[x,y]=path[path.length-
 function showCross(n){const r=n.getBoundingClientRect(),set=ctl.moveSet??TUNE.slots;moveCross.style.left=r.left+r.width/2+'px';moveCross.style.top=r.top+r.height/2+'px';
  moveCross.replaceChildren(...['↑','↓','←','→'].map(d=>{const e=document.createElement('span');e.dataset.d=d;e.textContent=set[d];return e}));moveCross.hidden=false}
 function touchDefend(k,a){if(ctl.stun>time||ctl.fall>time)return;ctl.h=a;key(k,true);key(k,false)}
-const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.className=cls;mc.append(n);let x0,y0,held=false,g_=null,timer,dg=null; // dg: 수비 긋기
- const end=cancel=>{if(!held)return;held=false;clearTimeout(timer);n.classList.remove('on');n.dataset.mod='';
+// 긋기 궤적: 손가락이 지나간 자리를 꼬리로 그리고, 지나간 점부터 사라진다
+const ink=document.createElement('canvas'),inkG=ink.getContext('2d'),strokes=new Set();mc.append(ink);
+function startStroke(x,y){if(!strokes.size){const d=devicePixelRatio||1;ink.width=innerWidth*d;ink.height=innerHeight*d;inkG.setTransform(d,0,0,d,0,0);requestAnimationFrame(drawStrokes)}
+ const s_=[[x,y,performance.now()]];strokes.add(s_);return s_}
+function drawStrokes(){const now=performance.now();inkG.clearRect(0,0,innerWidth,innerHeight);inkG.lineCap='round';
+ for(const s_ of strokes){const head=s_.at(-1);if(!s_.live&&now-head[2]>TUNE.swipe.fade){strokes.delete(s_);continue}
+  for(let i=1;i<s_.length;i++){const[x,y,t]=s_[i],a=1-(now-t)/TUNE.swipe.fade;if(a<=0)continue;
+   for(const[w,c]of[[22,'255,177,0,'+a*.35],[9,'255,255,255,'+a]]){inkG.lineWidth=w*(.3+.7*a);inkG.strokeStyle=`rgba(${c})`;inkG.beginPath();inkG.moveTo(s_[i-1][0],s_[i-1][1]);inkG.lineTo(x,y);inkG.stroke()}}
+  if(s_.live){inkG.fillStyle='#fff';inkG.beginPath();inkG.arc(head[0],head[1],11,0,7);inkG.fill()}}
+ if(strokes.size)requestAnimationFrame(drawStrokes)}
+const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.className=cls;mc.append(n);let x0,y0,held=false,g_=null,timer,dg=null,ln=null;n.dataset.k=k; // dg: 수비 긋기
+ const end=cancel=>{if(!held)return;held=false;clearTimeout(timer);if(ln){ln.live=false;ln=null}n.classList.remove('on');n.dataset.mod='';
   if(k==='f'){moveCross.hidden=true;if(!cancel){key(k,true);key(k,false)}skillDir='';return}
   if(g_&&charge?.key===k&&(cancel||g_.far&&charge.sw.a==null))charge=null; // 버튼으로 되돌아오면 취소
   if(dg){const d_=dg;dg=null;if(k==='d')keys.d=0;
@@ -362,6 +372,7 @@ const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.cla
    return}
   g_=null;key(k,false)};
  n.onpointerdown=e=>{e.preventDefault();n.setPointerCapture(e.pointerId);x0=e.clientX;y0=e.clientY;held=true;g_=null;n.classList.add('on');buzz();
+  if(k!=='shift'){ln=startStroke(x0,y0);ln.live=true}
   if(k==='f')return showCross(n);
   // 수비: 긋는 순간 그 방향으로, 톡 치면 공 쪽으로. 태클을 누르고만 있으면 압박
   if(owner()?.team<0&&(k==='d'||k==='a'||k==='space')){dg={t0:performance.now(),to:ground(),done:false};if(k==='d')keys.d=1;return}
@@ -369,6 +380,7 @@ const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.cla
   if((k==='d'||k==='s')&&charge?.key===k){charge.sw={pow:TUNE.swipe.tap,loft:false,a:null};g_={path:[[0,0]],to:ground(),far:false};
    timer=setTimeout(()=>{if(g_&&charge?.key===k&&!g_.far&&Math.hypot(...g_.path.at(-1))<TUNE.swipe.min){charge.sw.loft=true;n.dataset.mod='▲ 띄움';buzz()}},TUNE.swipe.hold)}};
  n.onpointermove=e=>{if(!held)return;const dx=e.clientX-x0,dy=e.clientY-y0;
+  ln?.push([e.clientX,e.clientY,performance.now()]);
   if(k==='f'){skillDir=Math.hypot(dx,dy)<TUNE.swipe.min?'':Math.abs(dx)>=Math.abs(dy)?dx>0?'→':'←':dy<0?'↑':'↓';for(const s of moveCross.children)s.classList.toggle('on',s.dataset.d===skillDir);return}
   if(dg){if(!dg.done&&Math.hypot(dx,dy)>=TUNE.swipe.min){const[wx,wy]=dg.to(dx,dy);dg.done=true;if(k==='d')keys.d=0;buzz();touchDefend(k,Math.atan2(wy,wx))}return}
   if(g_){if(charge?.key===k){g_.path.push([dx,dy]);readSwipe(g_,n)}return}
