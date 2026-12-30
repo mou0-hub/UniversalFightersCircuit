@@ -585,7 +585,6 @@ for(const[k,name,desc,ns,val]of[
  ns.forEach((n,i)=>ACH.push({id:k+n,name:`${name} ${i+1}`,desc:desc.replace('{}',n),goal:n,val,test:()=>C.mode==='manager'&&val()>=n}));
 // 수치만 다른 과제는 한 칸에 묶고, 보상을 받으면 다음 단계가 보인다
 let tab=0;const TABS=['전체','받을 보상','완료'];
-const chainOf=id=>id.startsWith('set_')?id.slice(0,id.lastIndexOf('_')):id.startsWith('champ_')?'champ':id.replace(/_?\d+$/,'');
 function achBox(redraw){checkAch();const got=C.ach??={},claim=C.claim??={},man=C.mode==='manager',chains={};
  for(const a of ACH)if(man?!/^(goals|apps|ovr|pop|wallet|visited|season|titles)\d/.test(a.id):!a.id.startsWith('m_'))(chains[chainOf(a.id)]??=[]).push(a);
  const rows=Object.values(chains).map(list=>{const a=list.find(a=>got[a.id]&&!claim[a.id])??list.find(a=>!claim[a.id]),done=list.filter(a=>claim[a.id]).length;
