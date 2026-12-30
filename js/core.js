@@ -145,7 +145,7 @@ TUNE.moves=[
  {name:'엘라스티코',g:5,side:1,ball:[-1,3.5,0],body:[1,1.5],feint:.6,then:[.16,1.3,6]}
 ];
 // 터치 긋기: 최소·최대 길이(px), 띄움 대기(ms), 커브 인정 휨 비율, 탭 세기, 패스 거리(m)
-TUNE.swipe={min:24,max:104,hold:300,bend:.15,full:.35,tap:.6,near:4,range:26,side:.9,open:.2,shotLoft:.28,press:200,fade:220};
+TUNE.swipe={min:24,max:104,hold:300,bend:.15,full:.35,tap:.6,near:4,range:26,side:.9,open:.2,shotLoft:.28,press:200,fade:220,slide:80,longPow:.7,mate:.3,stance:600};
 TUNE.skill={cd:.9,range:2.6,arc:1.3,loose:.5};
 // 복합 능력치: 동작마다 함께 보는 스탯과 비중(합 1). 판단과 성공률은 모두 여기를 거친다
 TUNE.mix={

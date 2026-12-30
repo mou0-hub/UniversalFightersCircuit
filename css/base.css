@@ -253,8 +253,7 @@ background:linear-gradient(#0f1b33cc,#0f1b33cc) padding-box,conic-gradient(#ffb1
 /* 긋는 동안 누른 버튼만 남긴다. 짧게 톡 칠 때는 깜빡이지 않게 늦게 숨김 */
 #mc:has(button.on:not([data-k=shift])) button:not(.on){opacity:0;pointer-events:none;transition:opacity .08s .12s}
 #mc button[data-mod]:not([data-mod=""])::after{position:absolute;left:50%;top:-20px;white-space:nowrap;color:#ffd400;text-shadow:0 1px 3px #000;content:attr(data-mod);translate:-50%}
-#mc .main{font-size:18px;--x:14px;--y:18px;--s:84px}#mc .a{--x:110px;--y:14px;--s:66px}#mc .b_{--x:96px;--y:90px}#mc .c_{--x:22px;--y:112px}
-#mc .body{--x:184px;--y:18px;--s:62px}#mc .d_{--x:170px;--y:90px}#mc .e_{--x:92px;--y:154px;--s:48px}#mc .f_{--x:22px;--y:176px;--s:48px}#mc .g_{--x:246px;--y:18px;--s:48px}
+#mc .main{--x:14px;--y:18px;--s:88px;font-size:18px}#mc .a{--x:112px;--y:14px;--s:68px}#mc .b_{--x:90px;--y:96px;--s:68px}#mc .c_{--x:8px;--y:120px;--s:62px}
 #mc .cross{position:fixed}#mc .cross span{position:absolute;translate:-50% -50%;width:76px;padding:8px 2px;border-radius:10px;background:#0f1b33ee;color:#fff;font-size:11px;text-align:center;border:2px solid #ffffff55}#mc .cross span.on{background:#ffd400;color:#0f1b33}
 #mc .cross [data-d="↑"]{top:-70px}#mc .cross [data-d="↓"]{top:44px}#mc .cross [data-d="←"]{left:-72px}#mc .cross [data-d="→"]{left:72px}
 /* ===== fm ===== */
