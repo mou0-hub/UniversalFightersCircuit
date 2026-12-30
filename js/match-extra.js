@@ -339,7 +339,7 @@ zone.onpointerup=zone.onpointercancel=e=>{if(joy?.id===e.pointerId)drop()};
 // [키, 공격 이름, 수비 이름, 위치 클래스]
 const BTNS=[['d','슛','태클','main'],['s','패스','전환','a'],['w','스루','—','b_'],['a','롱패스','슬라이딩','c_'],['shift','돌진','돌진','body'],['space','—','강태클','d_'],['r','띄우기','—','d_'],['f','개인기','개인기','e_'],['c','몸싸움','게다리','f_'],['b','블록','블록','g_']];
 let skillDir='';
-const cross=document.createElement('div');cross.className='cross';cross.hidden=true;mc.append(cross);
+const moveCross=document.createElement('div');moveCross.className='cross';moveCross.hidden=true;mc.append(moveCross);
 // 화면에서 그은 벡터를 경기장 바닥 벡터로 (누른 순간의 카메라 기준)
 function ground(){const at=(x,y)=>scr(cam([x,y,0])),o=at(b.x,b.y),X=at(b.x+1,b.y),Y=at(b.x,b.y+1),ax=X[0]-o[0],ay=X[1]-o[1],bx=Y[0]-o[0],by=Y[1]-o[1],det=ax*by-bx*ay||1;
  return(x,y)=>[(x*by-bx*y)/det,(ax*y-x*ay)/det]}
@@ -350,20 +350,27 @@ function readSwipe(g_,n){const S=TUNE.swipe,path=g_.path,[x,y]=path[path.length-
  const c=g_.to(x,y),m=g_.to(-y/len*dev,x/len*dev),turn=Math.sign(c[0]*m[1]-c[1]*m[0]),amt=unit01((Math.abs(dev)/len-S.bend)/(S.full-S.bend));
  sw.pow=unit01((len-S.min)/(S.max-S.min));sw.chord=Math.atan2(c[1],c[0]);sw.a=sw.chord+turn*amt*S.open;sw.side=-turn*amt*S.side;
  n.dataset.mod=(sw.loft?'▲ ':'')+(amt?'커브':'직선')}
-function showCross(n){const r=n.getBoundingClientRect(),set=ctl.moveSet??TUNE.slots;cross.style.left=r.left+r.width/2+'px';cross.style.top=r.top+r.height/2+'px';
- cross.replaceChildren(...['↑','↓','←','→'].map(d=>{const e=document.createElement('span');e.dataset.d=d;e.textContent=set[d];return e}));cross.hidden=false}
-const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.className=cls;mc.append(n);let x0,y0,held=false,g_=null,timer;
+function showCross(n){const r=n.getBoundingClientRect(),set=ctl.moveSet??TUNE.slots;moveCross.style.left=r.left+r.width/2+'px';moveCross.style.top=r.top+r.height/2+'px';
+ moveCross.replaceChildren(...['↑','↓','←','→'].map(d=>{const e=document.createElement('span');e.dataset.d=d;e.textContent=set[d];return e}));moveCross.hidden=false}
+function touchDefend(k,a){if(ctl.stun>time||ctl.fall>time)return;ctl.h=a;key(k,true);key(k,false)}
+const btns=BTNS.map(([k,,,cls])=>{const n=document.createElement('button');n.className=cls;mc.append(n);let x0,y0,held=false,g_=null,timer,dg=null; // dg: 수비 긋기
  const end=cancel=>{if(!held)return;held=false;clearTimeout(timer);n.classList.remove('on');n.dataset.mod='';
-  if(k==='f'){cross.hidden=true;if(!cancel){key(k,true);key(k,false)}skillDir='';return}
+  if(k==='f'){moveCross.hidden=true;if(!cancel){key(k,true);key(k,false)}skillDir='';return}
   if(g_&&charge?.key===k&&(cancel||g_.far&&charge.sw.a==null))charge=null; // 버튼으로 되돌아오면 취소
+  if(dg){const d_=dg;dg=null;if(k==='d')keys.d=0;
+   if(!cancel&&!d_.done&&(k!=='d'||performance.now()-d_.t0<TUNE.swipe.press))touchDefend(k,ang(ctl,b.x,b.y)); // 톡: 공 쪽으로
+   return}
   g_=null;key(k,false)};
  n.onpointerdown=e=>{e.preventDefault();n.setPointerCapture(e.pointerId);x0=e.clientX;y0=e.clientY;held=true;g_=null;n.classList.add('on');buzz();
   if(k==='f')return showCross(n);
+  // 수비: 긋는 순간 그 방향으로, 톡 치면 공 쪽으로. 태클을 누르고만 있으면 압박
+  if(owner()?.team<0&&(k==='d'||k==='a'||k==='space')){dg={t0:performance.now(),to:ground(),done:false};if(k==='d')keys.d=1;return}
   key(k,true);
   if((k==='d'||k==='s')&&charge?.key===k){charge.sw={pow:TUNE.swipe.tap,loft:false,a:null};g_={path:[[0,0]],to:ground(),far:false};
    timer=setTimeout(()=>{if(g_&&charge?.key===k&&!g_.far&&Math.hypot(...g_.path.at(-1))<TUNE.swipe.min){charge.sw.loft=true;n.dataset.mod='▲ 띄움';buzz()}},TUNE.swipe.hold)}};
  n.onpointermove=e=>{if(!held)return;const dx=e.clientX-x0,dy=e.clientY-y0;
-  if(k==='f'){skillDir=Math.hypot(dx,dy)<TUNE.swipe.min?'':Math.abs(dx)>=Math.abs(dy)?dx>0?'→':'←':dy<0?'↑':'↓';for(const s of cross.children)s.classList.toggle('on',s.dataset.d===skillDir);return}
+  if(k==='f'){skillDir=Math.hypot(dx,dy)<TUNE.swipe.min?'':Math.abs(dx)>=Math.abs(dy)?dx>0?'→':'←':dy<0?'↑':'↓';for(const s of moveCross.children)s.classList.toggle('on',s.dataset.d===skillDir);return}
+  if(dg){if(!dg.done&&Math.hypot(dx,dy)>=TUNE.swipe.min){const[wx,wy]=dg.to(dx,dy);dg.done=true;if(k==='d')keys.d=0;buzz();touchDefend(k,Math.atan2(wy,wx))}return}
   if(g_){if(charge?.key===k){g_.path.push([dx,dy]);readSwipe(g_,n)}return}
   // 스루·롱패스: 누른 채 위로 밀면 띄우기, 아래로 밀면 감아차기·드라이브
   if(!charge||charge.key!==k)return;charge.q=dy<-28;charge.z=dy>28;n.dataset.mod=dy<-28?'▲ 띄움':dy>28?'▼ 감아':''};
@@ -373,7 +380,7 @@ setInterval(()=>{const show=touchDevice&&!pad.hidden&&!paused&&!spectating;
  if(touchDevice&&!pad.hidden)pad.style.display='none';
  if(mc.hidden===show){mc.hidden=!show;if(!show){drop();for(const n of btns)n.onpointercancel()}}
  if(!show)return;const o=owner(),def=o&&o.team<0;
- BTNS.forEach(([k,a,d],i)=>{const t=def?d:a,n=btns[i];if(n.textContent!==t)n.textContent=t;n.hidden=t==='—';
+ BTNS.forEach(([k,a,d],i)=>{const career=typeof live!='undefined'&&live&&C?.mode==='career',t=k==='s'&&career?def?'—':o&&o!==ctl?'패스 요청':a:def?d:a,n=btns[i];if(n.textContent!==t)n.textContent=t;n.hidden=t==='—';
   // 게이지 링
   const v=k==='shift'?(ctl.chg!=null?gaugeOf(ctl):0):charge?.key===k?gauge():0;n.style.setProperty('--v',v*360+'deg');n.classList.toggle('over',v>.85)})},50);
 ;

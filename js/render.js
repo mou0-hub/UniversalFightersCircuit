@@ -23,7 +23,8 @@ addEventListener('resize',resize);resize();
 const sub=(a,c)=>[a[0]-c[0],a[1]-c[1],a[2]-c[2]],dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2],cross=(a,c)=>[a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]],unit=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
 function camera(dt){
  const fc=spectating?b:p,tx=b.x*.75+fc.x*.25,ty=b.y*.75+fc.y*.25,sp=Math.hypot(b.vx,b.vy);
- const [te,tl]=[[[tx*.8,-21*flip,13],[tx,ty*.4,0]],[[tx-fc.vx*.15,ty-10*flip,5.5],[tx,ty+flip,.5]],[[0,-30*flip,34],[0,-flip,0]]][camMode];
+ const mine=!spectating&&typeof live!='undefined'&&live&&C?.mode==='career';
+ const [te,tl]=mine?[[ctl.x*.85+b.x*.15,ctl.y*.7-18*flip,11.5],[ctl.x*.85+b.x*.15,ctl.y*.85+b.y*.15,0]]:[[[tx*.8,-21*flip,13],[tx,ty*.4,0]],[[tx-fc.vx*.15,ty-10*flip,5.5],[tx,ty+flip,.5]],[[0,-30*flip,34],[0,-flip,0]]][camMode];
  const k=1-Math.exp(-3.5*dt);eye=eye.map((v,i)=>v+(te[i]-v)*k);look=look.map((v,i)=>v+(tl[i]-v)*k*1.4);
  F=unit(sub(look,eye));R=unit(cross(F,[0,0,1]));U=cross(R,F);
  f=camMode==2?Math.min(vw*.95,vh*1.8):Math.max(Math.min(vw*.95,vh*1.8),vh*.95)*(1-Math.min(sp,25)*.004);
@@ -81,6 +82,9 @@ function drawScene(){
  [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;if(feverOn(q))drawAura(q);drawPlayer();drawFlash(q)}});p=ctl;if(typeof drawGlow==='function')drawGlow();drawFocus();
  if(target)line(ring(target[0],target[1],.02,.14),'#d23b45',2,true);
  if(!spectating){const c=cam([ctl.x,ctl.y,2.95]),[sx,sy]=scr(c);g.fillStyle='#10272f';g.fillRect(sx-22,sy,44,5);g.fillStyle='#ffb000';g.fillRect(sx-22,sy,44*(ctl.bal??1),5);
+ {const c=cam([b.x,b.y,b.z]),[bx,by]=scr(c);if(c[2]<.5||bx<0||bx>vw||by<0||by>vh){ // 화면 밖 공 위치
+  const a=Math.atan2(-c[1],c[0]),k=Math.min((vw/2-24)/Math.abs(Math.cos(a)||1e-6),(vh/2-24)/Math.abs(Math.sin(a)||1e-6)),x=vw/2+Math.cos(a)*k,y=vh/2+Math.sin(a)*k;
+  g.save();g.translate(x,y);g.rotate(a);g.fillStyle='#ffd400';g.beginPath();g.moveTo(14,0);g.lineTo(-8,-10);g.lineTo(-8,10);g.fill();g.restore()}}
  const sw=charge?.sw;if(sw?.a!=null){const len=3+sw.pow*9,at=(a,l)=>[b.x+Math.cos(a)*l,b.y+Math.sin(a)*l],c=at(sw.a,len/2),e=at(sw.chord,len),pts=[];
   for(let i=0;i<=12;i++){const t=i/12;pts.push(scr(cam([(1-t)**2*b.x+2*t*(1-t)*c[0]+t*t*e[0],(1-t)**2*b.y+2*t*(1-t)*c[1]+t*t*e[1],.05])))}
   g.save();g.strokeStyle=sw.loft?'#5ec8ff':'#ffd400';g.lineWidth=5;g.lineCap='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.beginPath();g.arc(...pts[12],6,0,7);g.stroke();g.restore()}

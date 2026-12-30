@@ -91,9 +91,9 @@ const PAGES={mhome:{경기:/다음/,순위:/순위/,컵:/컵/,소식:/소식/},c
 function pageSections(v){const groups=PAGES[v],all=[...main.querySelectorAll(':scope>section')];if(C.pending.length)return;
  const names=Object.keys(groups),of=s=>names.findIndex(n=>groups[n].test(s.querySelector('h2,h3')?.textContent??''));
  fmTab[v]??=0;for(const s of all){const i=of(s);if((i<0?0:i)!==fmTab[v])s.remove()}fmTabs(v,names)}
-let swipe=null;
-main.addEventListener('pointerdown',e=>swipe=isMgr()&&!e.target.closest('button,input,select,.board,canvas')?[e.clientX,e.clientY]:null);
-main.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe[0],dy=e.clientY-swipe[1];swipe=null;
+let tabSwipe=null;
+main.addEventListener('pointerdown',e=>tabSwipe=isMgr()&&!e.target.closest('button,input,select,.board,canvas')?[e.clientX,e.clientY]:null);
+main.addEventListener('pointerup',e=>{if(!tabSwipe)return;const dx=e.clientX-tabSwipe[0],dy=e.clientY-tabSwipe[1];tabSwipe=null;
  const n=main.querySelectorAll('.fm-tabs button').length;if(!n||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
  fmTab[mtab]=(fmTab[mtab]+(dx<0?1:n-1))%n;render()});
 renderStep('fm',()=>{const on=appScreen==='manager'&&!!C;root.classList.toggle('fm',on);

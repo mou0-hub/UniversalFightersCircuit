@@ -593,9 +593,9 @@ TUNE.act={pokeWind:[.19,.1],   // 반응속도: 찌르기까지
  bend:{poke:[.45,.75],lunge:[.6,.95],slide:[.6,.9]}, // 밸런스: 상체를 던질 수 있는 거리
  jar:[.15,.4],                  // 태클: 뺏는 순간 충격 효과의 세기
  shown:.7};                     // 화면에 그려지는 채 길이(모델 고정값)
-function startPoke(q,h,p){const hit=time+lerp(TUNE.act.pokeWind,st(q,'반응속도'));q.tk={t0:time,hit,end:hit+lerp(TUNE.act.pokeRest,st(q,'민첩')),foe:h,p,done:false}}
+function startPoke(q,h,p){const hit=time+lerp(TUNE.act.pokeWind,st(q,'반응속도'));q.tk={h:p==null?q.h:null,t0:time,hit,end:hit+lerp(TUNE.act.pokeRest,st(q,'민첩')),foe:h,p,done:false}}
 function pokeHit(q){
- const k=q.tk,h=k.foe,me=k.p==null;k.done=true;
+ const k=q.tk,h=k.foe,me=k.p==null;k.done=true;if(me)q.h=k.h; // 그은 방향 유지
  if(q.stun>time||q.fall>time)return;
  if(dist(q,b)>reach(q)+.1||b.z>1||me&&Math.abs(wrap(ang(q,b.x,b.y)-q.h))>TUNE.poke.arc||!me&&rnd()>k.p){
   q.stun=time+lerp(TUNE.act.whiff,st(q,'밸런스'));if(me)say('헛짚음!');return} // 헛짚으면 잠깐 빈틈
