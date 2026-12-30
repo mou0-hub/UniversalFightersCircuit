@@ -271,7 +271,7 @@ const TOURNEYS={
   teams:top=>{const others=myRegion()[1].filter(k=>k!==C.league).map(k=>[lrnd(),LEAGUES[k]]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
    return[...top.slice(0,3),...Array.from({length:5},(_,i)=>{const l=others[i%others.length];return{name:l.clubs[i/others.length|0],power:l.ovr+rint(-2,4)}})]}},
  wc:{name:'월드컵',every:4,prize:3000,ui:['repeating-linear-gradient(115deg,#0b5d3b 0 48px,#0a5435 48px 96px)','#fffbe8','#ffd24a'],
-  teams:()=>[...Object.entries(LEAGUES).sort((a,b)=>(b[0]===C.league)-(a[0]===C.league)||b[1].ovr+lrnd()*16-a[1].ovr-lrnd()*16).slice(0,7).map(([k,l])=>({name:l.name,power:l.ovr+rint(-3,3),mine:k===C.league&&C.mode==='career'&&ovr(C.players.find(q=>q.pid===C.me))>=l.ovr-3})),{name:'아르헨티나',power:80+rint(-3,3)}]}
+  teams:top=>[...Object.entries(LEAGUES).sort((a,b)=>(b[0]===C.league)-(a[0]===C.league)||b[1].ovr+lrnd()*16-a[1].ovr-lrnd()*16).slice(0,7).map(([k,l])=>({name:l.name,power:l.ovr+rint(-3,3),mine:k===C.league&&(C.mode==='career'?ovr(C.players.find(q=>q.pid===C.me))>=l.ovr-3:top.slice(0,3).some(v=>v.mine))})),{name:'아르헨티나',power:80+rint(-3,3)}]}
 };
 function tourneyGame(h,a){
  const goals=d=>{let n=0;for(let i=0;i<12;i++)n+=lrnd()<lim(.14+d*.006,.03,.35);return n};
@@ -280,10 +280,14 @@ function tourneyGame(h,a){
  return{h:h.name,a:a.name,x,y,pk,w:(pk?pk[0]>pk[1]:x>y)?h:a,mine:!!(h.mine||a.mine)}}
 function runTourney(id,season,top){
  const t=TOURNEYS[id];let alive=t.teams(top).map(v=>[lrnd(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);const rounds=[];
+ // 감독 모드에서 우리 팀이 나가면 직접 치르도록 남겨 둔다
+ if(C.mode==='manager'&&alive.some(v=>v.mine))return void(C.intlQueue??=[]).push({id,name:t.name,season,alive,rounds});
  while(alive.length>1){const games=[];for(let i=0;i<alive.length;i+=2)games.push(tourneyGame(alive[i],alive[i+1]));alive=games.map(m=>m.w);rounds.push(games.map(({w,...m})=>({...m,w:w.name})))}
- const champ=alive[0];if(champ.mine)C.clubs[C.my].money+=t.prize;
- news(`${t.name} 우승: ${champ.name}`);(C.tourneys??=[]).push({id,name:t.name,season,rounds,champ:champ.name,mine:!!champ.mine});(C.tShow??=[]).push(C.tourneys.length-1)}
-seasonStep('world',kept=>{if(kept.title)C.won=[...new Set([...(C.won??[]),C.league])];for(const[id,t]of Object.entries(TOURNEYS))if(kept.season%t.every===0)runTourney(id,kept.season,kept.top);abroadOffers()},
+ finishTourney({id,name:t.name,season,rounds},alive[0])}
+function finishTourney({id,name,season,rounds},champ){const t=TOURNEYS[id];
+ if(champ.mine)C.clubs[C.my].money+=t.prize;
+ news(`${name} 우승: ${champ.name}`);(C.tourneys??=[]).push({id,name,season,rounds,champ:champ.name,mine:!!champ.mine});(C.tShow??=[]).push(C.tourneys.length-1)}
+seasonStep('world',kept=>{if(C.mode==='manager')for(const q of squad(C.my))q.bond=(q.bond??0)+q.apps/Math.max(1,C.schedule.length)+q.goals/20;if(kept.title)C.won=[...new Set([...(C.won??[]),C.league])];for(const[id,t]of Object.entries(TOURNEYS))if(kept.season%t.every===0)runTourney(id,kept.season,kept.top);abroadOffers()},
  ()=>(logLeague(),{season:C.season,title:standings()[0].id===C.my,top:standings().map(r=>({name:C.clubs[r.id].name,mine:r.id===C.my,power:Math.round(lineup(r.id).field.reduce((s,q)=>s+tovr(q),0)/4)}))}));
 function showTourney(){
  if(!C?.tShow?.length||document.querySelector('.tourney'))return;
@@ -336,7 +340,7 @@ function abroadOffers(){
 function moveLeague({id,club}){
  const q=C.players.find(q=>q.pid===C.me),names=LEAGUES[id].clubs;
  C.visited=[...new Set([...(C.visited??[C.league]),C.league,id])];C.league=id;
- for(const p of C.players)if(p.pid!==C.me){Object.assign(p,nameFor(id));const n=natFace(p);if(p.face)p.face={...p.face,skin:n.skin,hair:n.hair}}
+ for(const p of C.players)if(p.pid!==C.me&&!p.protege){Object.assign(p,nameFor(id));const n=natFace(p);if(p.face)p.face={...p.face,skin:n.skin,hair:n.hair}}
  C.clubs.forEach((c,i)=>{c.name=names[i];c.rival={}});
  C.my=club;if(q){q.club=club;q.years=2}C.offers=[];levelAI(true);if(q)q.wage=wageAsk(q,club);C.schedule=makeSchedule();
  news(`✈ ${names[club]} 이적`)}

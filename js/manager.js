@@ -604,11 +604,24 @@ function jobOffers(){
  const lg=LEAGUES[C.league],r=C.stove?.report,good=r&&r.rank<=r.goal;
  const home=C.clubs.filter(c=>c.id!==C.my).sort((a,b)=>b.level-a.level).slice(0,3).map(c=>({lg:C.league,club:c.id}));
  const away=Object.entries(LEAGUES).filter(([k,l])=>k!==C.league&&(good?l.ovr>lg.ovr:l.ovr<=lg.ovr+2)).sort((a,b)=>Math.abs(a[1].ovr-lg.ovr)-Math.abs(b[1].ovr-lg.ovr)).slice(0,3).map(([k],i)=>({lg:k,club:(C.season*3+i)%8}));
- return[...home,...away].map(o=>[`${LEAGUES[o.lg].name} · ${o.lg===C.league?C.clubs[o.club].name:LEAGUES[o.lg].clubs[o.club]} 부임`,()=>takeJob(o)])}
+ return[...home,...away].map(o=>[`${LEAGUES[o.lg].name} · ${o.lg===C.league?C.clubs[o.club].name:LEAGUES[o.lg].clubs[o.club]} 부임`,()=>pickProteges(o)])}
 // 감독만 옮긴다. 장비·꾸미기·별가루·기록은 유지, 시설과 유스는 새 구단에서 다시 시작
-function takeJob({lg,club}){
- for(const q of squad(C.my))delete q.eq;
+// 애제자 동행: [정든 정도 = 사기 × morale + 함께한 기록 × bond − 새 리그보다 뛰어난 만큼 × gap] 이 need 이상이면 따라온다
+const PROTEGE={morale:.6,bond:25,gap:4,need:50};
+function loyalty(q,lg){const P=PROTEGE;return Math.round((q.morale??70)*P.morale+(q.bond??Math.min(2,(C.season-1)*.5))*P.bond-Math.max(0,ovr(q)-LEAGUES[lg].ovr-3)*P.gap)}
+function pickProteges(o,picked=new Set()){
+ const dest=C.clubs[o.club],wage=[...picked].reduce((a,q)=>a+q.wage,0),room=dest.money-wage*C.schedule.length;
+ const list=squad(C.my).map(q=>{const v=loyalty(q,o.lg),on=picked.has(q),ok=on||v>=PROTEGE.need&&q.wage*C.schedule.length<=room;
+  return[`${on?'✅':ok?'⬜':'🔒'} ${esc(q.name)} · 능력 ${Math.round(ovr(q))} · ${v<PROTEGE.need?'팀에 남고 싶어 함':ok?'주급 '+q.wage:'새 구단 자금 부족'}`,
+   ()=>{if(ok)on?picked.delete(q):picked.add(q);setTimeout(()=>pickProteges(o,picked))}]});
+ modal(`<h3>애제자 동행</h3><p>함께 갈 선수를 고르세요 (${picked.size}명)</p>`,[...list,['이대로 부임',()=>takeJob(o,[...picked])],['취소',()=>{}]])}
+function takeJob({lg,club},keep=[]){
+ const old=C.my;
+ for(const q of C.players)delete q.protege;
+ for(const q of squad(old))if(!keep.includes(q))delete q.eq;
+ for(const q of keep){q.protege=true;q.club=club;q.years=2}
  if(lg!==C.league)moveLeague({id:lg,club});else C.my=club;
+ if(keep.length&&old!==club)refill(C.clubs[old]);
  Object.assign(C,{lineup:null,youth:[],fac:{},trust:OWNER.start,goal:null,prep:false});C.pending=[];
  if(C.stove){C.stove.moved=true;C.stove.apps={}}
  news(`${C.clubs[C.my].name} 감독 부임`);mtab='mhome';save()}
@@ -711,6 +724,37 @@ const tempPlayer=(n,gk)=>({pid:-n,name:`임시 콜업 ${n}`,club:C.my,gk,age:18,
 // 컵 경기 관전/결과만 보기. 컵 경기를 끝내기 전에는 다음 리그 경기를 진행할 수 없다
 let cupGo=false;
 const watchCup=()=>{C.cupLive=cupMatch();cupGo=true;watchMatch()};
+// ===== 국제대회 (감독이 직접) =====
+const dropTemp=()=>{C.players=C.players.filter(q=>!q.temp);C.clubs=C.clubs.filter(c=>!c.temp)};
+const myIntl=()=>{const T=C.intlQueue[0],i=T.alive.findIndex(v=>v.mine);return{T,mine:T.alive[i],foe:T.alive[i^1]}};
+// 경기용 임시 팀: 국가대표는 리그 전체에서 뽑고(원본은 그대로), 상대는 전력에 맞춰 만든다
+function tempClub(team,national){
+ const id=C.clubs.length;C.clubs.push({...C.clubs[C.my],id,name:team.name,level:team.power,money:0,temp:true});
+ let list;
+ if(national){const by=gk=>C.players.filter(q=>!!q.gk===gk&&!q.temp&&q.club!=null).sort((a,b)=>ovr(b)-ovr(a));
+  list=[...by(false).slice(0,7),...by(true).slice(0,1)].map(q=>({...q,club:id,temp:true}));C.players.push(...list)}
+ else for(let i=0;i<8;i++){const q=makePlayer(id,{gk:i===0,level:team.power});q.temp=true}
+ return id}
+function watchIntl(){
+ dropTemp();const{T,foe}=myIntl(),h=T.id==='wc'?tempClub(myIntl().mine,true):C.my;
+ C.intlLive={h,a:tempClub(foe)};cupGo=true;watchMatch()}
+function playIntl(score){
+ const T=C.intlQueue[0];
+ do{const games=[];
+  for(let i=0;i<T.alive.length;i+=2){const h=T.alive[i],a=T.alive[i+1];let g=tourneyGame(h,a);
+   if(score&&(h.mine||a.mine)){const[x,y]=h.mine?score:[score[1],score[0]];let pk=null;
+    if(x===y){pk=[3+rint(0,2),3+rint(0,2)];if(pk[0]===pk[1])pk[rint(0,1)]++}
+    g={h:h.name,a:a.name,x,y,pk,mine:true,w:(pk?pk[0]>pk[1]:x>y)?h:a}}
+   games.push(g)}
+  T.alive=games.map(g=>g.w);T.rounds.push(games.map(({w,...g})=>({...g,w:w.name})));score=null;
+ }while(T.alive.length>1&&!T.alive.some(v=>v.mine)); // 탈락하면 남은 경기는 바로 정리
+ if(T.alive.length===1){C.intlQueue.shift();finishTourney(T,T.alive[0])}
+}
+function intlCard(){
+ const{T,mine,foe}=myIntl(),card_=el(`<section class="cup-week"><small>🌍 국제대회</small><h3>${T.name} ${T.alive.length===2?'결승':T.alive.length+'강'}</h3><div class="vs"><b>${esc(mine.name)}</b><i>VS</i><b>${esc(foe.name)}</b></div><p>지면 탈락 · 무승부는 승부차기</p></section>`);
+ for(const h of main.querySelectorAll('section>h3'))if(h.textContent==='다음 리그 경기')h.parentElement.remove();
+ main.querySelector(':scope>.dock')?.remove();
+ card_.append(B('▶ 경기 관전',watchIntl,'hot'),B('결과만 보기',()=>{delete C.intlLive;dropTemp();playIntl();save();render()}));main.prepend(card_)}
 const skipCup=()=>{playCup(C.cupTie);note=C.news[0].t;save()};
 // 대진표: 치른 경기는 기록에서, 아직 안 치른 다음 라운드는 남은 팀 순서에서 만든다
 function cupBracket(){
@@ -728,7 +772,7 @@ function cupResult(){
  const win=g.w===C.my,final=g.name==='결승';
  const box=el(`<div class="cup-back"><section><small>🏆 컵 ${g.name} 결과</small><h3>${win?(final?'컵 우승!':'승리, 다음 라운드 진출'):(final?'준우승':'패배, 컵 탈락')}</h3><div class="vs"><b>${nm(g.h)}</b><i>${g.x} : ${g.y}</i><b>${nm(g.a)}</b></div>${g.pk?`<p>승부차기 ${g.pk[0]} : ${g.pk[1]}</p>`:''}</section></div>`);
  box.firstChild.append(B('확인',()=>{delete C.cup.show;box.remove();save()},'hot'));root.append(box)}
-{const base=MVIEW.mhome;function homeCup(){cupResult();if(!C.cupTie||C.stove||C.pending.length||C.fired)return;
+{const base=MVIEW.mhome;function homeCup(){cupResult();if(C.intlQueue?.length&&!C.fired)return intlCard();if(!C.cupTie||C.stove||C.pending.length||C.fired)return;
  const m=cupMatch(),card_=el(`<section class="cup-week"><small>🏆 컵 대회 주간</small><h3>컵 ${C.cupTie}</h3><div class="vs"><b>${nm(m.h)}</b><i>VS</i><b>${nm(m.a)}</b></div><p>${C.prep?'훈련 주간을 마치면 경기할 수 있습니다':'지면 탈락 · 무승부는 승부차기'}</p></section>`);
  for(const h of main.querySelectorAll('section>h3'))if(h.textContent==='다음 리그 경기')h.parentElement.remove();
  if(!C.prep){main.querySelector(':scope>.dock')?.remove();card_.append(B('▶ 컵 경기 관전',watchCup,'hot'),B('컵 결과만 보기',()=>{skipCup();render()}))}

@@ -55,6 +55,12 @@ function goal(x){const d=Math.sign(x)*1.2,w=W.goalW,h=W.goalH;
  for(let y=-w;y<=w;y+=w/4)line([[x,y,h],[x+d,y,h],[x+d,y,0]],'#1d444088',1);
  line([[x,-w,0],[x,-w,h],[x,w,h],[x,w,0]],'#d23b45',4)}
 function draw(){drawScene();drawFx();drawCtlCharge();drawAiCharge()}
+// 피버 선수: 발밑의 빛나는 원과 위로 솟는 불꽃 (선수보다 먼저 그려 몸을 가리지 않는다)
+function drawAura(q){
+ const col=q.team>0?'#ffb100':'#ff4d6d',t=reducedMotion.matches?0:time,beat=.5+.5*Math.sin(t*9);
+ fill(ring(q.x,q.y,.02,.75+.12*beat),col+'55');line(ring(q.x,q.y,.03,.75+.12*beat),col,4,true);line(ring(q.x,q.y,.03,1.05+.2*beat),col+'88',2,true);
+ for(let i=0;i<7;i++){const a=i*.9+t*2,rise=(t*1.6+i/7)%1,x=q.x+Math.cos(a)*.55,y=q.y+Math.sin(a)*.55,z=rise*2.2;seg([x,y,z],[x,y,z+.5*(1-rise)],.1*(1-rise)+.03,i%2?col:'#fff3b0')}
+}
 // 바닥 색을 절반 가까이 어둡게 (색마다 한 번만 계산)
 const dimmed={},dim=c=>dimmed[c]??=(g.fillStyle=c,'#'+g.fillStyle.slice(1,7).match(/../g).map(h=>Math.round(parseInt(h,16)*.55).toString(16).padStart(2,'0')).join(''));
 function drawScene(){
@@ -72,9 +78,12 @@ function drawScene(){
  if(trail.length>1){line(trail.map(q=>[q[0],q[1],.01]),'#10272f44',2);line(trail,'#e07800',2)}
  if(typeof drawLighting==='function')drawLighting();
  const bd=()=>drawBallSkin(lg.ball);
- [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;drawPlayer();drawFlash(q)}});p=ctl;if(typeof drawGlow==='function')drawGlow();drawFocus();
+ [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;if(feverOn(q))drawAura(q);drawPlayer();drawFlash(q)}});p=ctl;if(typeof drawGlow==='function')drawGlow();drawFocus();
  if(target)line(ring(target[0],target[1],.02,.14),'#d23b45',2,true);
  if(!spectating){const c=cam([ctl.x,ctl.y,2.95]),[sx,sy]=scr(c);g.fillStyle='#10272f';g.fillRect(sx-22,sy,44,5);g.fillStyle='#ffb000';g.fillRect(sx-22,sy,44*(ctl.bal??1),5);
+ const sw=charge?.sw;if(sw?.a!=null){const len=3+sw.pow*9,at=(a,l)=>[b.x+Math.cos(a)*l,b.y+Math.sin(a)*l],c=at(sw.a,len/2),e=at(sw.chord,len),pts=[];
+  for(let i=0;i<=12;i++){const t=i/12;pts.push(scr(cam([(1-t)**2*b.x+2*t*(1-t)*c[0]+t*t*e[0],(1-t)**2*b.y+2*t*(1-t)*c[1]+t*t*e[1],.05])))}
+  g.save();g.strokeStyle=sw.loft?'#5ec8ff':'#ffd400';g.lineWidth=5;g.lineCap='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.beginPath();g.arc(...pts[12],6,0,7);g.stroke();g.restore()}
  g.font='14px sans-serif';g.textAlign='center';const bars=players.filter(q=>q.wind||(q==ctl&&charge)).map(q=>[q,q==ctl&&charge?gauge():q.wind.power??Math.min(1,(time-q.wind.t0)/q.wind.dur)]);
  for(const [q,v] of bars){const [px,py]=scr(cam([q.x,q.y,1.1])),x=px<vw/2?px+26:px-36;g.fillStyle='#10272fdd';g.fillRect(x-2,py-32,14,64);g.fillStyle=v>.85?'#ff4d4d':v>.55?'#ffb000':'#5ee07a';g.fillRect(x,py+30-60*v,10,60*v);g.fillStyle='#fff';g.fillRect(x-2,py+30-60*.85,14,1)}
  g.fillStyle='#fff';g.fillText(ballState+(holder==ctl?' · '+mode:''),sx,sy-6);

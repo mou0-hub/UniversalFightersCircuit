@@ -78,6 +78,7 @@ Object.assign(TUNE,{
 Object.assign(TUNE.ai,{
  foresee:['판단',0,1],
  nutPush:['터치',6,4],nutFar:['가속도',10,15],nutBurst:['가속도',1.5,3.5],nutCd:['민첩',1.6,.8],nutGhost:['터치',.35,.65], // 치고 달리기: 치는 세기, 폭발력, 재사용, 다리 사이 통과 시간
+ goalRest:['지구력',.04,.1],kickoffWait:['판단',1.2,.6], // 골 직후 체력 회복량, 킥오프 전 뜸
  nutRange:['터치',1.2,2.4],bumpArm:['몸싸움',.7,1.2],bumpCd:['적극성',2.8,1.6]
 });
 // 예전에 코드에 박혀 있던 판단값. 능력치 70이면 이전과 같은 값이 됩니다
@@ -143,6 +144,8 @@ TUNE.moves=[
  {name:'띄워 넘기기',g:4,ball:[0,6,3.6],body:[0,3],feint:.35},
  {name:'엘라스티코',g:5,side:1,ball:[-1,3.5,0],body:[1,1.5],feint:.6,then:[.16,1.3,6]}
 ];
+// 터치 긋기: 최소·최대 길이(px), 띄움 대기(ms), 커브 인정 휨 비율, 탭 세기, 패스 거리(m)
+TUNE.swipe={min:24,max:104,hold:300,bend:.15,full:.35,tap:.6,near:4,range:26,side:.9,open:.2,shotLoft:.28};
 TUNE.skill={cd:.9,range:2.6,arc:1.3,loose:.5};
 // 복합 능력치: 동작마다 함께 보는 스탯과 비중(합 1). 판단과 성공률은 모두 여기를 거친다
 TUNE.mix={
@@ -208,7 +211,7 @@ function hitBall(name,o,pw){
  const v=(pw==null?1:!name.includes('패스')?TUNE.hit.chargeMin+TUNE.hit.chargeGain*pw:TUNE.hit.passMin+TUNE.hit.passGain*pw)*(o&&o.v?o.v:val('슛파워')*(W.arm+L)/(1+W.inertia*L*L)*sp),a=(o?o.a:p.h+aim)+(rnd()-.5)*2*val(o?o.e:'골결정력')*(.7+L*.4)*(pw>TUNE.hit.over?TUNE.hit.overErr:1),w=val('커브');
  b.vx=Math.cos(a)*Math.cos(el)*v;b.vy=Math.sin(a)*Math.cos(el)*v;b.vz=Math.sin(el)*v;
  b.wx=-Math.sin(a)*top*w+Math.cos(a)*gyro*w*1.3;b.wy=Math.cos(a)*top*w+Math.sin(a)*gyro*w*1.3;b.wz=side_*w;
- b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=carrier=null;freeze=Math.min(.13,.02+v*.0045);shake=Math.min(18,v*.6);launchFx(v,a,name.includes('패스'));if(!name.includes('패스'))react(p);
+ b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=carrier=null;dead=null;freeze=Math.min(.13,.02+v*.0045);shake=Math.min(18,v*.6);launchFx(v,a,name.includes('패스'));if(!name.includes('패스'))react(p);
  say(`${name}: 시속 ${Math.round(v*3.6)}km, ${p.hd>0?'왼손':'오른손'} ${p.claw}`);
 }
 ;
@@ -248,11 +251,13 @@ function placeKickoff(team){
  for(const q of players){const [fx,fy]=q.gk?[0,0]:FORM[coach.form[q.team>0?0:1]][q.slot];
   Object.assign(q,{x:q.gk?-q.team*(W.L-1):-q.team*(W.L*.45-fx*W.L*.35),y:fy*W.S*.6,vx:0,vy:0,h:q.team>0?0:Math.PI,wind:null,stun:0,slide:0,lunge:0,lunging:false,block:null,think:0,to:null,bal:1,fall:0,jostle:0,crab:false,drag:false,run:0,act:'',dive:0,saw:null,spin:null,next:null,skillCd:0,spot:null})}
  const st=field(team)[0];st.x=-team*.9;st.y=0;ball(0,0);trail=[];holder=carrier=last=null;
+ // 킥오프: 키커가 동료에게 패스하기 전에는 아무도 움직이지 않는다
+ dead={taker:st,at:time+ai(st,'kickoffWait')};if(st.team>0&&!spectating)ctl=st;
 }
 function setup(){aiSubs();kickoff(restart.x>0?-1:1)}
 function hud(){$('score').textContent=`${score[0]} : ${score[1]}  ${half==1?'전반':'후반'} ${Math.ceil(clock)}`}
 function clockTick(dt){
- if(wait>0)return;clock-=dt;hud();if(clock>0)return;clock=0;
+ if(wait>0||dead)return;clock-=dt;hud();if(clock>0)return;clock=0;
  if(half==1){half=2;clock=HALF;halftime();kickoff(-1);menu('하프타임','후반 시작')}
  else if(typeof endCareerMatch=='function'&&endCareerMatch());
  else menu(`경기 종료 ${score[0]} : ${score[1]}`,'새 경기',()=>{half=1;clock=HALF;score=[0,0];newGame();kickoff(1)});
@@ -297,7 +302,7 @@ function limb(ax,ay,bx,by,rad,zmax){
 function contact(){
  if(p.gk){const c=-Math.sin(p.h),n=Math.cos(p.h),len=val('블로킹',p)*(TUNE.gk.body??.8);if(limb(p.x-c*len,p.y-n*len,p.x+c*len,p.y+n*len,TUNE.gk.thick??.3,1.7))last=p;return}
  if(p.slide>time){const c=Math.cos(p.h),n=Math.sin(p.h),o=-p.hd;
-  if(limb(p.x-c*.9,p.y-n*.9,p.x+c*1.2,p.y+n*1.2,.2,.65)|limb(p.x-c*.4,p.y-n*.4,p.x-n*o*.95,p.y+c*o*.95,.12,.5))p.slideBall=true;
+  if(limb(p.x-c*.9,p.y-n*.9,p.x+c*1.2,p.y+n*1.2,.2,.65)|limb(p.x-c*.4,p.y-n*.4,p.x-n*o*.95,p.y+c*o*.95,.12,.5)){if(!p.slideBall)burst(b.x,b.y,b.z+.1,'',lerp(TUNE.act.jar,st(p,'슬라이딩'))*1.6);p.slideBall=true}
   for(const q of field(-p.team))if(Math.hypot(p.x+c*.9-q.x,p.y+n*.9-q.y)<TUNE.slide.fallR)fall(q,c,n);
   return}
  const k=p.block;if(k&&time>k.at&&time<k.until){const len=val('블로킹');if(limb(p.x,p.y,p.x+k.nx*len,p.y+k.ny*len,.16,k.type=='jump'?2.2:k.type=='leg'?.55:1.5))say('블로킹!')}
@@ -336,12 +341,14 @@ function rules(){
  const ax=Math.abs(b.x),ay=Math.abs(b.y);
  for(const x of[-W.L,W.L])for(const y of[-W.goalW,W.goalW]){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy),m=W.r+.08;
   if(d<m&&d>0&&b.z<W.goalH){const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=x+nx*m;b.y=y+ny*m;if(vn<0){b.vx-=1.6*vn*nx;b.vy-=1.6*vn*ny;say('골대 맞음')}}}
- if(ax>W.L+W.r&&ay<W.goalW&&b.z<W.goalH){score[b.x>0?0:1]++;hypeGoal(b.x>0?1:-1);if(typeof liveGoal=='function')liveGoal(b.x>0?1:-1,last);hud();say('골!');sfx.cheer();wait=1.5}
+ if(ax>W.L+W.r&&ay<W.goalW&&b.z<W.goalH){score[b.x>0?0:1]++;hypeGoal(b.x>0?1:-1);if(typeof liveGoal=='function')liveGoal(b.x>0?1:-1,last);hud();say('골!');sfx.cheer();wait=1.5;
+  for(const q of players){q.vx=q.vy=0;q.wind=null;q.sta=Math.min(1,(q.sta??1)+ai(q,'goalRest'))}}
 }
 let restart=null;
 function step(dt){
- if(paused)return;time+=dt;clockTick(dt);if(paused)return;actors(dt);
- if(wait>0){wait-=dt;if(wait<=0)setup();return}
- possess();for(const q of players)pose(q,dt);for(p of players)contact();p=ctl;dribble();fly(dt);rules();
+ if(paused)return;time+=dt;clockTick(dt);if(paused)return;
+ if(wait>0){wait-=dt;if(wait<=0)setup();return} // 골 직후에는 선수와 공이 모두 멈춘다
+ actors(dt);
+ possess();for(const q of players)pose(q,dt);for(p of players)contact();p=ctl;if(!dead)dribble();fly(dt);rules();
  if(wait>0){restart={x:b.x,y:b.y,goal:Math.abs(b.x)>W.L&&Math.abs(b.y)<W.goalW&&b.z<W.goalH}}
 }
