@@ -98,6 +98,7 @@ function aimShot(q,to,name){
  if(!q.wind||!name.includes('슛')||!isAI(q))return;
  const s=planShot(q),o=q.wind.o;
  o.s=[o.s[0],s.el,s.side,o.s[3],o.s[4],o.s[5]];o.a=s.a;q.to=[q.team*W.L,s.ty];q.shotKind=s.name;
+ if(Math.abs(s.side)<.1&&trait(q,'감아차기 장인'))curlPass(q,{x:q.team*W.L,y:s.ty});
 }
 ;
 // ===== aerial =====
@@ -108,7 +109,13 @@ TUNE.cross={ // T: 체공 시간(길수록 높음), hz: 도착 높이, spin: 휘
  QA:{name:'얼리 크로스',T:.85,hz:1.1,spin:28,post:0},
  ZA:{name:'높은 크로스',T:1.6,hz:1.8,spin:9,post:-.7}
 };
-TUNE.air={wide:.4,deep:2,lift:[4.6,6.6],volleyZ:[.55,2.7],volleyReach:.7,jumpAt:1.4,queue:.9};
+TUNE.air={wide:.4,deep:2,lift:[4.6,6.6],volleyZ:[.55,2.7],volleyReach:.7,jumpAt:1.4,queue:.9,
+ shotMin:[.04,.13],  // 판단: 이 득점 기대값보다 낮으면 슛하지 않는다. 낮은 선수는 아무 데서나 때린다
+ passGain:[2,1.15],  // 시야: 동료의 기회가 내 슛보다 이 배수 넘게 좋으면 내준다
+ free:[.55,.2],      // 터치: 압박이 이보다 약하면 공을 받아 둔다
+ // 몸 날리기. span: 가속도로 몸을 던져 더 닿는 거리(m, 키 비례), times: 내다보는 시간(초), high: 닿는 높이(키 비례)
+ // cd: 반응속도별 다시 판단하기까지(초), down: 착지 뒤 쓰러져 있는 시간(넘어짐 대비), contest: 상대가 이 안이면 몸을 던져 받는다(m)
+ dive:{span:[.8,2.2],times:[.2,.3,.42],high:1.7,cd:[3.5,2],down:.65,contest:2.5}};
 const AR=TUNE.air;
 const wideZone=q=>Math.abs(q.y)>W.S*AR.wide&&q.x*q.team>AR.deep;
 // t 초 안에 달려갈 수 있는 거리: 반응속도만큼 늦게 출발해 가속도로 붙고 속도로 달린다
@@ -121,7 +128,7 @@ function runBox(q,tx,ty,T,mate){
  const go=(o,p)=>{o.cross={x:p.x,y:p.y,from:time+val('반응속도',o),until:time+span(o),shoot:true};taken.push(p)};
  if(mate)go(mate,{x:tx,y:ty});
  for(const o of field(t)){
-  if(o===q||o===mate||o.fall>time||o.stun>time||rnd()>=val('적극성',o))continue; // 적극성이 가담 확률
+  if(o===q||o===mate||o.safety||o.fall>time||o.stun>time||rnd()>=val('적극성',o))continue; // 적극성이 가담 확률
   const value=p=>{const free=Math.min(...field(-t).map(d=>dist(d,p)/val('속도',d)),...taken.map(s=>dist(s,p)/val('속도',o)));return xg(p,t,o)*free/(free+val('반응속도',o))};
   const R=runDist(o,span(o)),spots=Array.from({length:8},(_,i)=>({x:clip(o.x+Math.cos(i*Math.PI/4)*R,W.L-reach(o)),y:clip(o.y+Math.sin(i*Math.PI/4)*R,W.S-reach(o))}));
   go(o,spots.sort((a,c)=>value(c)-value(a))[0]); // 가담하면 닿는 곳 중 가장 좋은 빈 곳으로 반드시 뛴다
@@ -162,60 +169,144 @@ const volleyable=q=>b.z>AR.volleyZ[0]&&b.z<AR.volleyZ[1]*hr(q)&&Math.hypot(b.x-q
 // 채가 맞힌 지점(몸 기준)을 기억해 팔과 채가 그곳을 향하게 한다
 const markContact=q=>{q.hitPt={x:b.x-q.x,y:b.y-q.y,z:b.z}};
 // 상황별 타격: wind 접촉까지 초, pow 세기, err 오차, back/follow 채 끝 위치[앞,옆(채 쪽 +),높이]
+// 몸을 날리는 자세. star 개인기 등급, diff 난도(민첩·밸런스·터치와 비교), z 맞히는 공 높이(m), t 필요한 체공(초)
+// pitch 앞뒤 회전(+ 머리가 앞), roll 옆으로 눕기(채 쪽 +), yaw 몸 돌리기(바퀴), lift 솟는 높이, feet 두 발[앞,옆,높이], land 서서 착지할 여지
+TUNE.acro=[
+ {name:'다이빙 슛!',star:1,diff:.2,z:[.2,1.6],t:0,pitch:1.4,roll:0,yaw:0,lift:.1,feet:[[-.2,.24,.28],[-.1,-.2,.06]],land:0,pow:1.05,err:1.35,back:[-.4,.9,1],follow:[1.2,-.2,.5]},
+ {name:'슬라이딩 원터치!',star:1,diff:.15,z:[.2,.75],t:0,pitch:-1.2,roll:.25,yaw:0,lift:-.32,feet:[[.8,.12,.35],[.35,-.32,.15]],land:.3,pow:.95,err:1.15,back:[-.7,.8,.35],follow:[1,-.5,.8]},
+ {name:'시저스 발리!',star:2,diff:.45,z:[.4,1.5],t:.18,pitch:.25,roll:1.35,yaw:0,lift:.4,scissor:.65,feet:[[0,.22,.3],[0,-.22,.3]],land:.35,pow:1.15,err:1.35,back:[-.8,1,1.5],follow:[.5,-1,.7]},
+ {name:'토네이도 샷!',star:3,diff:.65,z:[.45,1.7],t:.2,pitch:.45,roll:.45,yaw:1,lift:.45,feet:[[-.2,.22,.45],[.1,-.22,.35]],land:.6,pow:1.25,err:1.45,back:[-.9,.9,1.2],follow:[.1,-1.15,1.1]},
+ {name:'공중제비 스매시!',star:4,diff:.78,z:[.7,1.9],t:.28,pitch:Math.PI*2,roll:0,yaw:0,lift:.85,flip:true,feet:[[.18,.18,.48],[.12,-.18,.48]],land:.7,pow:1.35,err:1.55,back:[-.9,.4,2.2],follow:[1,0,.15]}];
+// 개인기 등급으로 쓸 수 있는 자세 중에서 고른다. 높은 등급일수록 화려한 자세를 더 자주 고른다
+function pickAcro(q,z,T){
+ const sm=q.stat?smOf(q):3,list=TUNE.acro.filter(A=>sm>=A.star&&z>=A.z[0]&&z<=A.z[1]*hr(q)&&T>=A.t);
+ const w=A=>A===TUNE.acro[0]?.5:A.star*A.star; // 곡예가 가능하면 기본 자세보다 먼저 고른다
+ let r=rnd()*list.reduce((s,A)=>s+w(A),0);
+ return list.find(A=>(r-=w(A))<0)??TUNE.acro[0];
+}
+// 난도가 능력보다 높을수록 자세가 무너지기 쉽다
+const botchChance=(q,A)=>clip01(A.diff+.2-(st(q,'민첩')+st(q,'밸런스')+st(q,'터치'))/3-((q.stat?smOf(q):3)-A.star)*.1,.02,.65);
+const clip01=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 TUNE.volley={
  spike:{name:'내려찍기!',wind:.16,pow:1.15,err:1.15,back:[-.45,.45,2.6],follow:[.95,-.15,.45],lean:.3},
  swing:{name:'풀스윙!',wind:.14,pow:1.2,err:1.1,back:[-.7,1.05,1.5],follow:[.2,-1,1.45],lean:.1},
+ dive:{name:'다이빙 슛!',wind:.05,pow:1.05,err:1.35,back:[.2,.8,.9],follow:[1.2,-.2,.5],lean:0},
  scoop:{name:'',wind:.12,pow:.9,err:.95,back:[-.65,.55,.25],follow:[.75,.05,2.1],lean:.2},
  tap:{name:'',wind:.06,pow:.75,err:.8,back:[.15,.55,1.15],follow:[1,.15,1.25],lean:.08}};
 const airAt=t=>({x:b.x+b.vx*t,y:b.y+b.vy*t,z:b.z+b.vz*t-W.g*t*t/2});
-function volley(q,clear){
+// 공중볼 선택: 슛, 동료에게 떨어뜨리기, 받아 두기, 기다리기
+const goalOf=q=>({x:q.team*W.L,y:(q.y>0?-1:1)*W.goalW*.65});
+const shotValue=(q,p)=>xg(p,q.team,q)*lane(p,goalOf(q),q.team,q);
+function airChoice(q){
+ const p=airAt(.12),shot=shotValue(q,p),min=lerp(AR.shotMin,st(q,'판단'))*(q.cross?.shoot&&q.cross.until>time?.6:1);
+ const mates=field(q.team).filter(o=>o!==q&&!(o.fall>time)&&!(o.stun>time)&&sees(q,o)).map(o=>({o,v:xg(o,q.team,o)*lane(p,o,q.team,q)})).sort((a,c)=>c.v-a.v);
+ if(mates[0]&&mates[0].v>min&&mates[0].v>shot*lerp(AR.passGain,st(q,'시야')))return{pass:{x:mates[0].o.x,y:mates[0].o.y}};
+ if(shot>min||shot>min*.5&&trait(q,'원터치 피니셔'))return'shot';
+ if(pressure(q)<lerp(AR.free,st(q,'터치')))return'trap';
+ const m=bestMate(q);return m?{pass:{x:m.x,y:m.y}}:'trap';
+}
+// mode: 없으면 슛, true 면 걷어내기, {pass} 면 그 지점으로 내주기
+function volley(q,mode){
+ const clear=mode===true,pass=mode?.pass;
  const t=q.team,pressed=field(-t).some(o=>dist(o,q)<1.5);
  const kind=pressed?'tap':b.z>AR.jumpAt*hr(q)?'spike':b.z<1*hr(q)?'scoop':'swing',V=TUNE.volley[kind];
  const wind=V.wind*(1.2-st(q,'반응속도')*.4),p=airAt(wind),C_=TUNE.clear;
  // 걷어내기는 앞쪽 바깥, 슛은 골문 반대 구석
- const to=clear?{x:clip(q.x+t*lerp(C_.far,st(q,'긴패스')),W.L-1),y:(Math.sign(q.y)||1)*W.S*lerp(C_.wide,st(q,'판단'))}:{x:t*W.L,y:(q.y>0?-1:1)*W.goalW*.65};
+ const to=clear?{x:clip(q.x+t*lerp(C_.far,st(q,'긴패스')),W.L-1),y:(Math.sign(q.y)||1)*W.S*lerp(C_.wide,st(q,'판단'))}:pass??goalOf(q);
  q.h=Math.atan2(to.y-p.y,to.x-p.x);
  const lat=-(p.x-q.x)*Math.sin(q.h)+(p.y-q.y)*Math.cos(q.h); // 음수면 채 반대쪽 = 백핸드
- q.vs={kind,t0:time,hit:time+wind,end:time+wind+lerp(TUNE.act.swingRest,st(q,'민첩')),back:lat*q.hd<-.25,done:false,to:clear&&to};
+ q.vs={kind,t0:time,hit:time+wind,end:time+wind+lerp(TUNE.act.swingRest,st(q,'민첩')),back:lat*q.hd<-.25,done:false,to:(clear||pass)&&to,pass:!!pass};
  q.hitPt={x:p.x-q.x,y:p.y-q.y,z:Math.max(.2,p.z)};q.volley=0;q.volleyT=q.vs.end;q.liftCd=time+wind+.5;
  if(kind=='spike'){q.z=.01;q.vz=2.6+st(q,'가속도')}
 }
 // 채가 공에 닿는 순간
 function volleyHit(q){
- const S=q.vs,V=TUNE.volley[S.kind];S.done=true;
- if(Math.hypot(b.x-q.x,b.y-q.y,b.z-(q.z??0)-1.3*hr(q))>batReach(q)*1.25)return; // 헛스윙
+ const S=q.vs,V=S.V??TUNE.volley[S.kind];S.done=true;
+ if(!S.dive&&Math.hypot(b.x-q.x,b.y-q.y,b.z-(q.z??0)-1.3*hr(q))>batReach(q)*1.25)return; // 헛스윙
  markContact(q);
- const t=q.team,to=S.to||{x:t*W.L,y:(q.y>0?-1:1)*W.goalW*.65},d=Math.hypot(to.x-b.x,to.y-b.y),hard=Math.max(0,b.z-1)*.5+speedOf(q)*.04;
- const v=val('슛파워',q)*(.95+.15*st(q,'적극성'))*V.pow*(S.back?.8:1)*(S.to?lerp(TUNE.clear.pow,st(q,'슛파워')):1),err=(rnd()-.5)*2*val(S.to?'긴패스':d>10?'중거리슛':'골결정력',q)*(1.2+hard)*(1.4-st(q,'터치'))*V.err*(S.back?1.3:1);
+ const to=S.to||goalOf(q),d=Math.hypot(to.x-b.x,to.y-b.y),hard=Math.max(0,b.z-1)*.5+speedOf(q)*.04;
+ const full=val('슛파워',q)*(.95+.15*st(q,'적극성'))*V.pow*(S.back?.8:1),v=S.pass?Math.min(full,d*ai(q,'passSpeed')+ai(q,'passAdd')):full*(S.to?lerp(TUNE.clear.pow,st(q,'슛파워')):1),err=(rnd()-.5)*2*val(S.to?'긴패스':d>10?'중거리슛':'골결정력',q)*(1.2+hard)*(1.4-st(q,'터치'))*V.err*(S.back?1.3:1);
  const duel=airDuel(q);if(!duel)return;
  const a=Math.atan2(to.y-b.y,to.x-b.x)+err*duel*(1.5-st(q,'반응속도')*.5-st(q,'밸런스')*.5),T=d/v;
  q.h=a;b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;b.vz=(.55-b.z+W.g*T*T/2)/T+err*4;b.wx=-Math.sin(a)*20;b.wy=Math.cos(a)*20;b.wz=0;b.knuckle=0;
  last=q;holder=carrier=null;trail=[];q.cross=null;q.swing=.3;
- fx.push({x:b.x,y:b.y,z:b.z+1.2,word:b.z<.6?'원터치!':V.name,t:time,life:.8});launchFx(q,'shot');react(q);
+ fx.push({x:b.x,y:b.y,z:b.z+1.2,word:S.pass?'원터치 패스!':b.z<.6&&!S.dive?'원터치!':S.dive&&S.to?'다이빙 클리어!':V.name,t:time,life:.8});launchFx(q,S.pass?'cross':'shot');react(q);
 }
 // 위험 지역에서 상대가 내가 공을 잡기 전에 닿을 것 같으면 걷어낸다
+const danger=q=>Math.hypot(b.x+q.team*W.L,b.y)<=lerp(TUNE.clear.zone,st(q,'판단'));
 function mustClear(q){
- if(Math.hypot(b.x+q.team*W.L,b.y)>lerp(TUNE.clear.zone,st(q,'판단')))return false;
+ if(!danger(q))return false;
  const need=lerp(TUNE.clear.settle,1-blend(q,'receive'));
  return field(-q.team).some(o=>!(o.fall>time||o.stun>time)&&reachTime(o,b)+val('반응속도',o)<need*2*(1-versus(q,'keep',o,'contain'))*wr(o)/wr(q))}
+// 공을 죽여 발밑에 떨어뜨린다
+function cushion(q){
+ const k=.12+.3*(1-st(q,'터치'));b.vx=q.vx+(b.vx-q.vx)*k;b.vy=q.vy+(b.vy-q.vy)*k;b.vz=Math.min(0,b.vz*k);b.wx=b.wy=b.wz=0;b.knuckle=0;
+ markContact(q);q.trapT=time+.4;q.liftCd=time+.5;last=q}
+// 선 채로는 닿지 않는 뜬 공에 몸을 날린다. want: 사람이 D 로 시킨 슛
+function tryDive(q,want){
+ const D=AR.dive;
+ if(holder||q.fly||q.z>0||q.wind||q.clinch||q.wr||q.diveCd>time||b.z<.35)return;
+ const span=lerp(D.span,st(q,'가속도'))*hr(q)*(q.bal??1);
+ // 공이 가장 높게 뜬 순간부터 노린다. 높을수록 쓸 수 있는 자세가 많다
+ for(const T of[...D.times].sort((a,c)=>airAt(c).z-airAt(a).z)){
+  const p=airAt(T);if(p.z<.2||p.z>D.high*hr(q))continue;
+  const d=Math.hypot(p.x-q.x,p.y-q.y),need=d-batReach(q)*.6;
+  if(need<=0||need>span||field(q.team).some(o=>dist(p,o)<batReach(o)*.8))continue;
+  const kind=want?'shot':danger(q)?'clear':p.x*q.team>0&&shotValue(q,p)>lerp(AR.shotMin,st(q,'판단'))?'shot':field(-q.team).some(o=>dist(o,p)<D.contest)?'catch':null;
+  if(!kind)return;
+  q.diveCd=time+lerp(D.cd,st(q,'반응속도'));
+  if(!want&&!trait(q,'몸 던지는 블로커')&&rnd()>val('적극성',q))return;
+  const v=need/T,ux=(p.x-q.x)/d,uy=(p.y-q.y)/d;
+  const A=kind==='shot'?pickAcro(q,p.z,T):TUNE.acro[0],botch=rnd()<botchChance(q,A);
+  q.fly={kind,style:A,botch,t0:time,prev:Infinity,land:time+T+.08,vx:ux*v,vy:uy*v,ux,uy,done:false};q.h=Math.atan2(uy,ux);q.z=.01;q.vz=W.g*(T+.08)/2;
+  q.stun=q.fly.land;q.cross=null;q.volley=0;q.hitPt=null;snd(170,.12,.3);return;
+ }
+}
+function flyStep(q){
+ const F=q.fly;
+ if(q.fall>time){q.fly=null;return}
+ if(time>=F.land){q.fly=null;q.z=0;
+  // 깨끗하게 맞힌 동작은 균형이 좋으면 서서 내려앉는다. 무너지면 더 오래 눕는다
+  if(!F.botch&&rnd()<F.style.land*st(q,'밸런스')){q.stun=time+.15;return}
+  fall(q,F.ux,F.uy,AR.dive.down*(F.botch?1.7:1)*(1.3-.6*st(q,'밸런스')));return}
+ q.vx=F.vx;q.vy=F.vy;
+ if(F.done||holder)return;
+ // 몸 가운데에서 공까지. 가장 가까워지는 순간에 맞혀 채가 공에 닿는다
+ const k=(time-F.t0)/(F.land-F.t0),d=Math.hypot(b.x-q.x,b.y-q.y,b.z-q.z-(.7+F.style.lift*Math.sin(Math.PI*k))*hr(q));
+ const near=d<(batReach(q)+lerp([.08,.3],st(q,'터치'))*hr(q))*(F.botch?.75:1),closest=d>F.prev||d<batReach(q)*.6;F.prev=d;
+ if(!near||!closest)return;
+ F.done=true;
+ if(F.kind==='catch'){cushion(q);say('몸 날려 받기!');return}
+ const C_=TUNE.clear,clear=F.kind==='clear';
+ const A=F.style,clean=1-.35*Math.max(0,(st(q,'민첩')+st(q,'터치'))/2-A.diff);
+ q.vs={kind:'dive',dive:true,V:{...TUNE.volley.dive,back:A.back,follow:A.follow,pow:A.pow*(F.botch?.75:1),err:A.err*(F.botch?1.8:clean),name:F.botch?'자세 무너짐!':A.name},t0:time-.05,hit:time,end:F.land,back:false,done:false,pass:false,
+  to:clear&&{x:clip(q.x+q.team*lerp(C_.far,st(q,'긴패스')),W.L-1),y:(Math.sign(q.y)||1)*W.S*lerp(C_.wide,st(q,'판단'))}};
+ markContact(q);q.volleyT=F.land;volleyHit(q);
+ if(!clear&&last===q&&typeof noteKick==='function')noteKick(q,true);
+}
 function aerialStep(){
  for(const q of players){
-  if(q.vs&&!q.vs.done){if(q.stun>time||q.fall>time)q.vs.done=true;else if(time>=q.vs.hit)volleyHit(q)}
+  if(q.vs&&!q.vs.done){if(q.stun>time&&!q.fly||q.fall>time)q.vs.done=true;else if(time>=q.vs.hit)volleyHit(q)}
+  if(q.fly){flyStep(q);continue}
   if(q.gk||q.stun>time||q.fall>time||q.liftCd>time)continue;
-  const human=q==ctl&&!spectating,shoot=human?q.volley>time:b.x*q.team>W.L*.15&&b.vz<2;
   if(b.ghost>time&&last!=q)continue;
-  const near=()=>volleyable(q)||Math.hypot(b.x-q.x,b.y-q.y)<batReach(q)+1&&(p=>p.z>AR.volleyZ[0]&&Math.hypot(p.x-q.x,p.y-q.y,p.z-1.3*hr(q))<batReach(q))(airAt(.12));
+  const human=q==ctl&&!spectating,near=volleyable(q)||Math.hypot(b.x-q.x,b.y-q.y)<batReach(q)+1&&(p=>p.z>AR.volleyZ[0]&&Math.hypot(p.x-q.x,p.y-q.y,p.z-1.3*hr(q))<batReach(q))(airAt(.12));
   const first=!human&&q.cross?.shoot&&q.cross.until>time&&last!==q&&last?.team===q.team&&b.x*q.team>0&&b.z<=AR.volleyZ[0]&&!(q.volleyT>time)&&dist(airAt(.12),q)<batReach(q)*.9;
-  if(shoot&&near()||first)volley(q);
-  else if(!human&&!shoot&&near()&&mustClear(q))volley(q,true);
-  // 공중볼 받기: 내려오는 공을 가슴과 클로로 죽여 발밑에 떨어뜨린다
-  else if(!shoot&&b.z>.7&&b.z<1.5&&b.vz<0&&volleyable(q)&&!(q.trapT>time)&&!(q.volleyT>time)){
-   const k=.12+.3*(1-st(q,'터치'));b.vx=q.vx+(b.vx-q.vx)*k;b.vy=q.vy+(b.vy-q.vy)*k;b.vz=Math.min(0,b.vz*k);b.wx=b.wy=b.wz=0;b.knuckle=0;
-   q.h=ang(q,b.x,b.y);markContact(q);q.trapT=time+.4;q.liftCd=time+.5;last=q}
+  const trap=()=>{if(b.z>.7&&b.z<1.5&&b.vz<0&&volleyable(q)&&!(q.trapT>time)&&!(q.volleyT>time)){q.h=ang(q,b.x,b.y);cushion(q)}};
+  if(human){
+   if(q.volley>time){if(near)volley(q);else tryDive(q,true)}
+   else trap()}
+  else if(first)volley(q);
+  else if(!near){if(!(b.ghost>time))tryDive(q)}
+  else if(mustClear(q))volley(q,true);
+  // 공중볼: 상황을 보고 슛·내주기·받기를 고른다
+  else if(b.vz<2){const c=airChoice(q);if(c==='trap')trap();else volley(q,c==='shot'?undefined:c)}
  }
 }
 {
  function botCross(q){
+   // 상대가 공을 끊었으면 침투를 멈추고 수비로 돌아온다
+   if(q.cross&&time>=q.cross.from&&(holder?holder.team!==q.team:last&&last.team!==q.team))q.cross=null;
   if(q.cross?.until>time&&holder!=q)q.to=[q.cross.x,q.cross.y];
   else if(holder==q&&wideZone(q)&&!(q.liftCd>time)&&field(q.team).some(o=>o!=q&&o.x*q.team>W.L*.45&&Math.abs(o.y)<W.S*.4)){q.liftCd=time+2;crossBall(q,rnd()<st(q,'커브')*.5?'QA':'A')}}
  const act0=act;act=(k,z,q)=>{
@@ -224,11 +315,17 @@ function aerialStep(){
  const down=onkeydown;onkeydown=e=>{const k=code(e);
   if(!paused&&!spectating&&!e.repeat){
    if(k=='r'){keys[k]=1;return liftBall(ctl)}
-   if(k=='d'&&b.z>AR.volleyZ[0]&&dist(ctl,b)<8){keys[k]=1;ctl.volley=time+AR.queue;return}}
+   // 지금 떠 있거나 곧 몸이 닿는 곳으로 떠올 공이면 발리·다이빙으로 예약한다
+   const coming=!holder&&[.1,.2,.3,.45].some(T=>{const p=airAt(T);return p.z>AR.volleyZ[0]&&p.z<AR.dive.high*hr(ctl)&&Math.hypot(p.x-ctl.x,p.y-ctl.y)<batReach(ctl)+lerp(AR.dive.span,st(ctl,'가속도'))*hr(ctl)});
+   if(k=='d'&&(coming||b.z>AR.volleyZ[0]&&dist(ctl,b)<8)){keys[k]=1;ctl.volley=time+AR.queue;return}}
   down(e)};
  function poseAim(q,P0){const P=P0,s=q.hd;
      const S=q.vs&&time<q.vs.end&&q.volleyT>time?q.vs:null;let swingAim=null;
-   if(S){const V=TUNE.volley[S.kind],h=hr(q),m=S.back?-s:s,c=Math.cos(q.h),n=Math.sin(q.h),p=q.hitPt;
+   // 날아가는 동안: 채를 뒤로 감았다가 공 쪽으로 휘두른다
+   if(q.fly&&!q.fly.done){const F=q.fly,A=F.style,h=hr(q),c=Math.cos(q.h),n=Math.sin(q.h),dx=b.x-q.x,dy=b.y-q.y,k=Math.min(1,(time-F.t0)/(F.land-F.t0)*1.5)**3,
+     from=[A.back[0],A.back[1]*s,A.back[2]],to=[(dx*c+dy*n)/h,(-dx*n+dy*c)/girth(q),(b.z-(q.z??0))/h];
+    swingAim=from.map((a,i)=>a+(to[i]-a)*k)}
+   else if(S){const V=S.V??TUNE.volley[S.kind],h=hr(q),m=S.back?-s:s,c=Math.cos(q.h),n=Math.sin(q.h),p=q.hitPt;
     const A=[V.back[0],V.back[1]*m,V.back[2]],B=[(p.x*c+p.y*n)/h,(-p.x*n+p.y*c)/girth(q),(p.z-(q.z??0))/h],C_=[V.follow[0],V.follow[1]*m,V.follow[2]];
     const before=time<S.hit,k=before?((time-S.t0)/(S.hit-S.t0))**3:Math.min(1,(time-S.hit)/.12),F=before?A:B,T=before?B:C_;
     swingAim=F.map((a,i)=>a+(T[i]-a)*k);
@@ -267,7 +364,8 @@ TUNE.fx={
    dur:[.2,.11],         // 받기: 완충 시간(초)
    depth:[.85,.5],       // 받기: 공을 따라 물러나는 최대 거리 (키 비례)
    slack:[.1,.24],       // 터치: 받을 때 채 여유 거리 (키 비례)
-   side:.15},            // 받기가 낮을수록 옆으로 튄다
+   side:.15,             // 받기가 낮을수록 옆으로 튄다
+   hot:[18,32]},         // 받기: 이보다 센 공은 채에서 튕겨 나간다 (m/s)
  air:{range:1.7,lose:.36}
 };
 const FX=TUNE.fx;
@@ -305,7 +403,8 @@ function trapStep(){
  if(c.t0==null){ // 공이 오는 길목에 채를 대고 기다린다
   const ux=rx/v,uy=ry/v,s=Math.max(0,Math.min(reach(q),(q.x-b.x)*ux+(q.y-b.y)*uy))+off;
   if(!moveBlade(q,b.x+ux*s,b.y+uy*s,lerp(S.slack,T)*hr(q)))return;
-  c.keep=Math.min(.9,lerp(S.keep,t)*(1+heat(q)*(1-blend(q,'composure')))/Math.sqrt(girth(q)));
+  c.over=Math.max(0,v/lerp(S.hot,t)-1);
+  c.keep=Math.min(.9,lerp(S.keep,t)*(1+heat(q)*(1-blend(q,'composure')))*(1+c.over*3)/Math.sqrt(girth(q)));
   c.dur=Math.min(lerp(S.dur,t)*girth(q),lerp(S.depth,t)*hr(q)*Math.log(1/c.keep)/(v*(1-c.keep)));
   c.t0=time;c.ux=ux;c.uy=uy;c.rel=v;last=q;q.dr=null;markContact(q);q.trapT=time+c.dur*2;
   if(q==ctl&&!spectating)snd(200,.07,Math.min(.3,v*.02));
@@ -315,7 +414,7 @@ function trapStep(){
  b.vx=q.vx+rx*f;b.vy=q.vy+ry*f;if(b.vz>0)b.vz*=f;b.wz=0;b.knuckle=0;
  moveBlade(q,b.x+c.ux*off,b.y+c.uy*off);
  if(time-c.t0>=c.dur){
-  const side=(rnd()-.5)*c.rel*c.keep*S.side*(1-t);b.vx-=c.uy*side;b.vy+=c.ux*side;
+  const side=(rnd()-.5)*c.rel*c.keep*S.side*(1-t)*(1+c.over*4);b.vx-=c.uy*side;b.vy+=c.ux*side;
   q.catching=null}
 }
 // 공중볼 경합: 몸무게, 키, 몸싸움, 가속도(점프)

@@ -86,7 +86,10 @@ TUNE.off={aware:['vision',2,4.5],fov:['vision',1.4,2.5],blind:['vision',.2,.6],
 const ai=(q,k)=>{const [n,lo,hi]=TUNE.ai[k];return lo+(hi-lo)*(q.stat??stat)[n]/100};
 // 동작 수치
 Object.assign(TUNE,{
- pass:{lead:.5,arcBoost:1.08,dist:.9,base:6,short:12,through:{lead:5,speed:1.1},air:{el:.55,lead:5},drive:{speed:1.5,top:.4},driveAir:{el:.25,speed:1.05,side:.3,lead:3},long:{el:.6},request:1.4,reqDur:.12},
+ pass:{lead:.5,arcBoost:1.08,dist:.9,base:6,short:12,through:{lead:5,speed:1.1},air:{el:.55,lead:5},drive:{speed:1.9,top:.4,cap:1.1},          // cap: 슛파워 대비 속도 상한
+  driveThrough:{lead:[7,12],speed:1.65,top:.4,cap:1.1}, // lead: 스루 능력에 따라 동료 앞으로 보내는 거리(m)
+  driveAI:{min:5,forward:3,speed:[1.35,1.85],road:[.7,.95]},  // AI: 이 거리(m)부터, 앞으로 이만큼(m) 찌르거나 길이 이보다 좁으면(판단) 세게 꽂는다
+  driveAir:{el:.25,speed:1.05,side:.3,lead:3},long:{el:.6},request:1.4,reqDur:.12},
  shot:{corner:.75,v:.85,mid:10,plain:{},chip:{el:.6,sp:.6,top:-.2},curl:{el:.14,side:1,top:0,bend:.2,sp:.95},lowCurl:{el:0,side:.8,top:0,gyro:1,bend:.16},low:{el:0}},
  feint:{swing:.3,stun:.5},trick:{angle:1.6,v:5,time:.3},poked:{time:.3,stun:.25},
  block:{minSpeed:8,delay:.5,near:.8,drift:.4,after:.3,legZ:.45,bodyZ:1.25},
@@ -226,7 +229,7 @@ TUNE.slots={'':'옆으로 빼기','↑':'띄워 넘기기','↓':'뒤로 당기�
 ;
 // ===== state =====
 // 선수·공 상태와 장갑 위치
-let seed=7;const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;
+let seed=1+Math.floor(Math.random()*2147483646);const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;
 let me={x:-6,y:0,vx:0,vy:0,h:0,swing:0,col:'#d23b45'},mate={x:-3,y:6,vx:0,vy:0,h:0,swing:0,col:'#d23b45'},foe={x:5,y:0,vx:0,vy:0,h:3.14,swing:0,col:'#3b3f9c'};
 let p=me,ctl=me,input={x:0,y:0,boost:1},pend=null;
 let b,trail=[],score=[0,0],wait=0,time=0,camMode=0;
@@ -299,7 +302,7 @@ let half=1,clock=HALF,paused=true;
 function kickoff(team){clearMoves(team);clearBats(team);placeKickoff(team);resetArcade(team);syncBats();syncMoves()}
 function placeKickoff(team){
  for(const q of players){const [fx,fy]=q.gk?[0,0]:FORM[coach.form[q.team>0?0:1]][q.slot];
-  Object.assign(q,{x:q.gk?-q.team*(W.L-1):-q.team*(W.L*.45-fx*W.L*.35),y:fy*W.S*.6,vx:0,vy:0,h:q.team>0?0:Math.PI,wind:null,stun:0,slide:0,lunge:0,lunging:false,block:null,think:0,to:null,bal:1,fall:0,jostle:0,crab:false,drag:false,run:0,act:'',dive:0,saw:null,spin:null,next:null,skillCd:0,spot:null})}
+  Object.assign(q,{x:q.gk?-q.team*(W.L-1):-q.team*(W.L*.45-fx*W.L*.35),y:fy*W.S*.6,vx:0,vy:0,h:q.team>0?0:Math.PI,wind:null,fly:null,diveCd:0,stun:0,slide:0,lunge:0,lunging:false,block:null,think:0,to:null,bal:1,fall:0,jostle:0,crab:false,drag:false,run:0,act:'',dive:0,saw:null,spin:null,next:null,skillCd:0,spot:null})}
  const st=field(team)[0];st.x=-team*.9;st.y=0;ball(0,0);trail=[];holder=carrier=last=null;
  // 킥오프: 키커가 동료에게 패스하기 전에는 아무도 움직이지 않는다
  dead={taker:st,at:time+ai(st,'kickoffWait')};if(st.team>0&&!spectating)ctl=st;

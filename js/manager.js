@@ -112,7 +112,30 @@ const LESSON={
  '수비 전술':{icon:'🛡️',load:3,stats:['태클','슬라이딩','블로킹','적극성','반응속도','위치선정']}
 };
 // 특성: lesson 훈련을 n번 성공하면 획득
-const TRAIT=[['감아차기 장인','슛 연습',20,'커브'],['조율사','패스 게임',20,'판단'],['번개발','스프린트',20,'가속도'],['철벽 체구','웨이트',20,'몸싸움'],['읽는 수비','수비 전술',20,'반응속도']];
+const TRAIT=[['감아차기 장인','슛 연습',20,'커브'],['원터치 피니셔','슛 연습',20,'골결정력'],['중거리 한 방','슛 연습',20,'중거리슛'],['먼 포스트 침투','슛 연습',20,'적극성'],['조율사','패스 게임',20,'판단'],['킬패서','패스 게임',20,'긴패스'],['내려오는 플레이메이커','패스 게임',20,'짧은패스'],['2대1 단짝','패스 게임',20,'짧은패스'],['번개발','스프린트',20,'가속도'],['끝까지 추격','스프린트',20,'적극성'],['오버래핑','스프린트',20,'속도'],['역습의 선봉','스프린트',20,'가속도'],['철벽 체구','웨이트',20,'몸싸움'],['포스트 플레이','웨이트',20,'밸런스'],['읽는 수비','수비 전술',20,'반응속도'],['몸 던지는 블로커','수비 전술',20,'적극성'],['수비 가담','수비 전술',20,'적극성'],['뒤 지킴이','수비 전술',20,'판단'],['전방 압박꾼','수비 전술',20,'적극성']];
+const TRAIT_MAX=2;
+// 특성 단계(1~3): 얻은 뒤 해당 훈련을 20번 성공할 때마다 오른다
+const traitStep=(p,[t,l,n])=>Math.min(3,1+Math.floor(Math.max(0,(p.done?.[l]??0)-(p.got?.[t]??n))/n));
+function traitLv(q,name){const p=typeof C!='undefined'&&C?.players?.find(o=>o.pid===q.pid);return p&&p.traits?.slice(0,TRAIT_MAX).includes(name)?traitStep(p,TRAIT.find(a=>a[0]===name)):0}
+// 어떤 특성이 잘 나오는가: 성향과 포지션
+const TRAIT_TEND={스트라이커:['원터치 피니셔','번개발','먼 포스트 침투','포스트 플레이'],슈터:['감아차기 장인','중거리 한 방','원터치 피니셔'],드리블러:['2대1 단짝','역습의 선봉','감아차기 장인'],
+ 커맨더:['조율사','킬패서','내려오는 플레이메이커'],파이터:['철벽 체구','전방 압박꾼','몸 던지는 블로커'],허슬러:['끝까지 추격','수비 가담','오버래핑']};
+const TRAIT_POS={공격:['원터치 피니셔','먼 포스트 침투','전방 압박꾼','번개발'],미들:['조율사','2대1 단짝','수비 가담','내려오는 플레이메이커'],수비:['읽는 수비','뒤 지킴이','몸 던지는 블로커','오버래핑']};
+// 선수와 특성마다 정해진 값이라 다시 불러와도 결과가 같다
+const traitSeed=(q,t)=>{let h=2166136261;for(const c of q.pid+t+(q.name??''))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=Math.imul(h^(h>>>15),2246822519)>>>0;return((h^(h>>>13))>>>0)/4294967296};
+// 초기 능력치에서 강한 분야일수록, 성향·포지션에 맞을수록 잘 나온다. 맞지 않아도 가끔 나온다
+function drawTrait(q,lesson){
+ const base=q.base??q.stat,all=Object.values(base),mean=all.reduce((a,v)=>a+v,0)/all.length,pos=roleOf(q)[1];
+ const weight=([t,,,st])=>Math.exp(((base[st]??mean)-mean)/8)*(TRAIT_TEND[q.tend]?.includes(t)?2.5:1)*(Object.entries(TRAIT_POS).some(([k,v])=>pos.includes(k)&&v.includes(t))?1.6:1);
+ return TRAIT.filter(a=>a[1]===lesson&&!q.traits.includes(a[0])).map(a=>({a,k:traitSeed(q,a[0])**(1/weight(a))})).sort((x,y)=>y.k-x.k)[0]?.a}
+// 훈련 성공 20번마다 그 훈련 계열에서 하나씩. 두 개를 얻으면 끝
+function gainTraits(q){
+ if(q.gk)return;
+ for(const l of new Set(TRAIT.map(a=>a[1]))){
+  const have=q.traits.filter(t=>TRAIT.find(a=>a[0]===t)?.[1]===l).length;
+  if(q.traits.length>=TRAIT_MAX||have>=Math.floor((q.done[l]??0)/20))continue;
+  const a=drawTrait(q,l);if(!a)continue;const[t,,,st]=a;
+  q.traits.push(t);(q.got??={})[t]=q.done[l];q.stat[st]=lim(q.stat[st]+4);news(`${q.name} 특성 발현: ${t}`)}}
 const PLAN={슈터:['슛 연습','스프린트','슛 연습','휴식','패스 게임'],스트라이커:['슛 연습','웨이트','스프린트','휴식','슛 연습'],커맨더:['패스 게임','수비 전술','패스 게임','휴식','슛 연습'],
  드리블러:['스프린트','패스 게임','스프린트','휴식','슛 연습'],파이터:['웨이트','수비 전술','웨이트','휴식','수비 전술'],기본:['수비 전술','패스 게임','스프린트','휴식','웨이트']};
 const rec=q=>[...(PLAN[q.tend]??PLAN.기본)];
@@ -147,7 +170,7 @@ GROW.훈련=()=>{
  days.forEach((n,i)=>wk.append(B(`<small>${DAYS[i]}</small><i>${LESSON[n].icon}</i><b>${n}</b><em>${q.log?.[i]??''}</em>${risky[i]?'<small class="risk">⚠위험</small>':''}`,()=>{days[i]=brush;save()})));c.append(wk);
  c.append(B('추천 일정',()=>{q.days=rec(q);save()}),B('전원 추천 일정',()=>{for(const x of list)x.days=rec(x);save()},'hot'));
  const p=card('훈련 고르기 → 요일 누르기');for(const[n,l]of Object.entries(LESSON))p.append(B(`${l.icon} ${n}<small>${l.stats.join(' · ')||'체력 회복'} · 피로 ${l.load}</small>`,()=>brush=n,brush===n?'on':''));
- const g=card('성장',`<p>지난 주 결과: 대 대성공, 성 성공, 실 실패</p><p>특성: ${q.traits?.join(', ')||'없음'}</p>${TRAIT.map(([t,l,n])=>bar(t,Math.min(n,q.done?.[l]??0),n)).join('')}`);
+ const g=card('성장',`<p>지난 주 결과: 대 대성공, 성 성공, 실 실패</p><p>특성: ${q.traits?.join(', ')||'없음'}</p>${[...new Set(TRAIT.map(a=>a[1]))].map(l=>bar(l+' 성공',q.done?.[l]??0,60)).join('')}`);
  if(q.point){g.append(el(`<p><b>⭐ 특별 포인트 ${q.point}</b> · 올릴 능력치를 고르세요</p>`));for(const s of new Set(days.flatMap(n=>LESSON[n].stats)))g.append(B(`${s} <em>${q.stat[s]}</em>`,()=>{q.stat[s]=lim(q.stat[s]+1);q.point--;save()}))}};
 // ── 강화소: 장비 사진 중심
 const gcol=it=>EQ.grade[it.shop!=null?0:it.g][1];
@@ -229,7 +252,7 @@ const DT={
  auto:.75       // 자동 진행 때의 지도 성장 비율
 };
 const dtWeek=()=>C.week??={day:0,picks:[],before:{},team:0};
-const dtBefore=q=>{const w=dtWeek();if(!w.before[q.pid]){w.before[q.pid]={...q.stat,hurt:q.hurt>0,ovr:ovr(q)};q.log=[];q.delta={};q.prog??={};q.done??={};q.traits??=[]}return w.before[q.pid]};
+const dtBefore=q=>{const w=dtWeek();if(!w.before[q.pid]){w.before[q.pid]={...q.stat,hurt:q.hurt>0,ovr:ovr(q)};q.log=[];q.delta={};q.prog??={};q.done??={};q.traits??=[];q.base??={...q.stat}}return w.before[q.pid]};
 // 부상 위험: 훈련을 마친 뒤 체력과 그날 부상이 날 수 있는지. 판정(dtTrain)과 화면 표시가 같이 씁니다
 const dtFit=(fit,l,load)=>lim(fit-(l.load>0?l.load*load:l.load),30,100);
 const dtRisk=(q,l,fit)=>l.stats.length>0&&fit<80&&squad(q.club).filter(x=>x.hurt).length<2;
@@ -261,7 +284,7 @@ function dtFinish(){
  const w=dtWeek(),list=squad(C.my);
  for(const q of list){const d=dtBefore(q);
   if(d.hurt){q.hurt=Math.max(0,q.hurt-1);q.fit=Math.min(q.fit,55)}
-  for(const[t,l,n,s]of TRAIT)if((q.done[l]??0)>=n&&!q.traits.includes(t)){q.traits.push(t);q.stat[s]=lim(q.stat[s]+4);news(`${q.name} 특성 획득: ${t}`)}
+  gainTraits(q);
   q.delta={};for(const k in q.stat)if(q.stat[k]>d[k])q.delta[k]=q.stat[k]-d[k]}
  const grew=list.filter(q=>Object.keys(q.delta).length),hurt=list.filter(q=>q.hurt);
  note=`훈련 주간 완료: ${grew.length}명 성장${grew.length?' ('+grew.map(q=>`${q.name} +${Object.values(q.delta).reduce((a,v)=>a+v,0)}`).join(', ')+')':''}${hurt.length?' · 부상 '+hurt.map(q=>q.name).join(', '):''}`;
