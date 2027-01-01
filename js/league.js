@@ -40,7 +40,6 @@ const LEAGUES={
 let pickedLeague='kr';
 const curLeague=()=>LEAGUES[C?.league??pickedLeague]??LEAGUES.kr;
 function pickLeague(id){pickedLeague=id;CD.clubs.splice(0,CD.clubs.length,...LEAGUES[id].clubs)}
-function lgTheme(){const[a,bg]=curLeague().ui,s=document.documentElement.style;s.setProperty('--neon',a);s.setProperty('--amber',a);s.setProperty('--bg',bg)}
 // [이름, ovr, 구단, 강조색, 배경, 공, 하늘, 잔디, 선, 테두리, 관중색, 단수, 지붕]
 for(const[id,name,ovr,clubs,a,bg,ball,sky,g1,g2,line,rim,crowd,tiers,roof]of[
  ['cn','중국',56,'베이징 드래곤,상하이 펄,광저우 타이거,청두 판다,선전 웨이브,톈진 앵커,우한 크레인,다롄 마린','#ffd23f','#2a0b0b','#ffd23f','#3a1212','#4e9150','#458347','#fff','#d81e06','#d81e06,#ffd23f',5,false],
@@ -412,6 +411,6 @@ let prev=performance.now(),acc=0,tick=0;
 addEventListener('DOMContentLoaded',()=>{prev=performance.now();requestAnimationFrame(function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min(.05,(now-prev)/1000);prev=now;if(freeze>0)freeze-=dt;else if(!upright.matches)acc+=dt*simSpeed*(now<hy.slow?TUNE.hype.slow:1);
- while(acc>=W.dt){step(W.dt);acc-=W.dt;if(++tick%5==0&&Math.hypot(b.vx,b.vy,b.vz)>3&&trail.length<150)trail.push([b.x,b.y,b.z])}
+ while(acc>=W.dt&&freeze<=0){step(W.dt);acc-=W.dt;if(++tick%5==0&&Math.hypot(b.vx,b.vy,b.vz)>3&&trail.length<150)trail.push([b.x,b.y,b.z])}
  camera(dt);g.save();shake*=Math.exp(-14*dt);const still=reducedMotion.matches?0:shake;g.translate((Math.random()-.5)*still,(Math.random()-.5)*still);draw();g.restore();document.getElementById('loading')?.remove();
 })});

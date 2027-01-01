@@ -86,28 +86,19 @@ renderStep('look',()=>{const tabs_=main.querySelector('.eq-tabs');if(!tabs_)retu
 ;
 // ===== theme =====
 // UI 리디자인: 화면 구성만 바꿉니다(경기 로직·3D 연출은 그대로). 마지막에 불러옵니다
-// 구단 그림 이름: img/ace_{값}.png
-const TEAM_IMG={스파크:'spark',타이드:'tide',게일:'gale',블레이즈:'blaze',루멘:'lumen',코멧:'comet',팔콘:'falcon',웨이브:'wave'};
-const aceImg=name=>`img/ace_${TEAM_IMG[name.split(' ').at(-1)]??'spark'}.png`;
-const initials=name=>(TEAM_IMG[name.split(' ').at(-1)]??name).slice(0,2).toUpperCase();
+// 구단 영문 약칭
+const TEAM_CODE={스파크:'spark',타이드:'tide',게일:'gale',블레이즈:'blaze',루멘:'lumen',코멧:'comet',팔콘:'falcon',웨이브:'wave'};
+const initials=name=>(TEAM_CODE[name.split(' ').at(-1)]??name).slice(0,2).toUpperCase();
 // 하단 탭: [이름, 아이콘, 화면, 홈 하위 탭]
-const TABS=[['홈','⌂','mhome',0],['경기','◎','cal'],['순위','▥','mhome',1],['컵','♕','mhome',2],['소식','▤','mhome',3]];
-const SHORT=[['스쿼드','msquad'],['이적','market'],['구단','club'],['육성','mgrow']];
 renderStep('theme',()=>{
  if(appScreen!=='manager'||!C||spectating)return;
- // 기존 탭 중 새 구성에 없는 화면(선수·장비)은 바로가기로 옮긴다
- const old=[...nav.querySelectorAll('button')],gear=old.find(b=>b.textContent.trim()==='선수');
- nav.innerHTML='';
- for(const[t,icon,v,i]of TABS)nav.append(B(`<b>${icon}</b><br>${t}`,()=>{mtab=v;if(i!=null)fmTab.mhome=i;note=''},mtab===v&&(i==null||(fmTab.mhome??0)===i)?'on':''));
  if(mtab!=='mhome')return;
  const c=C.clubs[C.my],head=el(`<div class="th-head"><i>${initials(c.name)}</i><div><small>${esc(c.name)} 감독님</small><b>${C.season}시즌 ${C.round+1}라운드</b><small>◆ 자금 ${Math.round(c.money)} · ♥ 팬 ${Math.round(c.fans)} · ✦ 별가루 ${C.dust??0}</small><small>🏆 ${standings().findIndex(r=>r.id===C.my)+1}위 (목표 ${goalRank()}위) · 👥 ${squad(C.my).length}명 · 🚑 부상 ${squad(C.my).filter(q=>q.hurt).length} · 💪 체력 ${Math.round(squad(C.my).reduce((a,q)=>a+q.fit,0)/squad(C.my).length)} · 주급 ${wages()}</small></div></div>`);
  head.append(B('🔔',()=>fmTab.mhome=3));main.prepend(head);
  if((fmTab.mhome??0)!==0||C.pending.length)return;
- const m=nextMatch(),foe=C.clubs[m.h===C.my?m.a:m.h].name,vs=el(`<div class="th-vs">${[c.name,foe].map(n=>`<figure><img src="${aceImg(n)}" alt="" onerror="this.remove()"><figcaption>${esc(n)}</figcaption></figure>`).join(`<b>VS<br><small>${m.h===C.my?'홈':'원정'} 경기</small></b>`)}</div>`);
+ const m=nextMatch(),foe=C.clubs[m.h===C.my?m.a:m.h].name,vs=el(`<div class="th-vs">${[c.name,foe].map(n=>`<figure><figcaption>${esc(n)}</figcaption></figure>`).join(`<b>VS<br><small>${m.h===C.my?'홈':'원정'} 경기</small></b>`)}</div>`);
  const host=main.querySelector(':scope>.fm-prep')??[...main.querySelectorAll(':scope>section')].find(s=>s.querySelector('h3')?.textContent.includes('다음'));
- if(host){host.querySelector('.vs')?.remove();host.querySelector('h3')?.after(vs)}
- const row=el('<div class="th-short"></div>');for(const[t,v]of SHORT)row.append(B(t,()=>mtab=v));
- if(gear)row.append(B('선수',()=>gear.click()));main.append(row)});
+ if(host){host.querySelector('.vs')?.remove();host.querySelector('h3')?.after(vs)}});
 // ── 경기 화면: 점수판, 최근 상황, 미니 바
 const live_=el('<div id="th-live" hidden><div class="th-board"></div><div class="th-log"></div><div class="th-bar"></div></div>');document.body.append(live_);
 const[board,logBox,barBox]=live_.children;
@@ -117,10 +108,6 @@ const drawScore=()=>{if(!spectating||!C)return;const m=nextMatch();if(!m)return;
  board.innerHTML=`<i>${initials(C.clubs[C.my].name)}</i><b>${sc}</b><span><small>LIVE</small><br>${rest.join(' ')}</span><i>${initials(foe)}</i>`};
 new MutationObserver(drawScore).observe($('score'),{childList:true,characterData:true,subtree:true});
 new MutationObserver(()=>{const t=$('info').textContent;if(!spectating||!t)return;logBox.prepend(el(`<p>${esc(t)}</p>`));while(logBox.children.length>3)logBox.lastChild.remove()}).observe($('info'),{childList:true,characterData:true,subtree:true});
-function drawStamina(){const body=bench_.querySelector('.body');if(!body)return;let box=body.querySelector('.th-stas');
- if(!box){box=el('<div class="th-stas"></div>');body.prepend(box)}
- box.innerHTML='<h4>선수 체력</h4>'+field(1).map(q=>{const v=Math.round(q.sta*100);return`<div class="th-sta"><span>${esc(q.name)}</span><span><i class="${v<55?'low':''}" style="display:block;width:${v}%"></i></span><b>${v}</b></div>`}).join('')}
-setInterval(()=>{if(spectating&&bench_.classList.contains('open'))drawStamina()},600);
 function syncPlay(){const playing=root.hidden;document.body.classList.toggle('playing',playing);
  const on=playing&&spectating;if(on&&live_.hidden){logBox.innerHTML='';barBox.children[1].textContent='배속 1x';live_.hidden=false;drawScore();drawer(false)}else if(!on)live_.hidden=true}
 new MutationObserver(syncPlay).observe(root,{attributes:true,attributeFilter:['hidden']});
@@ -128,10 +115,9 @@ new MutationObserver(syncPlay).observe(root,{attributes:true,attributeFilter:['h
 // ── 경기 결과와 시상식 그림
 function resultCard(){const r=C.report;if(!r||document.querySelector('.th-result'))return;
  const[a,b]=r.score,key=a>b?'win':a<b?'lose':'draw',best=[...r.players].sort((x,y)=>y.rating-x.rating)[0];
- const box=el(`<div class="th-result"><figure style="background-image:url(img/result_${key}.jpg)"></figure><h2>${{win:'승리',lose:'패배',draw:'무승부'}[key]}</h2><strong>${a} : ${b}</strong><p>${esc(C.clubs[C.my].name)}, ${esc(r.opp)}</p>${best?`<p>최우수 선수 <b>${esc(best.name)}</b> ${best.rating.toFixed(1)}</p>`:''}<button>보고서 보기</button></div>`);
+ const box=el(`<div class="th-result"><h2>${{win:'승리',lose:'패배',draw:'무승부'}[key]}</h2><strong>${a} : ${b}</strong><p>${esc(C.clubs[C.my].name)}, ${esc(r.opp)}</p>${best?`<p>최우수 선수 <b>${esc(best.name)}</b> ${best.rating.toFixed(1)}</p>`:''}<button>보고서 보기</button></div>`);
  box.querySelector('button').onclick=()=>box.remove();document.body.append(box)}
-new MutationObserver(list=>{for(const x of list)for(const n of x.addedNodes){if(n.classList?.contains('rp'))resultCard();
- if(n.classList?.contains('lp-back')&&n.querySelector('h3')?.textContent.includes('시상식'))n.firstChild.prepend(el('<img class="th-trophy" src="img/trophy.jpg" alt="" onerror="this.remove()">'))}}).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(list=>{for(const x of list)for(const n of x.addedNodes){if(n.classList?.contains('rp'))resultCard();}}).observe(document.body,{childList:true,subtree:true});
 render();
 // 포메이션 탭 아래에 선발 명단
 function squadEleven(){if(!main.querySelector(':scope>.board'))return;
@@ -142,13 +128,17 @@ function squadEleven(){if(!main.querySelector(':scope>.board'))return;
 // 상점: 장비·뽑기·꾸미기를 선수 화면에서 분리. theme.js 다음에 불러옵니다
 let shopPid=null;
 const shopQ=()=>squad(C.my).find(q=>q.pid===shopPid)??squad(C.my)[0];
+// 뽑기 카드: 라커 그림, 확률, 확정 게이지(없으면 생략), 1회·10회
+function gachaCard(kind,title,note,rates,fill,one,ten){
+ const g=el(`<section class="gc gc-${kind}"><h3>${title}</h3><div class="gc-lockers" aria-hidden="true"><i></i><i class="open"><b>?</b></i><i></i></div><p>${note}</p>${fill==null?'':`<div class="gc-pity"><b style="width:${Math.min(100,fill*100)}%"></b></div>`}<ul>${rates.map(([n,c,r])=>`<li style="--g:${c}">${n}<em>${r}%</em></li>`).join('')}</ul><div class="gc-pull"></div></section>`);
+ for(const[t,[cost,run],cls]of[['1회',one],['10회',ten,'hot']])g.lastElementChild.append(B(`<b>${t} 열기</b><small>◆ ${cost}</small>`,()=>setTimeout(run),cls));
+ main.append(g)}
 // 상점 탭 추가: 항목을 넣으면 자동 적용
 const SHOP={
  '장비'(){const g=el('<div class="sp-grid"></div>');main.append(g);
   for(const[s,name,cost,,,set]of EQ.shop){if(set)continue;const i=EQ.shop.findIndex(x=>x[1]===name),it={s,g:0,shop:i},p=price(cost);
    const b=B(`${card_(it)}<small>${Object.entries(eqMod(it)).map(([n,v])=>n+' +'+v).join(' · ')}</small><em class="sp-price">◆ ${p}</em>`,()=>{if(spend(p)){gain(it);toast(name+' 구매');save()}},money()<p?'sp-item poor':'sp-item');g.append(b)}},
- '뽑기'(){const c=card('장비 뽑기',`<p>${EQ.grade.map(([n,col,r])=>`<i style="color:${col}">${n} ${r}%</i>`).join(' · ')}</p><p>전설 이상 확정까지 ${EQ.pity-(C.pity??0)}회 · 10회는 마지막 1개 고급 이상</p>`);
-  c.append(B(`1회 ◆ ${price(EQ.pull)}`,()=>setTimeout(()=>pulls(1))),B(`10회 ◆ ${price(EQ.pull*9)}`,()=>setTimeout(()=>pulls(10)),'hot'))},
+ '뽑기'(){const pity=C.pity??0;gachaCard('gear','장비 라커',`전설 이상 확정까지 ${EQ.pity-pity}회<br>10회는 마지막 1개 고급 이상`,EQ.grade.map(([n,c,r])=>[n,c,r]),pity/EQ.pity,[price(EQ.pull),()=>pulls(1)],[price(EQ.pull*9),()=>pulls(10)])},
  '꾸미기'(){const q=shopQ(),who=el('<div class="fm-row"></div>');for(const x of squad(C.my))who.append(B(esc(x.name),()=>shopPid=x.pid,x===q?'on':''));main.append(who);
   const c=card(`${esc(q.name)} 꾸미기 · 구매하면 바로 착용`),box=el('<div></div>');c.append(box);cosView(box,q,true)}
 };
@@ -160,7 +150,6 @@ renderStep('shop',()=>{
  for(const b of main.querySelectorAll('.eq-tabs button'))if(['상점','뽑기','꾸미기 샵'].includes(b.textContent))b.remove();
  // 순위·컵·소식 탭에는 해당 내용만
  if(mtab==='mhome'&&(fmTab.mhome??0)!==0)for(const n of main.querySelectorAll(':scope>:is(.banner,.chips,.dock)'))n.remove();
- const row=main.querySelector(':scope>.th-short');if(row)row.append(B('🛒 상점',()=>mtab='shop','hot'));
  if(mtab==='players'||main.classList.contains('eq-on'))main.querySelector('.eq-side')?.prepend(B('🛒 상점 가기',()=>mtab='shop'))},
  ()=>{if(C?.mode==='manager'&&['shop','gacha','cshop'].includes(eqTab))eqTab='inv'});
 render();
@@ -413,10 +402,10 @@ function changeCard(){
 // ── 홈: 진행도 → 다음 경기와 시작 버튼 → 할 일 → 변화 → 나머지
 function arrangeHome(){
  const head=main.querySelector(':scope>.th-head');if(!head||(fmTab.mhome??0)!==0||C.pending.length)return;
- main.querySelector(':scope>.th-short')?.remove();
- const total=C.schedule.length,bar_=el(`<div class="fl-progress"><span>${Math.min(C.round,total)} / ${total} 라운드</span><i><b style="width:${Math.min(100,C.round/total*100)}%"></b></i></div>`);
+ const total=C.schedule.length,bar_=el(`<div class="fl-progress"><ol><li class="${C.prep?'on':''}">1 훈련</li><li class="${C.prep?'':'on'}">2 경기</li></ol><span>${Math.min(C.round,total)} / ${total} 라운드</span><i><b style="width:${Math.min(100,C.round/total*100)}%"></b></i></div>`);
  const next=main.querySelector(':scope>.fm-prep')??[...main.querySelectorAll(':scope>section')].find(s=>/다음|컵/.test(s.querySelector('h3')?.textContent??'')),dock_=main.querySelector(':scope>.dock');
- head.after(...[bar_,next,dock_].filter(Boolean));
+ const menu=el('<div class="fl-menu"></div>');for(const[t,v]of[['💪 육성','mgrow'],['🛒 상점','shop']])menu.append(B(t,()=>{mtab=v;note=''}));
+ head.after(...[bar_,next,dock_,menu].filter(Boolean));
  const ch=changeCard();if(ch){const todo=[...main.querySelectorAll(':scope>section')].find(s=>s.textContent.includes('확인할 일'));todo?todo.after(ch):main.append(ch)}}
 // ── 스쿼드 카드: 체력과 부상
 function squadMarks(){for(const n of main.querySelectorAll('.tk')){const name=n.querySelector('span')?.textContent,q=squad(C.my).find(q=>q.name===name);if(!q||n.querySelector('.fl-fit'))continue;
@@ -424,7 +413,7 @@ function squadMarks(){for(const n of main.querySelectorAll('.tk')){const name=n.
 renderStep('flow',()=>{
  if(appScreen!=='manager'||!C||spectating||C.fired)return;
  trackChanges();nav.innerHTML='';
- for(const[title,icon,pages]of GROUPS){const on=pages.some(atPage)||(title==='홈'&&['mgrow','shop'].includes(mtab));nav.append(B(`<b>${icon}</b><br>${title}`,()=>goPage(pages[0]),on?'on':''));
+ for(const[title,icon,pages]of GROUPS){const on=pages.some(atPage)||(title==='홈'&&['mgrow','shop','prep'].includes(mtab));nav.append(B(`<b>${icon}</b><br>${title}`,()=>goPage(pages[0]),on?'on':''));
   // 리그·더보기 안에서는 위쪽 버튼으로 바로 이동
   if(on&&pages.length>1){const seg=el('<div class="fl-seg"></div>');for(const p of pages.slice(title==='더보기'?1:0))seg.append(B(p[0],()=>goPage(p),atPage(p)?'on':''));if(mtab!=='more')main.prepend(seg)}}
  if(mtab==='mhome')arrangeHome();if(mtab==='msquad')squadMarks()});
@@ -483,14 +472,13 @@ function tidy(){
  if(list){const groups=[];for(const c of list.children){if(!c.querySelector('button')&&c.tagName!=='BUTTON')groups.push([c]);else groups.at(-1)?.push(c)}
   if(groups.length>1){const bar=el('<div class="ux-tabs"></div>'),show=i=>{sessionStorage.uxCat=i;groups.forEach((g,j)=>g.forEach((c,k)=>c.classList.toggle('ux-hide',j!==i||k===0)));$$('button',bar).forEach((b,j)=>b.classList.toggle('on',i===j))};
    groups.forEach((g,i)=>{const b=el(`<button>${g[0].textContent.trim()}</button>`);b.onclick=e=>{e.stopPropagation();show(i)};bar.append(b)});list.prepend(bar);show(Math.min(+sessionStorage.uxCat||0,groups.length-1))}}
- // 홈 매치업: 그림 파일이 없으면 에이스 모델을 보여준다
+ // 홈 매치업: 에이스 모델을 보여준다
  const vs=main.querySelector('.th-vs');
  if(vs&&appScreen==='manager'){const m=nextMatch?.(),ids=m?(m.h===C.my?[m.h,m.a]:[m.a,m.h]):null;
-  if(ids)[vs.firstElementChild,vs.lastElementChild].forEach((slot,i)=>{if(slot.querySelector('canvas')||slot.querySelector('img')?.naturalWidth)return;
+  if(ids)[vs.firstElementChild,vs.lastElementChild].forEach((slot,i)=>{if(slot.querySelector('canvas'))return;
    const q=squad(ids[i]).filter(q=>!q.gk).sort((a,b)=>ovr(b)-ovr(a))[0];if(!q)return;const c=charOf(q);
    const cv=portrait(c??{id:'',tend:q.tend,ht:q.ht??176,wt:q.wt??70},104,128,c?q:{pid:q.pid,tend:q.tend,ht:q.ht,wt:q.wt,look:{},kit:{shirt:i?'#2456c8':'#c8363c'}});slot.prepend(cv);slot.classList.add('ux-ace')})}
 }
-for(const n of['train','market','club']){const im=new Image();im.onload=()=>document.documentElement.classList.add('has-'+n);im.src=`img/banner_${n}.jpg`}
 let obs;const run=()=>{obs.disconnect();try{tidy()}catch(e){console.warn('ux',e)}restore();obs.observe(main,{childList:true})};
 obs=new MutationObserver(run);run();
 })();

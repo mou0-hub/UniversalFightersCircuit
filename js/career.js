@@ -21,7 +21,7 @@ const freshDraft=()=>({name:'',age:18,nation:CD.nations[0],pos:0,tend:'스트라
 function start(d){newCareer({mode:'career',club:+d.club,player:{...d,name:d.name.trim()||'신인',pos:+d.pos,age:+d.age}});C.form='1-2-1';save();tab='home'}
 const VIEW={
  create(){
-  const d=draft??=freshDraft();banner('title','쟤킹','나만의 선수로 리그를 시작하세요');const c=card('새 선수');
+  const d=draft??=freshDraft();banner('쟤킹','나만의 선수로 리그를 시작하세요');const c=card('새 선수');
   const n=el(`<label>이름<input maxlength="10" value="${esc(d.name)}" placeholder="신인"></label>`);n.lastChild.oninput=e=>d.name=e.target.value;c.append(n);
   dropdown(c,'국적',CD.nations.map(v=>[v,v]),d.nation,v=>d.nation=v);
   range(c,'나이',17,30,d.age,v=>d.age=v);range(c,'키',160,200,d.ht,v=>d.ht=v);range(c,'몸무게',55,110,d.wt,v=>d.wt=v);
@@ -35,7 +35,7 @@ const VIEW={
   dock().append(B('바로 시작',()=>start(freshDraft())),go);check()},
  home(){
   const q=mine(),m=nextMatch(),c=C.clubs[C.my];
-  banner('home',`${c.name}`,`${C.season}시즌 ${C.round+1}라운드`);
+  banner(`${c.name}`,`${C.season}시즌 ${C.round+1}라운드`);
   main.append(el(`<div class="chips"><span>♥ 팬 <b>${Math.round(c.fans)}</b></span><span>★ 인기 <b>${Math.round(q.pop)}</b></span><span>◆ 지갑 <b>${C.wallet??0}</b></span><span>✦ 별가루 <b>${C.dust??0}</b></span></div>`));
   if(C.offers.length){const o=card('계약 제안');for(const f of C.offers)o.append(B(`${C.clubs[f.club].name}<small>주급 ${f.wage}, ${f.years}년</small>`,()=>acceptOffer(f.club)));return}
   if(C.pending.length){const e=CD.events.find(e=>e.id===C.pending[0]),o=card(e.text);e.pick.forEach(([t],i)=>o.append(B(t,()=>choose(i))));return}
@@ -73,7 +73,7 @@ let wipe=false,buying=null,slot='shoe',tabIx=0;
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON={home:svg('M3 11 12 3l9 8v10h-6v-6H9v6H3z'),me:svg('M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm-9 10c1-10 17-10 18 0z'),squad:svg('M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z'),gear:svg('m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'),opt:svg('M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z'),
  hair:svg('M4 12C4 0 20 0 20 12l-4-4H8z'),shirt:svg('M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4-4 3z'),pants:svg('M6 3h12l1 18h-5l-2-11-2 11H5z'),stick:svg('M17 2l4 3-10 15-7 2 1-5 5 1z'),hand:svg('M6 11V5h3v6V3h3v8V4h3v8l4-2 1 3-7 9H8z'),shoe:svg('M2 9h7l3 4 9 3v4H2z')};
-function banner(file,title,tabIx){lgTheme();if(typeof showTourney==='function')setTimeout(()=>{showTourney();homeExtras()});main.append(el(`<header class="banner"><img src="img/${file}.jpg" alt="" onerror="this.remove()"><div><h2>${title}</h2><p>${tabIx}</p></div></header>`))}
+function banner(title,tabIx){if(typeof showTourney==='function')setTimeout(()=>{showTourney();homeExtras()});main.append(el(`<header class="banner"><div><h2>${title}</h2><p>${tabIx}</p></div></header>`))}
 const playerCard=(p,cls)=>Object.assign(el(`<div class="pc ${cls}${p.pid===C.me?' mine':''}"><b>${tovr(p)}</b><em>${p.gk?'키퍼':p.pid===C.me?'★ 나':p.tend}</em><span>${NAMES[p.nat]?.[0]??''} ${esc(p.name)}</span>${cls==='hero'?`<small>${p.nation??'대한민국'}, ${p.age}세, ${CD.pos[p.pos??0]}<br>${p.ht}cm ${p.wt}kg, ${p.tend}</small>`:''}</div>`),{pid:p.pid});
 function radar(s){const G={공격:CD.focus.공격,패스:['짧은패스','긴패스'],드리블:['터치','민첩','밸런스'],수비:['태클','슬라이딩','블로킹'],속도:['속도','가속도'],판단:['판단','반응속도','적극성','위치선정','시야']},e=Object.entries(G),at=(i,r)=>[100+Math.sin(i*Math.PI/3)*r,100-Math.cos(i*Math.PI/3)*r],vals=e.map(([,k])=>Math.round(k.reduce((a,n)=>a+s[n],0)/k.length));
  const poly=f=>e.map((_,i)=>at(i,f(i)).join(',')).join(' ');
@@ -114,7 +114,7 @@ document.body.classList.add('career-on');applyOpt();
 // ===== screen =====
 // 화면 그리기는 여기 한 곳에서만 합니다. 다른 파일은 render를 덮어쓰지 말고 renderStep으로 단계를 등록하세요
 // 순서: before는 아래 목록의 뒤에서 앞으로 → 기본 화면(drawBase) → after는 앞에서 뒤로
-const RENDER_STEPS=['manager-plus','equip','fm','fm-plan','mgr-ux','stove','report','season-loop','backup','look','theme','shop','gear-ux','gen','flow','p2','deco'];
+const RENDER_STEPS=['manager-plus','equip','fm','mgr-ux','stove','report','season-loop','backup','look','theme','shop','gear-ux','gen','flow','p2','deco'];
 const renderHooks={};
 let drawBase=drawCareer; // modes.js가 첫 화면·감독 화면까지 그리는 함수로 바꿉니다
 // before가 돌려준 값은 같은 단계의 after가 받습니다(스크롤 위치 등)
@@ -216,17 +216,24 @@ function clubBoard(){
   const d=card('메뉴');d.append(B('첫 화면',toTitle),B(wipe?'한 번 더 누르면 새로 시작':'새 구단 (저장 덮어씀)',()=>{if(wipe){C=null;wipe=false}else wipe=true},'danger'))}
 function homeBoard(){
   const c=C.clubs[C.my],m=nextMatch(),cup=cupState();
-  banner('home',c.name,`${C.season}시즌 ${C.round+1}라운드`);
+  banner(c.name,`${C.season}시즌 ${C.round+1}라운드`);
   main.append(el(`<div class="chips"><span>자금 <b>${Math.round(c.money)}</b></span><span>팬 <b>${Math.round(c.fans)}</b></span></div>`));
   if(C.pending.length){const e=CD.events.find(e=>e.id===C.pending[0]),o=card(e.text);e.pick.forEach(([t],i)=>o.append(B(t,()=>choose(i))));return}
   card('다음 리그 경기',`<div class="vs"><b>${c.name}</b><i>VS</i><b>${nm(m.h===C.my?m.a:m.h)}</b></div><p>${m.h===C.my?'홈':'원정'} 경기, ${C.form}, ${C.tactic}</p>`);
   card('리그 순위',`<table>${standings().map((r,i)=>`<tr class="${r.id===C.my?'me':''}"><td>${i+1}<td>${nm(r.id)}<td>${r.w}-${r.d}-${r.l}<td>${r.gf}:${r.ga}<td>${r.pts}`).join('')}</table>`);
   card('컵 대회',cupBracket());
-  newsCard();dock().append(B('▶ 경기 시뮬레이션',watchMatch,'hot'),B('결과만 보기',()=>{const r=C.round,s=C.season;playRound();const g=C.season===s&&C.schedule[r].find(m=>m.h===C.my||m.a===C.my);note=g?`${nm(g.h)} ${g.score[0]} : ${g.score[1]} ${nm(g.a)}`:'시즌이 끝났습니다'}));
+  newsCard();dock().append(B('▶ 시합 준비',()=>{mtab='prep'},'hot'))
   if(note)main.prepend(el(`<section><h3>${note}</h3></section>`))}
 const MVIEW={
+ prep(){
+  if(C.cupTie||C.intlQueue?.length){card('먼저 치를 대회 경기가 있습니다').append(B('홈에서 확인',()=>{mtab='mhome'},'hot'));return}
+  const m=nextMatch(),foe=m.h===C.my?m.a:m.h,five=id=>{const l=lineup(id);return[...slots(l),l.gk].filter(Boolean)},power=l=>Math.round(l.reduce((a,q)=>a+ovr(q),0)/l.length),mine=five(C.my),other=five(foe),gap=power(mine)-power(other),ace=[...other].sort((a,b)=>ovr(b)-ovr(a))[0];
+  card('1. 상대 전력',`<div class="pr-vs"><div><b>${power(mine)}</b>${C.clubs[C.my].name}</div><i>VS</i><div><b>${power(other)}</b>${nm(foe)}</div></div><p>${gap>2?'우리가 앞섭니다':gap<-2?'상대가 앞섭니다':'팽팽합니다'}. 경계할 선수: ${esc(ace.name)} (${ovr(ace)})</p>`);
+  const c=card('2. 선발과 전술',`<div class="pr-five">${mine.map(q=>`<span class="${q.fit<60?'low':''}"><b>${ovr(q)}</b>${esc(q.name)}<small>${q===mine[mine.length-1]?'키퍼':'체력 '+Math.round(q.fit)}</small></span>`).join('')}</div>`);
+  c.append(B('선발·전술 바꾸기',()=>{mtab='msquad';fmTab.msquad=0}));
+  dock().append(B('▶ 3. 경기 시작',()=>{mtab='mhome';watchMatch()},'hot'),B('결과만 보기',()=>{const r=C.round,s=C.season;playRound();const g=C.season===s&&C.schedule[r].find(m=>m.h===C.my||m.a===C.my);note=g?`${nm(g.h)} ${g.score[0]} : ${g.score[1]} ${nm(g.a)}`:'시즌이 끝났습니다';mtab='mhome'}))},
  new(){
-  banner('title','감독 부임','맡을 구단을 정하세요');const c=card('새 구단');
+  banner('감독 부임','맡을 구단을 정하세요');const c=card('새 구단');
   dropdown(c,'리그',Object.entries(LEAGUES).filter(([,v])=>v.start).map(([k,v])=>[k,`${v.name} (AI ${v.ovr})`]),pickedLeague,v=>{pickLeague(v);render()});
   dropdown(c,'연고 구단',CD.clubs.map((v,i)=>[i,v]),clubDraft.club,v=>clubDraft.club=+v);
   const n=el(`<label>구단 이름 (비우면 기본 이름)<input maxlength="12" value="${esc(clubDraft.name)}"></label>`);n.lastChild.oninput=e=>clubDraft.name=e.target.value;c.append(n);
@@ -280,21 +287,7 @@ function managerWeek(){
 // ===== touchline =====
 // 감독 모드 관전 화면: 경기 중 전술·포메이션·교체·배속. modes.js 다음에 불러옵니다
 const bench_=document.createElement('div');bench_.id='touchline';bench_.hidden=true;document.body.append(bench_);
-let subOpen=false,subOut=0;
 function tbtn(to,text,fn,on){const e=document.createElement('button');e.textContent=text;if(on)e.className='on';e.onclick=()=>{fn();drawTouchline()};to.append(e);return e}
-function drawTouchline(){
- bench_.innerHTML='';const row=()=>bench_.appendChild(document.createElement('div'));
- if(subOpen){
-  const a=row(),b_=row();a.append('나갈 선수');b_.append('들어올 선수');
-  field(1).forEach((q,i)=>tbtn(a,`${q.name} ${Math.round(q.sta*100)}%`,()=>subOut=i,i===subOut));
-  if(used[1]<TUNE.sta.subs)bench[1].forEach((r,i)=>tbtn(b_,`${r[0]} · ${r[1]}`,()=>{substitute(1,field(1)[subOut],i);subOpen=false;paused=false}));
-  tbtn(b_,'닫기',()=>{subOpen=false;paused=false});return}
- const a=row(),b_=row();
- for(const v of Object.keys(TACTIC))tbtn(a,v,()=>{coach.tactic[0]=v;say('전술 지시: '+v)},coach.tactic[0]===v);
- for(const v of Object.keys(FORM))tbtn(b_,v,()=>{coach.form[0]=v;say('포메이션 변경: '+v)},coach.form[0]===v);
- tbtn(a,`교체 (${TUNE.sta.subs-used[1]})`,()=>{if(!paused){subOpen=true;paused=true}});
- for(const n of[1,2,4])tbtn(a,n+'배속',()=>simSpeed=n,simSpeed===n);
-}
 // 관전 시작: 막는 조건 → 준비 → 경기 → 화면 정리
 function watchMatch(){
  openWatch();
@@ -311,7 +304,7 @@ function startWatch(){
  if(C?.stove)return toast('스토브리그를 먼저 마쳐 주세요');
  if(C.prep)return toast('훈련 주간을 먼저 마쳐 주세요');
  sync();bench_.classList.remove('open');
- spectating=true;simSpeed=1;subOpen=false;
+ spectating=true;simSpeed=1;
  if(!playCareerMatch()){spectating=false;return}
  root.hidden=true;pad.hidden=true;bench_.hidden=false;document.body.classList.add('spectate');drawTouchline();
 }
@@ -409,16 +402,22 @@ const squadBoard=function(){
   dragTok(n,(e,x,y)=>{const j=near(x,y);if(j===4){C.keeper=q.pid;done()}else if(j>=0){C.lineup[j]=q.pid;done()}},()=>statusPop(q))}
 };
 // ── 경기 중 슬라이드 벤치
-let outIx=0;
-drawTouchline=function(){
- const y=bench_.querySelector('.body')?.scrollTop??0;bench_.innerHTML='<button class="grip" aria-label="벤치 열기">‹<br>벤치</button><div class="body"></div>';
+let outIx=0,liveTab='수비';
+function drawTouchline(){
+ const y=bench_.querySelector('.body')?.scrollTop??0,left=TUNE.sta.subs-used[1];
+ bench_.innerHTML='<button class="grip" aria-label="벤치 열기">‹<br>벤치</button><div class="tabs" role="tablist"></div><div class="body"></div>';
  bench_.firstChild.onclick=()=>drawer(!bench_.classList.contains('open'));
- const body=bench_.lastChild,row=t=>{body.append(el(`<h4>${t}</h4>`));return body.appendChild(el('<p></p>'))};
- const s=row('배속');for(const n of[1,2,4])tbtn(s,n+'배속',()=>simSpeed=n,simSpeed===n);
- const tb=el('<div></div>');body.append(tb);const again=()=>{sync();save();say('전술 변경');drawTouchline()};tacUI(tb,again);roleUI(tb,again);
- const a=row(`교체 · 남은 ${TUNE.sta.subs-used[1]}명`);field(1).forEach((q,i)=>tbtn(a,`${q.name} ${Math.round(q.sta*100)}%`,()=>outIx=i,i===outIx));
- const b_=row('들어올 선수');if(used[1]<TUNE.sta.subs)bench[1].forEach((r,i)=>tbtn(b_,`${r[0]} · ${r[1]}`,()=>substitute(1,field(1)[outIx],i)));
- body.scrollTop=y};
+ const[,tabs,body]=bench_.children,row=t=>{body.append(el(`<h4>${t}</h4>`));return body.appendChild(el('<p></p>'))};
+ for(const n of['수비','공격','역할','교체'])tbtn(tabs,n,()=>liveTab=n,liveTab===n);
+ const again=()=>{sync();save();say('전술 변경');drawTouchline()};
+ if(liveTab==='역할')roleUI(body,again);
+ else if(liveTab==='교체'){
+  const a=row('나갈 선수 · 체력');field(1).forEach((q,i)=>{const v=Math.round(q.sta*100);tbtn(a,'',()=>outIx=i,i===outIx).innerHTML=`${esc(q.name)}<em class="${v<55?'low':''}">${v}</em>`});
+  const b_=row(`들어올 선수 · 남은 교체 ${left}번`);if(left>0)bench[1].forEach((r,i)=>tbtn(b_,`${r[0]} · ${r[1]}`,()=>substitute(1,field(1)[outIx],i)))}
+ else{tacUI(body,again);const[def,atk,mind]=body.children;(liveTab==='수비'?[atk]:[def,mind]).forEach(n=>n.remove())}
+ body.scrollTop=y}
+// 교체 탭의 체력 숫자만 갱신 (버튼을 다시 만들지 않아 터치가 씹히지 않는다)
+setInterval(()=>{if(spectating&&liveTab==='교체'&&bench_.classList.contains('open'))bench_.querySelectorAll('em').forEach((e,i)=>{const v=Math.round(field(1)[i].sta*100);e.textContent=v;e.className=v<55?'low':''})},600);
 function drawer(open){if(open)drawTouchline();bench_.classList.toggle('open',open)}
 let sw=null;
 addEventListener('pointerdown',e=>{sw=bench_.hidden||e.target.closest('#menu')?null:[e.clientX,e.clientY,bench_.contains(e.target)]},true);

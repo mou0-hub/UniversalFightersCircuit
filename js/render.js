@@ -21,13 +21,15 @@ const cv=$('c'),g=cv.getContext('2d');let vw,vh,eye=[0,-20,13],look=[0,0,0],F,R,
 function resize(){vw=innerWidth;vh=innerHeight;const d=devicePixelRatio||1;cv.width=vw*d;cv.height=vh*d;g.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',resize);resize();
 const sub=(a,c)=>[a[0]-c[0],a[1]-c[1],a[2]-c[2]],dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2],cross=(a,c)=>[a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]],unit=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+let zoom=0;
 function camera(dt){
  const fc=spectating?b:p,tx=b.x*.75+fc.x*.25,ty=b.y*.75+fc.y*.25,sp=Math.hypot(b.vx,b.vy);
  const mine=!spectating&&typeof live!='undefined'&&live&&C?.mode==='career';
  const [te,tl]=mine?[[ctl.x*.85+b.x*.15,ctl.y*.7-18*flip,11.5],[ctl.x*.85+b.x*.15,ctl.y*.85+b.y*.15,0]]:[[[tx*.8,-21*flip,13],[tx,ty*.4,0]],[[tx-fc.vx*.15,ty-10*flip,5.5],[tx,ty+flip,.5]],[[0,-30*flip,34],[0,-flip,0]]][camMode];
- const k=1-Math.exp(-3.5*dt);eye=eye.map((v,i)=>v+(te[i]-v)*k);look=look.map((v,i)=>v+(tl[i]-v)*k*1.4);
+ const k=1-Math.exp(-(time<punch.until?7:3.5)*dt);eye=eye.map((v,i)=>v+(te[i]-v)*k);look=look.map((v,i)=>v+(tl[i]-v)*k*1.4);
  F=unit(sub(look,eye));R=unit(cross(F,[0,0,1]));U=cross(R,F);
- f=camMode==2?Math.min(vw*.95,vh*1.8):Math.max(Math.min(vw*.95,vh*1.8),vh*.95)*(1-Math.min(sp,25)*.004);
+ const hot=time<punch.until;zoom+=((hot?punch.power*.28:0)-zoom)*(1-Math.exp(-9*dt));
+ f=(1+zoom)*(camMode==2?Math.min(vw*.95,vh*1.8):Math.max(Math.min(vw*.95,vh*1.8),vh*.95)*(1-Math.min(sp,25)*.004));
 }
 const cam=q=>{const d=sub(q,eye);return[dot(d,R),dot(d,U),dot(d,F)]},scr=c=>[vw/2+c[0]*f/c[2],vh/2-c[1]*f/c[2]];
 function path(pts,closed){
@@ -36,6 +38,14 @@ function path(pts,closed){
   if(a[2]>.5)out.push(a);
   if(!last&&(a[2]>.5)!=(n[2]>.5)){const t=(.5-a[2])/(n[2]-a[2]);out.push(a.map((v,j)=>v+(n[j]-v)*t))}}
  g.beginPath();out.forEach((q,i)=>g[i?'lineTo':'moveTo'](...scr(q)));if(closed)g.closePath();
+}
+// 공 꼬리: 공에 가까울수록 굵고 진하다. 회전이 강하면 빛나는 분홍 꼬리
+function comet(){
+ const t=trail.slice(-TUNE.curl.tail),n=t.length,hot=Math.abs(b.wz)>TUNE.curl.glow,rgb=hot?'255,70,160':'255,150,20';
+ g.lineCap='round';
+ for(let i=0;i<5;i++){const part=t.slice(Math.floor(n*i/5),Math.floor(n*(i+1)/5)+1),u=(i+1)/5;if(part.length<2)continue;
+  if(hot)line(part,`rgba(${rgb},${u*.28})`,3+u*11);line(part,`rgba(${rgb},${.15+u*.8})`,1+u*3)}
+ if(hot&&n>1)line(t.slice(-Math.ceil(n/3)),'#ffffffcc',1.5);g.lineCap='butt';
 }
 function line(pts,col,w,closed){path(pts,closed);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
 function fill(pts,col){path(pts,true);g.fillStyle=col;g.fill()}
@@ -76,7 +86,7 @@ function drawScene(){
  for(let i=0;i<rim.length;i+=2)line([rim[i],[rim[i][0],rim[i][1],.8]],'#eef6f755',1);line([[0,-S,0],[0,S,0]],T.line,3);line(ring(0,0,0,3),T.line,2,true);
  for(const s of[-1,1])line([[s*L,-5,0],[s*(L-5),-5,0],[s*(L-5),5,0],[s*L,5,0]],T.line,2);
  goal(-L);goal(L);
- if(trail.length>1){line(trail.map(q=>[q[0],q[1],.01]),'#10272f44',2);line(trail,'#e07800',2)}
+ if(trail.length>1){line(trail.map(q=>[q[0],q[1],.01]),'#10272f44',2);comet()}
  if(typeof drawLighting==='function')drawLighting();
  const bd=()=>drawBallSkin(lg.ball);
  [...players,{y:b.y,ball:1}].sort((a,c)=>(c.y-a.y)*flip).forEach(q=>{if(q.ball)bd();else{p=q;if(feverOn(q))drawAura(q);drawPlayer();drawFlash(q)}});p=ctl;if(typeof drawGlow==='function')drawGlow();drawFocus();

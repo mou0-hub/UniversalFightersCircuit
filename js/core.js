@@ -27,10 +27,10 @@ const TUNE={
  drag:{turn:5,brake:6,reach:.85,grip:14,fwdBoost:.5},
  // 드리블: 툭 치고 따라붙기. 범위는 [최소, 최대]
  drib:{
-  blade:{speed:20,range:1,cushion:.45}, // 채: 이동 속도, 뻗는 범위(사거리 배수), 받을 때 남는 속도
+  blade:{range:1}, // 채: 뻗는 범위(사거리 배수)
   near:[.68,.82],     // 터치하는 거리 (정지, 전력)
   push:[.14,.6],      // 밀어내는 거리 (정지, 전력)
-  beat:[.28,.54],     // 터치 간격 초 (정지, 전력)
+  beat:[.22,.44],     // 터치 간격 초 (정지, 전력)
   control:[1.45,.7],  // 터치 능력치에 따른 밀어내는 거리 배수
   tempo:[1.18,.84],   // 민첩에 따른 간격 배수
   grip:[8,18],        // 터치: 공을 붙잡는 힘 (낮으면 더 미끄러진다)
@@ -40,10 +40,22 @@ const TUNE={
   burst:[1.12,1.3],   // 가속도에 따른 달리기(E) 밀어내기 배수
   press:.5,           // 압박받을 때 흔들리는 정도 (밸런스·몸싸움이 줄인다)
   tired:.35,          // 지쳤을 때 늘어나는 터치 폭
-  turn:[.9,.45],      // 민첩: 이 각도 넘게 돌면 바로 다시 건다
+  turn:[.5,.25],      // 민첩 × 몸 폭: 이 각도 넘게 돌면 바로 다시 건다
+  retap:[.3,.15],     // 민첩: 다시 걸 수 있을 때까지 (터치 간격 비율)
+  seat:[.75,.5],      // 터치: 공에 댄 채의 간격 (접촉 반경 비율, 작을수록 밀착)
+  slack:[.03,.12],    // 터치: 닿은 것으로 치는 여유 거리
+  grace:[.05,.14],    // 터치: 잠깐 떨어져도 붙잡는 시간(초)
+  lost:[.12,.2],      // 터치: 이 시간 넘게 사거리를 벗어나면 처음부터
+  soft:[.35,.2],      // 터치: 채가 공 뒤를 유지하려는 정도
+  swing:[.6,1.5],     // 민첩 ÷ 몸 폭: 한 번에 공을 감아 돌리는 각도
+  extend:[.64,.76],   // 터치: 공을 내놓는 최대 거리 (사거리 비율)
+  runHold:[.12,.4],   // 터치: 전력으로 달릴 때 남는 붙잡는 힘
+  release:[.8,.45],   // 터치: 치고 나서 다시 붙잡기까지 (터치 간격 비율)
+  lead:[1.16,1.08],   // 터치: 달리며 칠 때 앞서 보내는 배수
+  body:[.14,0],       // 터치: 공을 가진 선수 몸에 튕기는 정도
   speed:9,            // 전력으로 보는 속도
-  max:7.5,            // 드리블 중 몸에 대한 공 속도 상한
-  loose:9,            // 남의 공이 이보다 빠르면 잡지 못한다
+  max:[6.5,8.5],      // 터치: 드리블 중 몸에 대한 공 속도 상한
+  loose:[7.5,10.5],   // 터치: 남의 공이 이보다 빠르면 잡지 못한다
   wind:{at:[.75,.4],grip:30,snap:12} // 타격 준비 중에는 클로 앞에 붙인다
  },
  // AI 판단값: [기준 능력치, 능력치 0일 때, 100일 때]
@@ -52,10 +64,18 @@ const TUNE={
   goalGain:['적극성',1.8,2.5],passBase:['판단',.2,.1],advance:['판단',.006,.018],dribBase:['터치',.04,.14],
   caution:['판단',.01,.09],pressPass:['판단',0,.35],temp:['판단',.5,.12],fan:['민첩',.45,.75],dribDist:['터치',2.5,5],sense:['판단',2,5],
   kickTime:['반응속도',.22,.11],holdThink:['판단',2,1.3],
+  laneRead:['판단',.3,.95],        // 패스길에서 상대의 채가 닿는 거리를 얼마나 계산에 넣는가
+  pressRead:['시야',.2,1],         // 압박에서 상대의 앞뒤·경직·달려드는 속도를 얼마나 읽는가
+  pressBehind:['판단',0,1.2],      // 뒤쪽 상대를 얼마나 덜 급하게 느끼는가
+  pressDown:['판단',.2,2.5],       // 굳거나 넘어진 상대를 얼마나 덜 급하게 느끼는가
+  pressClose:['반응속도',.1,.45],  // 달려드는 상대를 몇 초 앞까지 내다보는가
+  steerSafe:['판단',.5,3],         // 위험한 방향의 가산점을 얼마나 깎는가
+  aimFix:['반응속도',.2,.9],       // 휘두르는 동안 바뀐 공 위치를 타격 때 바로잡는 비율
   pokeArc:['민첩',.7,1.2],pokeCd:['적극성',2.6,1.9],
   double:['판단',1.6,1.1],anchor:['판단',.8,.55],follow:['판단',.3,.65],wide:['판단',.95,.7],shade:['판단',.05,.3],mark:['판단',.25,.5],goalSide:['판단',.3,1.6],
   arrive:['민첩',3,1.4],jog:['적극성',.55,.75],sprintAt:['판단',7,3],
   kThink:['판단',.9,.5],kDepth:['판단',1,2.4],kOut:['판단',.1,.22],kComing:['반응속도',8,4],kSpeed:['민첩',.45,.7],
+  kAccel:['민첩',18,40],            // 키퍼가 1초에 바꿀 수 있는 속도(m/s)
   kReach:['블로킹',1,1.5],kHigh:['블로킹',1,1.4],kCatch:['터치',5,9],kThrow:['슛파워',.5,.7],kLoft:['판단',.15,.35]
  },
  press:{margin:.2,arc:1}
@@ -70,7 +90,12 @@ Object.assign(TUNE,{
  shot:{corner:.75,v:.85,mid:10,plain:{},chip:{el:.6,sp:.6,top:-.2},curl:{el:.14,side:1,top:0,bend:.2,sp:.95},lowCurl:{el:0,side:.8,top:0,gyro:1,bend:.16},low:{el:0}},
  feint:{swing:.3,stun:.5},trick:{angle:1.6,v:5,time:.3},poked:{time:.3,stun:.25},
  block:{minSpeed:8,delay:.5,near:.8,drift:.4,after:.3,legZ:.45,bodyZ:1.25},
- hit:{wind:.08,windLen:.08,reach:.4,maxZ:1.4,chargeMin:.65,chargeGain:.55,passMin:.82,passGain:.4,over:.85,overErr:1.9,follow:.22,swing:.25},
+ hit:{wind:.08,windLen:.08,reach:.4,maxZ:1.4,chargeMin:.65,chargeGain:.55,passMin:.82,passGain:.4,over:.85,overErr:1.9,follow:.22,swing:.25,
+  span:[.42,.85], // 타격 세기 0~1 의 기준 속도 (슛파워 곡선 양 끝에 대한 비율)
+  mass:.5,        // 체중이 타격 세기에 주는 영향
+  weak:.25,       // 이 세기 아래는 화면 멈춤·흔들림·저음 없음
+  freeze:[.025,.1],shake:[3,16], // 세기에 따른 화면 멈춤(초)과 흔들림
+  other:[.15,.55]},// 남의 타격: [멀 때, 가까울 때] 크기 비율
  skate:{turnDrag:8,glide:.25,stop:6,stopSlip:5.75,edge:.6,brake:.3,wallBack:1.2,eStop:4},
  move:{drag:.5,crab:.6,sprint:1,run:.75,tired:.45,body:.8,drain:.004,drainRel:.003}
 });
@@ -116,11 +141,31 @@ Object.assign(TUNE.ai,{escape:['터치',.2,.6]});
 TUNE.cut={push:[1,3.2],  // 가속·민첩: 치고 나가는 속도
  time:[.35,.8],          // 가속·민첩: 전력으로 달아나는 시간(초)
  cd:[1.8,.8],            // 민첩: 다시 꺾기까지(초)
- carry:[.3,.18]};        // 터치: 공을 감아 옮기는 시간(초)
+  carry:[.3,.18],         // 터치: 공을 감아 옮기는 시간(초)
+  rate:[6,12],            // 민첩 ÷ 몸 폭: 꺾을 때 몸이 도는 속도(라디안/초)
+  plant:[.5,.3],          // 밸런스: 회전 중 디딤발로 감속하는 비율
+  brake:[7,3.5]};         // 밸런스: 디딤발에서 속도가 죽는 정도
 // 공 없는 자리: [능력치 0, 능력치 1]
 TUNE.spot={horizon:[.8,2],  // 침투 의지: 이 시간(초)이면 늦음 감점이 절반
  keep:[.15,.6],             // 침착함: 직전 목표를 유지하는 가산
  memory:1.5};               // 직전 목표를 기억하는 시간(초)
+// 장거리 슛: 최대 거리(m)는 중거리슛 [능력치 0, 100] × 슛파워 체형(키·몸무게) × 남은 체력.
+// urgent: 급할 때 늘어나는 비율, tired: 지침이 거리에 반영되는 정도 (0 없음, 1 그대로)
+TUNE.longShot={dist:[14,24],urgent:.15,tired:.4};
+TUNE.choke=.8;  // 압박 때 판단이 흔들리는 최대 배수 (침착함이 낮을수록 크다)
+// 소유 유지: 상대가 이만큼 더 빨리(초) 닿거나 더 가까워야(m) 주인이 바뀐다. [키핑 0, 키핑 100], 거리는 몸 폭에 비례
+TUNE.own={time:[.04,.14],near:[.35,.8],edge:[.06,.22]}; // edge: 주인이 잠깐 벗어나도 놓치지 않는 여유 거리(m)
+// 첫 터치 방향: 빈 곳·골 방향을 읽는 비중, 몸 돌리는 시간의 감점(초당), 못 읽을 때 바라보는 쪽을 따르는 정도와 흔들림
+TUNE.firstTouch={space:1.6,ahead:.8,turn:.5,keep:.6,noise:.8};
+// 패스 받을 준비: [받기 0, 받기 100]
+TUNE.ready={margin:[.6,.95], // 멈춰도 공이 사거리의 이 비율 안으로 오면 자리를 잡는다
+ open:[.6,1.9],              // 공 쪽에서 앞쪽으로 몸을 여는 최대 각도(라디안)
+ back:[.45,.75]};            // 몸과 반대로 움직일 때 남는 힘 (옆은 그 중간)
+// 수비 지역 걷어내기: [능력치 0, 100]
+TUNE.clear={zone:[11,17],     // 판단: 우리 골문에서 이 거리 안이 위험 지역
+ settle:[.3,.9],              // 공을 받아 잡는 데 필요한 시간(초). 받기가 서툴수록 길다
+ far:[8,16],wide:[.45,.8],    // 긴패스: 앞으로 보내는 거리 / 판단: 바깥으로 벌리는 폭(링크 반폭 비율)
+ pow:[.55,.75]};              // 슛파워: 때리는 세기 비율
 // 키퍼
 Object.assign(TUNE.ai,{gDive:['민첩',4.5,7],gDiveLen:['블로킹',1,1.5],gRest:['밸런스',.9,.4],gTrap:['터치',8,14],gParry:['블로킹',.6,.4],gClear:['슛파워',.55,.8],gLoft:['판단',.3,.6]});
 TUNE.gk={diveTime:.45,stand:.6,high:1.55,side:5};
@@ -145,6 +190,8 @@ TUNE.moves=[
  {name:'엘라스티코',g:5,side:1,ball:[-1,3.5,0],body:[1,1.5],feint:.6,then:[.16,1.3,6]}
 ];
 // 터치 긋기: 최소·최대 길이(px), 띄움 대기(ms), 커브 인정 휨 비율, 탭 세기, 패스 거리(m)
+// 감아차기(아케이드): boost 휘는 물리 배수, glow 강한 회전 표시 기준, tail 꼬리 점 수
+TUNE.curl={boost:1.6,glow:18,tail:70};
 TUNE.swipe={min:24,max:104,hold:300,bend:.15,full:.35,tap:.6,near:4,range:26,side:.9,open:.2,shotLoft:.28,press:200,fade:220,slide:80,longPow:.7,mate:.3,stance:600};
 TUNE.skill={cd:.9,range:2.6,arc:1.3,loose:.5};
 // 복합 능력치: 동작마다 함께 보는 스탯과 비중(합 1). 판단과 성공률은 모두 여기를 거친다
@@ -196,13 +243,16 @@ let dead=null,last=null;
 // 득점 후 재개, 백스윙과 타격
 function hit(name,o){
  if(paused)return;
- if(ctl.wind)return;const L=W[ctl.g];ctl.wind={t0:time,dur:TUNE.hit.wind+TUNE.hit.windLen*L*L,name,o,power};
+ if(ctl.wind)return;const L=W[ctl.g];ctl.wind={t0:time,dur:TUNE.hit.wind+TUNE.hit.windLen*L*L,name,o,power};sfx.wind(ctl.wind);
 }
 // 타격: 기본 타구 → 터치 오차 → 채 무게·길이 → 기록
 function strike(name,o,pw){
  const q=p,face=q.h,d=batOf(q);
- hitBall(name,o,pw);
+ if(!hitBall(name,o,pw))return;
  spreadHit(q,face);batHit(q,d,o);recordHit(q,name);
+ // 채 보정까지 끝난 최종 공 속도로 소리·화면·안내를 만든다
+ launchFx(q,name.includes('패스')?'pass':'shot');
+ say(`${name}: 시속 ${Math.round(Math.hypot(b.vx,b.vy,b.vz)*3.6)}km, ${q.hd>0?'왼손':'오른손'} ${q.claw}`);
 }
 function hitBall(name,o,pw){
  const dx=b.x-p.x,dy=b.y-p.y,L=W[p.g||'long'];
@@ -211,8 +261,8 @@ function hitBall(name,o,pw){
  const v=(pw==null?1:!name.includes('패스')?TUNE.hit.chargeMin+TUNE.hit.chargeGain*pw:TUNE.hit.passMin+TUNE.hit.passGain*pw)*(o&&o.v?o.v:val('슛파워')*(W.arm+L)/(1+W.inertia*L*L)*sp),a=(o?o.a:p.h+aim)+(rnd()-.5)*2*val(o?o.e:'골결정력')*(.7+L*.4)*(pw>TUNE.hit.over?TUNE.hit.overErr:1),w=val('커브');
  b.vx=Math.cos(a)*Math.cos(el)*v;b.vy=Math.sin(a)*Math.cos(el)*v;b.vz=Math.sin(el)*v;
  b.wx=-Math.sin(a)*top*w+Math.cos(a)*gyro*w*1.3;b.wy=Math.cos(a)*top*w+Math.sin(a)*gyro*w*1.3;b.wz=side_*w;
- b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=carrier=null;dead=null;freeze=Math.min(.13,.02+v*.0045);shake=Math.min(18,v*.6);launchFx(v,a,name.includes('패스'));if(!name.includes('패스'))react(p);
- say(`${name}: 시속 ${Math.round(v*3.6)}km, ${p.hd>0?'왼손':'오른손'} ${p.claw}`);
+ b.knuckle=name=='무회전'?1:0;b.ph=rnd()*6;trail=[];p.swing=TUNE.hit.swing;last=p;p.follow=time+TUNE.hit.follow;holder=carrier=null;dead=null;if(!name.includes('패스'))react(p);
+ return true;
 }
 ;
 // ===== team =====
@@ -278,11 +328,22 @@ let stick={x:0,y:0},keys={};
 function skate(dt){
  let ix=input.x,iy=input.y;
  const m=Math.min(1,Math.hypot(ix,iy)),sp=Math.hypot(p.vx,p.vy);
- if(m>.1){let d=Math.atan2(iy,ix)-p.h;d=Math.atan2(Math.sin(d),Math.cos(d));
-  const turn=val('민첩')*(2-W.pSlip)/(1+sp/TUNE.skate.turnDrag)*dt;p.h+=Math.max(-turn,Math.min(turn,d));
-  const push=val('가속도')*(2.2-1.2*W.pSlip)*input.boost*m*Math.max(0,Math.cos(d))*dt;p.vx+=Math.cos(p.h)*push;p.vy+=Math.sin(p.h)*push;
-  if(Math.cos(d)<-.3){const k=1-val('밸런스')*TUNE.skate.brake*dt;p.vx*=k;p.vy*=k}}
- const c=Math.cos(p.h),n=Math.sin(p.h);
+ const ct=p.cutTurn; // 꺾기: 디딤발로 감속하며 몸을 돌린 뒤 새 방향으로 치고 나간다
+  if(ct){
+   if(p.stun>time||p.fall>time||p.slide>time||p.lunge>time)p.cutTurn=null;
+   else{
+    const k=Math.min(1,(time-ct.t0)/ct.dur);p.h=ct.from+ct.d*k*k*(3-2*k);
+    if(k<ct.plant){const s=Math.max(0,1-lerp(TUNE.cut.brake,st(p,'밸런스'))*ct.sharp*dt);p.vx*=s;p.vy*=s}
+    const go=Math.max(0,(k-ct.plant)/(1-ct.plant)),add=ct.push*(go-ct.done);ct.done=go;p.vx+=Math.cos(ct.h)*add;p.vy+=Math.sin(ct.h)*add;
+    if(k>=1)p.cutTurn=null}}
+ // 패스를 받는 AI 는 몸(p.h)과 이동 방향을 나눈다: 몸은 stanceH 로 돌고, 날은 가는 쪽을 딛는다
+ const open=p.stanceAt===time&&!p.cutTurn,go=m>.1?Math.atan2(iy,ix):p.h;
+ if(m>.1){let d=(open?p.stanceH:go)-p.h;d=Math.atan2(Math.sin(d),Math.cos(d));
+  const turn=val('민첩')*(2-W.pSlip)/(1+sp/TUNE.skate.turnDrag)*dt;if(!p.cutTurn)p.h+=Math.max(-turn,Math.min(turn,d));
+  const eff=open?openEff(p,go-p.h):Math.max(0,Math.cos(d)),way=open?go:p.h,over=open&&p.vx*ix+p.vy*iy>0&&sp>val('속도')*input.boost*eff;
+  const push=over?0:val('가속도')*(2.2-1.2*W.pSlip)*input.boost*m*eff*dt;p.vx+=Math.cos(way)*push;p.vy+=Math.sin(way)*push;
+  if(open?p.vx*ix+p.vy*iy<0:Math.cos(d)<-.3){const k=1-val('밸런스')*TUNE.skate.brake*dt;p.vx*=k;p.vy*=k}}
+ const blade=open?go:p.h,c=Math.cos(blade),n=Math.sin(blade);
  let f=p.vx*c+p.vy*n,l=-p.vx*n+p.vy*c;
  f*=Math.max(0,1-(m>.1||p.slide>time||p.lunge>time?TUNE.skate.glide:TUNE.skate.stop-TUNE.skate.stopSlip*W.pSlip)*dt);l*=Math.max(0,1-val('밸런스')*TUNE.skate.edge*(2.4-1.8*W.pSlip)*dt); // 활주는 오래, 옆 미끄럼은 날이 잡는다
  p.vx=f*c-l*n;p.vy=f*n+l*c;
@@ -310,11 +371,11 @@ function contact(){
  for(const s of p==holder?[]:[p.hd||-1]){const h=hand(s),ux=h.ex-h.x,uy=h.ey-h.y,t=Math.max(0,Math.min(1,((b.x-h.x)*ux+(b.y-h.y)*uy)/(ux*ux+uy*uy)));
   const dx=b.x-h.x-ux*t,dy=b.y-h.y-uy*t,d=Math.hypot(dx,dy),min=W.r+.06;
   if(d<min&&d>0){push(dx/d,dy/d,min-d,.2);b.knuckle=0;b.wz*=.5}}
- const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);const rad=.35*girth(p)+W.r;if(d<rad&&d>0&&!(b.ghost>time&&p.team!=last?.team))push(dx/d,dy/d,rad-d,.35);
+ const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);const rad=.35*girth(p)+W.r;if(d<rad&&d>0&&!(b.ghost>time&&p.team!=last?.team))push(dx/d,dy/d,rad-d,p==holder?lerp(TUNE.drib.body,st(p,'터치')):.35);
 }
 function fly(dt){
  const v=Math.hypot(b.vx,b.vy,b.vz),r=W.r,air=b.z>r+.01;
- let ax=-W.drag*v*b.vx+W.magnus*(b.wy*b.vz-b.wz*b.vy),ay=-W.drag*v*b.vy+W.magnus*(b.wz*b.vx-b.wx*b.vz),az=-W.g-W.drag*v*b.vz+W.magnus*(b.wx*b.vy-b.wy*b.vx);
+ let ax=-W.drag*v*b.vx+W.magnus*(b.wy*b.vz-TUNE.curl.boost*b.wz*b.vy),ay=-W.drag*v*b.vy+W.magnus*(TUNE.curl.boost*b.wz*b.vx-b.wx*b.vz),az=-W.g-W.drag*v*b.vz+W.magnus*(b.wx*b.vy-b.wy*b.vx);
  if(b.knuckle&&air&&v>8){const k=(v/20)**2*9,o=Math.sin(time*11+b.ph)+.6*Math.sin(time*17+b.ph*2);ax-=b.vy/v*o*k;ay+=b.vx/v*o*k;az+=Math.sin(time*13+b.ph)*k*.4}
  b.vx+=ax*dt;b.vy+=ay*dt;b.vz+=az*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
  b.wx*=1-.15*dt;b.wy*=1-.15*dt;b.wz*=1-.15*dt;

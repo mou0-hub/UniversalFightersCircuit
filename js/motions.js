@@ -41,9 +41,13 @@ function poseReact(q,P){
  const r=q.react,d=q.dash;
  if(r&&r.until>time&&time>=r.t0)MOTIONS.stagger[r.name].pose(P,(time-r.t0)/(r.until-r.t0),r.c,q.hd);
  const k=q.clinch;
- if(k){const w=Math.sin((time-k.t0)*11),s=q.hd;
-  if(q===k.a)CLINCH[k.name].pose(P,s,w);
-  else{const push=q===k.a?k.m:-k.m;for(const n of['chest','head'])P[n][0]+=push*.3;P['ha'+s]=[.6,s*.2,1.15+w*.15];P['ft'+s]=[-.45,s*.25,.08]}}
+ if(k){const t=(time-k.t0)/k.dur,w=Math.sin((time-k.t0)*k.pump),shed=t>=k.at,rush=q===k.a;
+  // 양쪽 다 넓게 디디고 다리를 굴러 버틴다. 밀리는 쪽은 상체가 젖혀진다
+  for(const n of[1,-1]){const step=Math.max(0,n*w),f=P['ft'+n]=[(rush?-.6:-.5)+step*.6,n*.34,.09+step*.24];P['kn'+n]=kneeAt([0,n*.18,P.hip[2]-.14],f)}
+  if(!rush)CLINCH[k.name].pose(P,q.hd,w);
+  else if(shed)SHED[k.shed].pose(P,q.hd,w);
+  else{lean(P,.45+w*.07,.24);for(const n of[1,-1]){P['ha'+n]=[.72,n*.26,1.02+n*w*.08];P['el'+n]=[.36,n*.55,.98]}}
+  const lost=Math.max(0,rush?-k.m:k.m);lean(P,-lost*.45,0)}
  if(d?.kind==='tackle'&&time>=d.go){
   if(!d.motion){const o=field(-q.team).sort((a,b)=>dist(a,q)-dist(b,q))[0],c=motionContext(q,Math.cos(q.h),Math.sin(q.h));c.angle=o?-Math.cos(o.h-q.h):1;d.motion=pickMotion(q,'tackle',c)}
   MOTIONS.tackle[d.motion].pose(P,q.hd)}

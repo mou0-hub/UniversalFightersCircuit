@@ -198,8 +198,7 @@ function closet(box,q){
 {const base=cosView;cosView=(box,q,shop)=>{base(box,q,shop);if(!shop)closet(box,q)}}
 // 뽑기 탭: 장비 뽑기와 꾸미기 뽑기만
 function decoGacha(){
- const g=card('꾸미기 뽑기',`<p>${EQ.grade.map(([n,c],i)=>`<i style="color:${c}">${n} ${DECO.rate[i]}%</i>`).join(' · ')}</p>`);
- g.append(B(`1회 ◆ ${price(DECO.pull)}`,()=>setTimeout(()=>decoPulls(1))),B(`10회 ◆ ${price(DECO.pull*9)}`,()=>setTimeout(()=>decoPulls(10)),'hot'));main.append(g)}
+ gachaCard('deco','꾸미기 라커','머리·옷·소품이 나옵니다',EQ.grade.map(([n,c],i)=>[n,c,DECO.rate[i]]),null,[price(DECO.pull),()=>decoPulls(1)],[price(DECO.pull*9),()=>decoPulls(10)])}
 // 로테이션 상점
 SHOP['로테이션']=()=>{
  const turn=Math.floor(C.round/DECO.every),key=C.season+'-'+turn+'-4';

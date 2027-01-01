@@ -114,7 +114,7 @@ const styleView=VIEW.gear;let styling=false;
 VIEW.gear=()=>{const t=el('<div class="eq-bar"></div>');for(const[v,n]of[[false,'장비'],[true,'꾸미기']])t.append(B(n,()=>styling=v,styling===v?'on':''));if(styling){styleView();main.prepend(t)}else{main.append(t);eqView()}};MVIEW.players=eqView;
 renderStep('equip',({sc,sl})=>{const g_=main.querySelector('.eq-grid');if(g_)g_.scrollTop=sc;const l_=main.querySelector('.eq-list');if(l_)l_.scrollTop=sl;
  main.classList.toggle('eq-on',!!g_||!!main.querySelector('.eq'));
- if(appScreen==='manager'&&C&&nav.children.length)nav.append(B('선수',()=>{mtab='players';note=''},mtab==='players'?'on':''))},
+ },
  ()=>{const sc=main.querySelector('.eq-grid')?.scrollTop??0,sl=main.querySelector('.eq-list')?.scrollTop??0;return{sc,sl}});
 ;
 // ===== gear-shapes =====

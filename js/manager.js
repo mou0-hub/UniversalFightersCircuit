@@ -96,8 +96,7 @@ main.addEventListener('pointerdown',e=>tabSwipe=isMgr()&&!e.target.closest('butt
 main.addEventListener('pointerup',e=>{if(!tabSwipe)return;const dx=e.clientX-tabSwipe[0],dy=e.clientY-tabSwipe[1];tabSwipe=null;
  const n=main.querySelectorAll('.fm-tabs button').length;if(!n||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
  fmTab[mtab]=(fmTab[mtab]+(dx<0?1:n-1))%n;render()});
-renderStep('fm',()=>{const on=appScreen==='manager'&&!!C;root.classList.toggle('fm',on);
- if(on)nav.append(B('육성',()=>{mtab='mgrow'},mtab==='mgrow'?'on':''))});
+renderStep('fm',()=>{const on=appScreen==='manager'&&!!C;root.classList.toggle('fm',on);});
 render();
 ;
 // ===== fm-plan =====
@@ -133,14 +132,16 @@ function homePrep(){if(!C.prep)return;
  const list=squad(C.my),avg=Math.round(list.reduce((a,q)=>a+q.fit,0)/list.length),hurt=list.filter(q=>q.hurt).length;
  const c=card('📋 훈련 주간',`<p>이번 주를 마쳐야 다음 경기가 열립니다</p>${bar('평균 체력',avg,100)}<p>부상 ${hurt}명</p>`);c.classList.add('fm-prep');
  for(const[n,p]of Object.entries(PREP))c.append(B(`${n}<small>${p.desc}</small>`,()=>{const done=p.run(squad(C.my));if(done!=null){note=done;C.prep=false;save()}},n.includes('훈련')?'hot':''));
- c.append(B('훈련 일정 수정',()=>{mtab='mgrow';fmTab.mgrow=0}));
  main.querySelector('.fm-tabs').after(c)}
 // ── 훈련 화면: 선수 → 훈련 선택 → 요일에 배치
 let trainPid=null,brush='슛 연습';
 GROW.훈련=()=>{
  const list=squad(C.my),q=list.find(x=>x.pid===trainPid)??list[0],days=weekPlan(q);
- const who=el('<div class="fm-row"></div>');for(const x of list)who.append(B(`<b>${esc(x.name)}</b><small><em>${tovr(x)}</em> · 체력 ${Math.round(x.fit)}${x.hurt?' 🚑':''}${x.point?' ⭐':''}</small>`,()=>trainPid=x.pid,x===q?'on':''));main.append(who);
- const c=card(`${esc(q.name)} 주간 일정`,`<p>${q.age}세 · ${q.tend} · 종합 <em>${tovr(q)}</em> / 잠재 ${q.pot}${q.hurt?` · 부상 ${q.hurt}주`:''}</p>${bar('체력',q.fit,100)}`),wk=el('<div class="fm-week"></div>');
+ const who=el('<div class="gr-pick"></div>');for(const x of list)who.append(B(`<b>${tovr(x)}</b>${esc(x.name)}<small>${x.hurt?'🚑':'체력 '+Math.round(x.fit)}${x.point?' ⭐':''}</small>`,()=>trainPid=x.pid,x===q?'on':''));main.append(who);
+ const face=(x,w,h)=>{const ch=charOf(x);return portrait(ch??{id:'',tend:x.tend,ht:x.ht??176,wt:x.wt??70},w,h,ch?x:{pid:x.pid,tend:x.tend,ht:x.ht,wt:x.wt,look:{},kit:{shirt:'#c8363c'}})};
+ if(typeof portrait==='function')list.forEach((x,i)=>who.children[i].prepend(face(x,64,80)));
+ const c=card(`${esc(q.name)} 주간 일정`),top=el(`<div class="gr-hero"><figure></figure><div><p>${q.age}세 · ${q.tend}${q.hurt?` · 부상 ${q.hurt}주`:''}</p><p class="gr-ovr">종합 <b>${tovr(q)}</b> / 잠재 ${q.pot}</p>${bar('체력',q.fit,100)}</div></div>`),wk=el('<div class="fm-week"></div>');c.append(top);
+ if(typeof portrait==='function')top.firstChild.append(face(q,104,128));
  // 남은 요일을 팀 훈련으로 가정해 체력을 이어서 계산 (개인 지도를 하면 더 지칩니다)
  let fit=q.fit;const from=C.week?.day??0,risky=days.map((n,i)=>{if(i<from||q.hurt)return false;fit=dtFit(fit,LESSON[n],1);return dtRisk(q,LESSON[n],fit)});
  days.forEach((n,i)=>wk.append(B(`<small>${DAYS[i]}</small><i>${LESSON[n].icon}</i><b>${n}</b><em>${q.log?.[i]??''}</em>${risky[i]?'<small class="risk">⚠위험</small>':''}`,()=>{days[i]=brush;save()})));c.append(wk);
@@ -184,7 +185,6 @@ seasonStep('fm-plan',kept=>{
  ()=>{if(C?.mode!=='manager')return;
  const ok=standings().findIndex(x=>x.id===C.my)<goalRank();
  return{ok}});
-renderStep('fm-plan',()=>{if(appScreen==='manager'&&C)nav.insertBefore(B('일정',()=>{mtab='cal'},mtab==='cal'?'on':''),nav.children[1])});
 render();
 // ── 선수 상태. 컨디션 단계는 [체력 하한, 이름, 색] 항목을 추가하면 자동 적용
 const COND=[[90,'최상','#138a52'],[75,'좋음','#3a9d23'],[55,'보통','#c98a00'],[0,'지침','#d23b45']];
@@ -437,7 +437,7 @@ function noteKick(q,shot){
 }
 {const s=strike;function recordHit(q,name){if(last===q&&!trail.length)noteKick(q,!/패스|크로스/.test(name))}}
 {const c=crossBall;crossBall=(q,k,w)=>{const t=last;c(q,k,w);if(last===q&&b.ghost>time)noteKick(q,false)}}
-{const v=volley;volley=q=>{v(q);if(last===q&&q.volleyT>time)noteKick(q,true)}}
+{const v=volley;volley=(q,clear)=>{v(q,clear);if(!clear&&last===q&&q.volleyT>time)noteKick(q,true)}}
 function recordPlay(dt){if(!mrec)return;
  if(mrec.shot&&time<mrec.shot.until&&last?.gk&&last.team!==mrec.shot.q.team){cnt(last,'save');mrec.shot=null}
  const h=holder;if(!h)return;mrec.poss[h.team>0?0:1]+=dt;
@@ -502,8 +502,6 @@ render();
 // 관전 경기와 모의 결과의 균형값. 마지막에 불러옵니다
 // 키퍼: 다이빙 속도·길이와 닿는 범위를 줄여 골이 더 나게 한다
 Object.assign(TUNE.ai,{gDive:['민첩',3.5,5.8],gDiveLen:['블로킹',.75,1.2],kReach:['블로킹',.45,.9],kSpeed:['민첩',.34,.65],gReact:['반응속도',1.9,1.05],gStretch:['블로킹',.18,.3],kRush:['판단',.6,.4]});
-// 첫 터치: 빠른 패스도 덜 튕기게
-TUNE.fx.trap={from:8,keep:[.35,.06],side:.15};
 // 패스를 받을 선수는 공이 올 자리로 마중 나간다
 {function markCross(q,to,name){
  if(!name.includes('패스'))return;
